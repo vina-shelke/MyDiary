@@ -1,0 +1,172 @@
+/* ==========================================================================
+   MyDiary Design System & Theme Tokens
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  
+  /* Font size presets */
+  --base-font-size: 16px;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 2rem;
+  --text-4xl: 2.5rem;
+  
+  /* Border radiuses - restrained, elegant, NOT oversized pills */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Theme color definitions for all 20 themes are maintained in themes.css */
+
+/* --------------------------------------------------------------------------
+   Accent Colors
+   -------------------------------------------------------------------------- */
+/* Mauve (Default) */
+[data-accent="mauve"], :root:not([data-accent]) {
+  --accent-primary: #946F7A;
+  --accent-hover: #805C67;
+  --accent-tint: rgba(148, 111, 122, 0.12);
+  --accent-text: #FFFFFF;
+  --accent-glow: rgba(148, 111, 122, 0.25);
+}
+[data-theme="dark"][data-accent="mauve"], [data-theme="dark"]:root:not([data-accent]) {
+  --accent-primary: #B88E9B;
+  --accent-hover: #CBA5B1;
+  --accent-tint: rgba(184, 142, 155, 0.15);
+  --accent-text: #1C1918;
+}
+
+/* Lavender */
+[data-accent="lavender"] {
+  --accent-primary: #756687;
+  --accent-hover: #635575;
+  --accent-tint: rgba(117, 102, 135, 0.12);
+  --accent-text: #FFFFFF;
+  --accent-glow: rgba(117, 102, 135, 0.25);
+}
+[data-theme="dark"][data-accent="lavender"] {
+  --accent-primary: #A493B8;
+  --accent-hover: #B8A8CC;
+  --accent-tint: rgba(164, 147, 184, 0.15);
+  --accent-text: #1C1918;
+}
+
+/* Terracotta */
+[data-accent="terracotta"] {
+  --accent-primary: #A3624E;
+  --accent-hover: #8E523F;
+  --accent-tint: rgba(163, 98, 78, 0.12);
+  --accent-text: #FFFFFF;
+  --accent-glow: rgba(163, 98, 78, 0.25);
+}
+[data-theme="dark"][data-accent="terracotta"] {
+  --accent-primary: #CF8B77;
+  --accent-hover: #DE9F8C;
+  --accent-tint: rgba(207, 139, 119, 0.15);
+  --accent-text: #1C1918;
+}
+
+/* Sage */
+[data-accent="sage"] {
+  --accent-primary: #637765;
+  --accent-hover: #526353;
+  --accent-tint: rgba(99, 119, 101, 0.12);
+  --accent-text: #FFFFFF;
+  --accent-glow: rgba(99, 119, 101, 0.25);
+}
+[data-theme="dark"][data-accent="sage"] {
+  --accent-primary: #92AA94;
+  --accent-hover: #A5BCA7;
+  --accent-tint: rgba(146, 170, 148, 0.15);
+  --accent-text: #1C1918;
+}
+
+/* Slate */
+[data-accent="slate"] {
+  --accent-primary: #596778;
+  --accent-hover: #485565;
+  --accent-tint: rgba(89, 103, 120, 0.12);
+  --accent-text: #FFFFFF;
+  --accent-glow: rgba(89, 103, 120, 0.25);
+}
+[data-theme="dark"][data-accent="slate"] {
+  --accent-primary: #8E9EAF;
+  --accent-hover: #A4B3C4;
+  --accent-tint: rgba(142, 158, 175, 0.15);
+  --accent-text: #1C1918;
+}
+
+/* --------------------------------------------------------------------------
+   Font Size Scaling
+   -------------------------------------------------------------------------- */
+[data-font-size="small"] {
+  font-size: 14.5px;
+}
+[data-font-size="normal"], :root:not([data-font-size]) {
+  font-size: 16px;
+}
+[data-font-size="large"] {
+  font-size: 17.5px;
+}
+
+/* --------------------------------------------------------------------------
+   Font Family Options
+   -------------------------------------------------------------------------- */
+[data-font-family="cormorant"], :root:not([data-font-family]) {
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+}
+[data-font-family="playfair"] {
+  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}
+[data-font-family="georgia"] {
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
+[data-font-family="jakarta"] {
+  --font-serif: 'Plus Jakarta Sans', -apple-system, sans-serif;
+}
+
+/* --------------------------------------------------------------------------
+   Paper Styles (Applied to Editor & Reading Views)
+   -------------------------------------------------------------------------- */
+.paper-clean {
+  background-color: var(--paper-clean-bg);
+}
+
+.paper-lined {
+  background-color: var(--paper-clean-bg);
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    var(--paper-line-color) 31px,
+    var(--paper-line-color) 32px
+  );
+  background-attachment: local;
+  line-height: 32px;
+}
+
+.paper-textured {
+  background-color: var(--paper-clean-bg);
+  background-image: radial-gradient(var(--paper-dot-color) 0.75px, transparent 0.75px);
+  background-size: 12px 12px;
+}
+
+.paper-grid {
+  background-color: var(--paper-clean-bg);
+  background-image: 
+    linear-gradient(var(--paper-line-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--paper-line-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+}

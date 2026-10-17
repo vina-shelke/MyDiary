@@ -1,0 +1,255 @@
+/**
+ * MyDiary Cryptographic Foundation (Web Cryptography API)
+ *
+ * Implements authenticated end-to-end encryption using standard browser primitives:
+ * - Symmetric Cipher: AES-256-GCM (96-bit unique IV, 128-bit authentication tag)
+ * - Key Derivation: PBKDF2-HMAC-SHA256 (600,000 rounds, 256-bit random salt)
+ * - CSPRNG: window.crypto.getRandomValues
+ * - Key Wrapping: AES-256-GCM authenticated key wrapping
+ */
+
+// Byte & String Utilities
+export function encodeUtf8(str) {
+  return new TextEncoder().encode(str);
+}
+
+export function decodeUtf8(bytes) {
+  return new TextDecoder().decode(bytes);
+}
+
+export function bytesToBase64(bytes) {
+  const binString = Array.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), (byte) =>
+    String.fromCharCode(byte)
+  ).join('');
+  return btoa(binString);
+}
+
+export function base64ToBytes(base64) {
+  const binString = atob(base64);
+  return Uint8Array.from(binString, (m) => m.charCodeAt(0));
+}
+
+export function generateRandomBytes(length) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+export function generateSalt(length = 32) {
+  return bytesToBase64(generateRandomBytes(length));
+}
+
+/**
+ * Generates a fresh 256-bit AES-GCM Vault Encryption Key (VEK).
+ */
+export async function generateVaultKey() {
+  return await crypto.subtle.generateKey(
+    { name: 'AES-GCM', length: 256 },
+    true, // Extractable so it can be wrapped by KEK
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * Derives a 256-bit Key-Encryption Key (KEK) from a user's recovery passphrase
+ * using PBKDF2-HMAC-SHA256 with 600,000 iterations and a 32-byte salt.
+ */
+export async function deriveKeyFromPassphrase(passphrase, saltInput, iterations = 600000) {
+  if (!passphrase || typeof passphrase !== 'string') {
+    throw new Error('Recovery passphrase is required');
+  }
+  if (!saltInput) {
+    throw new Error('Cryptographically secure salt is required');
+  }
+
+  const saltBytes = typeof saltInput === 'string' ? base64ToBytes(saltInput) : saltInput;
+  if (saltBytes.length < 16) {
+    throw new Error('Cryptographically secure salt must be at least 16 bytes');
+  }
+
+  const passphraseKey = await crypto.subtle.importKey(
+    'raw',
+    encodeUtf8(passphrase),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+
+  return await crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes,
+      iterations: iterations,
+      hash: 'SHA-256'
+    },
+    passphraseKey,
+    { name: 'AES-GCM', length: 256 },
+    false, // Non-extractable KEK
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * Wraps (encrypts) the Vault Encryption Key using the Key-Encryption Key.
+ * Returns Base64 strings for storage on the backend.
+ */
+export async function wrapVaultKey(vaultKey, kek) {
+  const rawVek = await crypto.subtle.exportKey('raw', vaultKey);
+  const iv = generateRandomBytes(12); // 96-bit IV for AES-GCM
+
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    kek,
+    rawVek
+  );
+
+  const nonceB64 = bytesToBase64(iv);
+  return {
+    encryptedVaultKey: bytesToBase64(new Uint8Array(ciphertext)),
+    keyNonce: nonceB64,
+    nonce: nonceB64
+  };
+}
+
+/**
+ * Unwraps (decrypts) the Vault Encryption Key using the derived KEK.
+ * Throws OperationError if recovery passphrase is wrong or ciphertext is tampered.
+ */
+export async function unwrapVaultKey(encryptedVaultKeyBase64, keyNonceBase64, kek) {
+  const ciphertextBytes = base64ToBytes(encryptedVaultKeyBase64);
+  const iv = base64ToBytes(keyNonceBase64);
+
+  const decryptedRawBytes = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv },
+    kek,
+    ciphertextBytes
+  );
+
+  return await crypto.subtle.importKey(
+    'raw',
+    decryptedRawBytes,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * Encrypts a JavaScript object (e.g. diary entry details) using AES-256-GCM.
+ * Generates a unique 12-byte IV for every call.
+ * Returns Base64 ciphertext, Base64 nonce, and version number.
+ */
+export async function encryptData(arg1, arg2) {
+  let vaultKey, dataObj;
+  if (arg1 && arg1.algorithm) {
+    vaultKey = arg1;
+    dataObj = arg2;
+  } else {
+    dataObj = arg1;
+    vaultKey = arg2;
+  }
+
+  const jsonStr = JSON.stringify(dataObj);
+  const plaintextBytes = encodeUtf8(jsonStr);
+  const iv = generateRandomBytes(12);
+
+  const ciphertextBuffer = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    vaultKey,
+    plaintextBytes
+  );
+
+  const b64 = bytesToBase64(new Uint8Array(ciphertextBuffer));
+  const nonceB64 = bytesToBase64(iv);
+
+  return {
+    encryptedData: b64,
+    ciphertext: b64,
+    nonce: nonceB64,
+    encryptionVersion: 1
+  };
+}
+
+/**
+ * Decrypts Base64 ciphertext and Base64 nonce using the Vault Encryption Key.
+ * Validates GCM authentication tag. If tampered, throws immediately.
+ */
+export async function decryptData(arg1, arg2, arg3) {
+  let vaultKey, nonceBase64, encryptedDataBase64;
+  if (arg1 && arg1.algorithm) {
+    vaultKey = arg1;
+    nonceBase64 = arg2;
+    encryptedDataBase64 = arg3;
+  } else {
+    encryptedDataBase64 = arg1;
+    nonceBase64 = arg2;
+    vaultKey = arg3;
+  }
+
+  const ciphertextBytes = base64ToBytes(encryptedDataBase64);
+  const iv = base64ToBytes(nonceBase64);
+
+  const decryptedBuffer = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv },
+    vaultKey,
+    ciphertextBytes
+  );
+
+  const jsonStr = decodeUtf8(new Uint8Array(decryptedBuffer));
+  return JSON.parse(jsonStr);
+}
+
+/**
+ * Encrypts an ArrayBuffer (e.g. a photo file) using AES-256-GCM.
+ * Returns the encrypted ArrayBuffer and the Base64 nonce.
+ */
+export async function encryptBinary(arg1, arg2) {
+  let vaultKey, arrayBuffer;
+  if (arg1 && arg1.algorithm) {
+    vaultKey = arg1;
+    arrayBuffer = arg2;
+  } else {
+    arrayBuffer = arg1;
+    vaultKey = arg2;
+  }
+
+  const iv = generateRandomBytes(12);
+
+  const ciphertextBuffer = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    vaultKey,
+    arrayBuffer
+  );
+
+  return {
+    ciphertextBuffer,
+    ciphertext: new Uint8Array(ciphertextBuffer),
+    nonce: bytesToBase64(iv),
+    encryptionVersion: 1
+  };
+}
+
+/**
+ * Decrypts an encrypted photo ArrayBuffer using AES-256-GCM and its Base64 nonce.
+ * Returns the plaintext ArrayBuffer.
+ */
+export async function decryptBinary(arg1, arg2, arg3) {
+  let vaultKey, nonceBase64, ciphertextBuffer;
+  if (arg1 && arg1.algorithm) {
+    vaultKey = arg1;
+    nonceBase64 = arg2;
+    ciphertextBuffer = arg3;
+  } else {
+    ciphertextBuffer = arg1;
+    nonceBase64 = arg2;
+    vaultKey = arg3;
+  }
+
+  const iv = base64ToBytes(nonceBase64);
+
+  return await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv },
+    vaultKey,
+    ciphertextBuffer
+  );
+}

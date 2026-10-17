@@ -1,0 +1,17 @@
+node_modules/
+dist/
+target/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# Generated and local files
+backend/.mvn/wrapper/maven-wrapper.jar
+.DS_Store
+
+# User-uploaded photos and private diary files
+backend/uploads/

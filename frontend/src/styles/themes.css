@@ -1,0 +1,600 @@
+/* ==========================================================================
+   MyDiary 20-Theme Personalization System
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Category A: Soft, Pastel & Dreamy
+   -------------------------------------------------------------------------- */
+
+/* 01. Pastel Dreams */
+[data-theme="pastel-dreams"] {
+  --bg-primary: #FCF6F7;
+  --bg-secondary: #F6EBEE;
+  --bg-tertiary: #EFE0E4;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(60, 40, 48, 0.4);
+  
+  --text-primary: #3E2F35;
+  --text-secondary: #6B555E;
+  --text-muted: #9E858E;
+  --text-faint: #D4BFC7;
+  
+  --border-light: #F0DEE3;
+  --border-subtle: #E2CDD3;
+  --border-focus: #B87888;
+  
+  --shadow-subtle: 0 1px 3px rgba(62, 47, 53, 0.04);
+  --shadow-card: 0 4px 14px rgba(184, 120, 136, 0.08), 0 1px 3px rgba(62, 47, 53, 0.03);
+  --shadow-elevated: 0 12px 32px rgba(184, 120, 136, 0.14);
+  
+  --paper-clean-bg: #FFFFFF;
+  --paper-line-color: rgba(184, 120, 136, 0.15);
+  --paper-dot-color: rgba(184, 120, 136, 0.2);
+}
+
+/* 02. Fairy Garden */
+[data-theme="fairy-garden"] {
+  --bg-primary: #F3F7F4;
+  --bg-secondary: #E8F0EA;
+  --bg-tertiary: #DBE5DD;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(35, 52, 40, 0.45);
+  
+  --text-primary: #26382B;
+  --text-secondary: #4A6350;
+  --text-muted: #799480;
+  --text-faint: #B3C7B8;
+  
+  --border-light: #E0EBE2;
+  --border-subtle: #CFDFD2;
+  --border-focus: #5E8C67;
+  
+  --shadow-subtle: 0 1px 3px rgba(38, 56, 43, 0.04);
+  --shadow-card: 0 4px 14px rgba(94, 140, 103, 0.08), 0 1px 3px rgba(38, 56, 43, 0.03);
+  --shadow-elevated: 0 12px 32px rgba(94, 140, 103, 0.14);
+  
+  --paper-clean-bg: #FCFDFB;
+  --paper-line-color: rgba(94, 140, 103, 0.15);
+  --paper-dot-color: rgba(94, 140, 103, 0.2);
+}
+
+/* 03. Cotton Candy */
+[data-theme="cotton-candy"] {
+  --bg-primary: #F5F8FD;
+  --bg-secondary: #EBF1FB;
+  --bg-tertiary: #E0E9F7;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(36, 54, 82, 0.4);
+  
+  --text-primary: #253347;
+  --text-secondary: #4A5D78;
+  --text-muted: #7E92AF;
+  --text-faint: #B6C6DD;
+  
+  --border-light: #E3ECF8;
+  --border-subtle: #D2DFEE;
+  --border-focus: #709AD1;
+  
+  --shadow-subtle: 0 1px 3px rgba(37, 51, 71, 0.04);
+  --shadow-card: 0 4px 16px rgba(112, 154, 209, 0.1), 0 1px 3px rgba(37, 51, 71, 0.03);
+  --shadow-elevated: 0 12px 32px rgba(112, 154, 209, 0.16);
+  
+  --paper-clean-bg: #FFFFFF;
+  --paper-line-color: rgba(112, 154, 209, 0.15);
+  --paper-dot-color: rgba(112, 154, 209, 0.2);
+}
+
+/* 04. Coquette Diary */
+[data-theme="coquette-diary"] {
+  --bg-primary: #FAF3F5;
+  --bg-secondary: #F3E5E9;
+  --bg-tertiary: #E9D3DA;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(74, 26, 40, 0.45);
+  
+  --text-primary: #381E25;
+  --text-secondary: #633C47;
+  --text-muted: #966774;
+  --text-faint: #CCAAB4;
+  
+  --border-light: #EED6DD;
+  --border-subtle: #DFC0CA;
+  --border-focus: #9E3F58;
+  
+  --shadow-subtle: 0 1px 3px rgba(56, 30, 37, 0.04);
+  --shadow-card: 0 4px 14px rgba(158, 63, 88, 0.08), 0 1px 3px rgba(56, 30, 37, 0.03);
+  --shadow-elevated: 0 12px 32px rgba(158, 63, 88, 0.15);
+  
+  --paper-clean-bg: #FFFDFE;
+  --paper-line-color: rgba(158, 63, 88, 0.14);
+  --paper-dot-color: rgba(158, 63, 88, 0.18);
+}
+
+/* --------------------------------------------------------------------------
+   Category B: Celestial, Galaxy & Magical
+   -------------------------------------------------------------------------- */
+
+/* 05. Moon & Galaxy */
+[data-theme="moon-galaxy"] {
+  --bg-primary: #110E1D;
+  --bg-secondary: #19142A;
+  --bg-tertiary: #231C3B;
+  --bg-card: #1D1730;
+  --bg-overlay: rgba(0, 0, 0, 0.75);
+  
+  --text-primary: #EDE8FA;
+  --text-secondary: #BDB2DC;
+  --text-muted: #877AAB;
+  --text-faint: #564C73;
+  
+  --border-light: #2A2244;
+  --border-subtle: #3A305B;
+  --border-focus: #9D87E6;
+  
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.5), 0 0 12px rgba(157, 135, 230, 0.08);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.7);
+  
+  --paper-clean-bg: #1D1730;
+  --paper-line-color: rgba(157, 135, 230, 0.15);
+  --paper-dot-color: rgba(157, 135, 230, 0.2);
+}
+
+/* 06. Astrology Journal */
+[data-theme="astrology-journal"] {
+  --bg-primary: #0A111E;
+  --bg-secondary: #111B2F;
+  --bg-tertiary: #192742;
+  --bg-card: #131E35;
+  --bg-overlay: rgba(0, 0, 0, 0.8);
+  
+  --text-primary: #F3EBDD;
+  --text-secondary: #D4C3A7;
+  --text-muted: #9E8E74;
+  --text-faint: #5E523E;
+  
+  --border-light: #213050;
+  --border-subtle: #30436C;
+  --border-focus: #D4AF37;
+  
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 10px rgba(212, 175, 55, 0.1);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.75);
+  
+  --paper-clean-bg: #131E35;
+  --paper-line-color: rgba(212, 175, 55, 0.15);
+  --paper-dot-color: rgba(212, 175, 55, 0.2);
+}
+
+/* 07. Aurora Nights */
+[data-theme="aurora-nights"] {
+  --bg-primary: #071317;
+  --bg-secondary: #0D2026;
+  --bg-tertiary: #132D36;
+  --bg-card: #0F252C;
+  --bg-overlay: rgba(0, 0, 0, 0.78);
+  
+  --text-primary: #E6FAF6;
+  --text-secondary: #9EDFD3;
+  --text-muted: #59A69A;
+  --text-faint: #2E655C;
+  
+  --border-light: #163640;
+  --border-subtle: #204B58;
+  --border-focus: #4DE2C4;
+  
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(77, 226, 196, 0.1);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.75);
+  
+  --paper-clean-bg: #0F252C;
+  --paper-line-color: rgba(77, 226, 196, 0.14);
+  --paper-dot-color: rgba(77, 226, 196, 0.18);
+}
+
+/* 08. Moonlight Mist */
+[data-theme="moonlight-mist"] {
+  --bg-primary: #131821;
+  --bg-secondary: #1C232E;
+  --bg-tertiary: #262E3B;
+  --bg-card: #1F2633;
+  --bg-overlay: rgba(0, 0, 0, 0.72);
+  
+  --text-primary: #EAF0F6;
+  --text-secondary: #B9C6D3;
+  --text-muted: #7A8B9C;
+  --text-faint: #475463;
+  
+  --border-light: #283342;
+  --border-subtle: #364457;
+  --border-focus: #8FA6BE;
+  
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.65);
+  
+  --paper-clean-bg: #1F2633;
+  --paper-line-color: rgba(143, 166, 190, 0.15);
+  --paper-dot-color: rgba(143, 166, 190, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   Category C: Minimal, Neutral & Sophisticated
+   -------------------------------------------------------------------------- */
+
+/* 09. Soft Aesthetic (Default Light Editorial) */
+[data-theme="soft-aesthetic"], [data-theme="light"], :root:not([data-theme]) {
+  --bg-primary: #FBF9F5;
+  --bg-secondary: #F3EFE7;
+  --bg-tertiary: #EAE4D9;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(35, 30, 27, 0.45);
+  
+  --text-primary: #2C2623;
+  --text-secondary: #685E56;
+  --text-muted: #968D84;
+  --text-faint: #BDB5AC;
+  
+  --border-light: #ECE7DE;
+  --border-subtle: #E2DBD0;
+  --border-focus: #9A7B84;
+  
+  --shadow-subtle: 0 1px 3px rgba(44, 38, 35, 0.04);
+  --shadow-card: 0 2px 10px rgba(44, 38, 35, 0.04), 0 1px 3px rgba(44, 38, 35, 0.02);
+  --shadow-elevated: 0 10px 30px rgba(44, 38, 35, 0.08), 0 2px 8px rgba(44, 38, 35, 0.04);
+  
+  --paper-clean-bg: #FFFFFF;
+  --paper-line-color: rgba(150, 140, 130, 0.18);
+  --paper-dot-color: rgba(150, 140, 130, 0.22);
+}
+
+/* 10. Dark Academia (Literary Scholarly) */
+[data-theme="dark-academia"], [data-theme="dark"] {
+  --bg-primary: #181412;
+  --bg-secondary: #221C19;
+  --bg-tertiary: #2D2521;
+  --bg-card: #201A16;
+  --bg-overlay: rgba(0, 0, 0, 0.7);
+  
+  --text-primary: #EFE4D2;
+  --text-secondary: #CBB99F;
+  --text-muted: #8E7C65;
+  --text-faint: #594D3E;
+  
+  --border-light: #322822;
+  --border-subtle: #45372F;
+  --border-focus: #B88E52;
+  
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-elevated: 0 14px 38px rgba(0, 0, 0, 0.7);
+  
+  --paper-clean-bg: #201A16;
+  --paper-line-color: rgba(203, 185, 159, 0.15);
+  --paper-dot-color: rgba(203, 185, 159, 0.18);
+}
+
+/* 11. Midnight Noir */
+[data-theme="midnight-noir"] {
+  --bg-primary: #101011;
+  --bg-secondary: #18181A;
+  --bg-tertiary: #222225;
+  --bg-card: #1C1C1E;
+  --bg-overlay: rgba(0, 0, 0, 0.78);
+  
+  --text-primary: #F7F7F8;
+  --text-secondary: #BFBFCA;
+  --text-muted: #82828F;
+  --text-faint: #4B4B55;
+  
+  --border-light: #28282D;
+  --border-subtle: #38383F;
+  --border-focus: #8C8C9A;
+  
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.55);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.75);
+  
+  --paper-clean-bg: #1C1C1E;
+  --paper-line-color: rgba(247, 247, 248, 0.12);
+  --paper-dot-color: rgba(247, 247, 248, 0.15);
+}
+
+/* 12. Japandi Calm */
+[data-theme="japandi-calm"] {
+  --bg-primary: #F4F1EA;
+  --bg-secondary: #ECE6DC;
+  --bg-tertiary: #DFD7CB;
+  --bg-card: #FCFAF6;
+  --bg-overlay: rgba(36, 33, 28, 0.45);
+  
+  --text-primary: #2B2620;
+  --text-secondary: #5C5247;
+  --text-muted: #8A7E72;
+  --text-faint: #B7ABA0;
+  
+  --border-light: #E3DDD1;
+  --border-subtle: #D2C9BB;
+  --border-focus: #8A7562;
+  
+  --shadow-subtle: 0 1px 3px rgba(43, 38, 32, 0.04);
+  --shadow-card: 0 2px 10px rgba(43, 38, 32, 0.04);
+  --shadow-elevated: 0 10px 28px rgba(43, 38, 32, 0.08);
+  
+  --paper-clean-bg: #FCFAF6;
+  --paper-line-color: rgba(92, 82, 71, 0.15);
+  --paper-dot-color: rgba(92, 82, 71, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   Category D: Nature, Seasons & Outdoors
+   -------------------------------------------------------------------------- */
+
+/* 13. Sage & Nature */
+[data-theme="sage-nature"] {
+  --bg-primary: #F0F4F1;
+  --bg-secondary: #E3ECE5;
+  --bg-tertiary: #D4E1D7;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(30, 48, 34, 0.45);
+  
+  --text-primary: #223325;
+  --text-secondary: #475E4B;
+  --text-muted: #728E77;
+  --text-faint: #ADC4B1;
+  
+  --border-light: #DAE6DC;
+  --border-subtle: #C7D8CA;
+  --border-focus: #557F5B;
+  
+  --shadow-subtle: 0 1px 3px rgba(34, 51, 37, 0.04);
+  --shadow-card: 0 4px 14px rgba(85, 127, 91, 0.08);
+  --shadow-elevated: 0 12px 30px rgba(85, 127, 91, 0.14);
+  
+  --paper-clean-bg: #FFFFFF;
+  --paper-line-color: rgba(85, 127, 91, 0.15);
+  --paper-dot-color: rgba(85, 127, 91, 0.2);
+}
+
+/* 14. Autumn Letters */
+[data-theme="autumn-letters"] {
+  --bg-primary: #FAF3EC;
+  --bg-secondary: #F2E5D8;
+  --bg-tertiary: #E5D2C0;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(56, 32, 18, 0.45);
+  
+  --text-primary: #382417;
+  --text-secondary: #6B4933;
+  --text-muted: #9E7457;
+  --text-faint: #CEAB91;
+  
+  --border-light: #EADACD;
+  --border-subtle: #DBC5B3;
+  --border-focus: #B55E33;
+  
+  --shadow-subtle: 0 1px 3px rgba(56, 36, 23, 0.04);
+  --shadow-card: 0 4px 14px rgba(181, 94, 51, 0.08);
+  --shadow-elevated: 0 12px 30px rgba(181, 94, 51, 0.14);
+  
+  --paper-clean-bg: #FFFFFF;
+  --paper-line-color: rgba(181, 94, 51, 0.16);
+  --paper-dot-color: rgba(181, 94, 51, 0.2);
+}
+
+/* 15. Ocean Breeze */
+[data-theme="ocean-breeze"] {
+  --bg-primary: #F0F6F7;
+  --bg-secondary: #E1EDEF;
+  --bg-tertiary: #D0E2E5;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(20, 48, 54, 0.45);
+  
+  --text-primary: #193339;
+  --text-secondary: #3B5B63;
+  --text-muted: #678B94;
+  --text-faint: #A6C2C9;
+  
+  --border-light: #D7E7E9;
+  --border-subtle: #C3DBDE;
+  --border-focus: #4A8996;
+  
+  --shadow-subtle: 0 1px 3px rgba(25, 51, 57, 0.04);
+  --shadow-card: 0 4px 14px rgba(74, 137, 150, 0.08);
+  --shadow-elevated: 0 12px 30px rgba(74, 137, 150, 0.14);
+  
+  --paper-clean-bg: #FFFFFF;
+  --paper-line-color: rgba(74, 137, 150, 0.15);
+  --paper-dot-color: rgba(74, 137, 150, 0.2);
+}
+
+/* 16. Cherry Blossom */
+[data-theme="cherry-blossom"] {
+  --bg-primary: #FCF4F6;
+  --bg-secondary: #F6E5E9;
+  --bg-tertiary: #EDD4DA;
+  --bg-card: #FFFFFF;
+  --bg-overlay: rgba(56, 28, 36, 0.45);
+  
+  --text-primary: #382027;
+  --text-secondary: #63404B;
+  --text-muted: #966C78;
+  --text-faint: #CCA4AE;
+  
+  --border-light: #EED7DC;
+  --border-subtle: #DFBFC7;
+  --border-focus: #BD5D75;
+  
+  --shadow-subtle: 0 1px 3px rgba(56, 32, 39, 0.04);
+  --shadow-card: 0 4px 14px rgba(189, 93, 117, 0.08);
+  --shadow-elevated: 0 12px 30px rgba(189, 93, 117, 0.14);
+  
+  --paper-clean-bg: #FFFFFF;
+  --paper-line-color: rgba(189, 93, 117, 0.15);
+  --paper-dot-color: rgba(189, 93, 117, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   Category E: Artistic, Nostalgic & Unique
+   -------------------------------------------------------------------------- */
+
+/* 17. Scrapbook Memories (Polaroid / Washi feel) */
+[data-theme="scrapbook-memories"] {
+  --bg-primary: #F7F1E6;
+  --bg-secondary: #EFE4D3;
+  --bg-tertiary: #E1D3BD;
+  --bg-card: #FDFBF7;
+  --bg-overlay: rgba(45, 33, 20, 0.5);
+  
+  --text-primary: #332415;
+  --text-secondary: #614933;
+  --text-muted: #94775B;
+  --text-faint: #C4AD93;
+  
+  --border-light: #E5D7C3;
+  --border-subtle: #D5C2A8;
+  --border-focus: #A3624E;
+  
+  --shadow-subtle: 0 2px 4px rgba(51, 36, 21, 0.06);
+  --shadow-card: 0 4px 14px rgba(51, 36, 21, 0.08), 0 1px 3px rgba(51, 36, 21, 0.04);
+  --shadow-elevated: 0 14px 34px rgba(51, 36, 21, 0.15);
+  
+  --paper-clean-bg: #FDFBF7;
+  --paper-line-color: rgba(163, 98, 78, 0.16);
+  --paper-dot-color: rgba(163, 98, 78, 0.2);
+}
+
+/* 18. Retro Nostalgia */
+[data-theme="retro-nostalgia"] {
+  --bg-primary: #FAF4E6;
+  --bg-secondary: #F0E6D0;
+  --bg-tertiary: #E2D3B4;
+  --bg-card: #FCF9F0;
+  --bg-overlay: rgba(54, 40, 20, 0.5);
+  
+  --text-primary: #382B1B;
+  --text-secondary: #695339;
+  --text-muted: #9E8362;
+  --text-faint: #CCB799;
+  
+  --border-light: #E6D8BF;
+  --border-subtle: #D4C1A0;
+  --border-focus: #B85038;
+  
+  --shadow-subtle: 0 2px 4px rgba(56, 43, 27, 0.06);
+  --shadow-card: 0 4px 14px rgba(184, 80, 56, 0.08);
+  --shadow-elevated: 0 12px 32px rgba(56, 43, 27, 0.14);
+  
+  --paper-clean-bg: #FCF9F0;
+  --paper-line-color: rgba(184, 80, 56, 0.16);
+  --paper-dot-color: rgba(184, 80, 56, 0.2);
+}
+
+/* 19. Love Letters */
+[data-theme="love-letters"] {
+  --bg-primary: #FAF3EB;
+  --bg-secondary: #F1E5D8;
+  --bg-tertiary: #E4D2C0;
+  --bg-card: #FFFDF9;
+  --bg-overlay: rgba(64, 25, 33, 0.45);
+  
+  --text-primary: #381A20;
+  --text-secondary: #663A42;
+  --text-muted: #99636D;
+  --text-faint: #CCA6AE;
+  
+  --border-light: #EBD6DA;
+  --border-subtle: #DCBFC5;
+  --border-focus: #8F3B4A;
+  
+  --shadow-subtle: 0 1px 3px rgba(56, 26, 32, 0.04);
+  --shadow-card: 0 4px 14px rgba(143, 59, 74, 0.08);
+  --shadow-elevated: 0 12px 32px rgba(143, 59, 74, 0.15);
+  
+  --paper-clean-bg: #FFFDF9;
+  --paper-line-color: rgba(143, 59, 74, 0.15);
+  --paper-dot-color: rgba(143, 59, 74, 0.2);
+}
+
+/* 20. Neon Reverie */
+[data-theme="neon-reverie"] {
+  --bg-primary: #120B1A;
+  --bg-secondary: #1B1127;
+  --bg-tertiary: #271939;
+  --bg-card: #1E122C;
+  --bg-overlay: rgba(0, 0, 0, 0.78);
+  
+  --text-primary: #FDE8F3;
+  --text-secondary: #CFA4BC;
+  --text-muted: #8E637D;
+  --text-faint: #56334A;
+  
+  --border-light: #2D1A3E;
+  --border-subtle: #412659;
+  --border-focus: #E6399B;
+  
+  --shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(230, 57, 155, 0.12);
+  --shadow-elevated: 0 16px 42px rgba(0, 0, 0, 0.75);
+  
+  --paper-clean-bg: #1E122C;
+  --paper-line-color: rgba(230, 57, 155, 0.16);
+  --paper-dot-color: rgba(230, 57, 155, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   Theme-Specific Details and Decorators
+   -------------------------------------------------------------------------- */
+
+/* Scrapbook Polaroid Photo Frame */
+[data-theme="scrapbook-memories"] .polaroid-frame {
+  background-color: #FFFFFF !important;
+  padding: 8px 8px 24px 8px !important;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.12) !important;
+  border-radius: 2px !important;
+  border: 1px solid rgba(0,0,0,0.06) !important;
+  transform: rotate(-0.8deg);
+  transition: transform 200ms ease;
+}
+[data-theme="scrapbook-memories"] .polaroid-frame:nth-child(even) {
+  transform: rotate(0.9deg);
+}
+[data-theme="scrapbook-memories"] .polaroid-frame:hover {
+  transform: rotate(0deg) scale(1.02);
+}
+
+/* Scrapbook Washi Tape Accent */
+[data-theme="scrapbook-memories"] .washi-tape-strip {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70px;
+  height: 16px;
+  background-color: rgba(210, 160, 170, 0.55);
+  border-left: 2px dashed rgba(255,255,255,0.4);
+  border-right: 2px dashed rgba(255,255,255,0.4);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Dark Academia subtle book spine border */
+[data-theme="dark-academia"] article {
+  border-left: 3px solid var(--border-focus) !important;
+}
+
+/* Astrology Journal subtle gold corner accents */
+[data-theme="astrology-journal"] article {
+  border: 1px solid rgba(212, 175, 55, 0.25) !important;
+}
+
+/* Coquette Diary delicate border */
+[data-theme="coquette-diary"] article {
+  border: 1px solid rgba(158, 63, 88, 0.2) !important;
+}
+
+/* Neon Reverie subtle edge glow */
+[data-theme="neon-reverie"] article:hover {
+  border-color: rgba(230, 57, 155, 0.4) !important;
+  box-shadow: 0 4px 20px rgba(230, 57, 155, 0.16) !important;
+}
