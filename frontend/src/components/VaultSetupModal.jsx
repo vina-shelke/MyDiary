@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useVault } from '../contexts/VaultContext';
 import { useAuth } from '../contexts/AuthContext';
-import { IconX } from './Icons';
+import { IconX, IconShield, IconEye, IconEyeOff, IconCheck, IconDownload, IconLock } from './Icons';
 
 // Word list for high-entropy secure passphrase generation
 const WORDS = [
@@ -128,8 +128,9 @@ recover your diary entries or reset your vault if you lose this passphrase.
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-              🛡️ Setup Private Vault (E2EE)
+            <h2 style={{ fontSize: '1.3rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <IconShield size={18} />
+              <span>Setup Private Vault (E2EE)</span>
             </h2>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
               Step {step} of 3
@@ -163,8 +164,8 @@ recover your diary entries or reset your vault if you lose this passphrase.
         {/* STEP 1: Overview */}
         {step === 1 && (
           <div>
-            <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, fontSize: '0.95rem' }}>
-              Enable <strong>military-grade End-to-End Encryption</strong> for your personal journal.
+            <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6, fontSize: '0.92rem' }}>
+              Enable <strong>zero-knowledge End-to-End Encryption</strong> for your personal journal.
             </p>
             <div style={{
               backgroundColor: 'var(--bg-secondary)',
@@ -177,9 +178,9 @@ recover your diary entries or reset your vault if you lose this passphrase.
               fontSize: '0.88rem',
               color: 'var(--text-secondary)'
             }}>
-              <div>🔐 <strong>Client-Side AES-256-GCM:</strong> Your memories are encrypted right on your device before being transmitted to the server.</div>
-              <div>🚫 <strong>Zero Knowledge:</strong> Server and database administrators cannot read your titles, notes, moods, tags, or photos.</div>
-              <div>🔑 <strong>Independent Recovery Passphrase:</strong> Protected by PBKDF2 (600,000 rounds). Only you possess the key.</div>
+              <div><strong>Client-Side AES-256-GCM:</strong> Your memories are encrypted directly on your device before being sent to the server.</div>
+              <div><strong>Zero Knowledge:</strong> Server and database administrators cannot read your titles, notes, moods, tags, or photos.</div>
+              <div><strong>Independent Recovery Passphrase:</strong> Protected by PBKDF2 (600,000 rounds). Only you possess the key.</div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
@@ -212,7 +213,7 @@ recover your diary entries or reset your vault if you lose this passphrase.
                   className="btn-ghost"
                   style={{ fontSize: '0.8rem', padding: '0.2rem 0.5rem', color: 'var(--accent-primary)' }}
                 >
-                  ⚡ Generate Secure Passphrase
+                  Generate Secure Passphrase
                 </button>
               </div>
 
@@ -251,7 +252,7 @@ recover your diary entries or reset your vault if you lose this passphrase.
                   }}
                   title={showPassphrase ? 'Hide' : 'Show'}
                 >
-                  {showPassphrase ? '👁️' : '🔒'}
+                  {showPassphrase ? <IconEyeOff size={16} /> : <IconEye size={16} />}
                 </button>
               </div>
             </div>
@@ -284,20 +285,20 @@ recover your diary entries or reset your vault if you lose this passphrase.
         {step === 3 && (
           <div>
             <div style={{
-              backgroundColor: '#fffbeb',
-              border: '1px solid #fde68a',
+              backgroundColor: 'var(--accent-subtle)',
+              border: '1px solid var(--border-light)',
               borderRadius: 'var(--radius-md)',
               padding: '1rem',
               marginBottom: '1.25rem',
-              color: '#92400e',
+              color: 'var(--text-primary)',
               fontSize: '0.85rem'
             }}>
-              ⚠️ <strong>CRITICAL:</strong> Save this passphrase now. If you forget or lose it, your diary entries <strong>cannot be recovered by anyone</strong>.
+              <strong>Important:</strong> Save this passphrase now. If you lose it, your encrypted diary entries <strong>cannot be recovered by anyone</strong>.
             </div>
 
             {/* Recovery Card Box */}
             <div style={{
-              border: '2px dashed var(--accent-primary)',
+              border: '1px dashed var(--border-color)',
               borderRadius: 'var(--radius-md)',
               padding: '1rem',
               backgroundColor: 'var(--bg-secondary)',
@@ -308,14 +309,14 @@ recover your diary entries or reset your vault if you lose this passphrase.
               </div>
               <div style={{
                 fontFamily: 'monospace',
-                fontSize: '1.05rem',
+                fontSize: '1rem',
                 fontWeight: 600,
                 wordBreak: 'break-all',
                 backgroundColor: 'var(--bg-card)',
                 padding: '0.75rem',
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-light)',
-                color: 'var(--accent-primary)',
+                color: 'var(--accent-color)',
                 marginBottom: '0.75rem'
               }}>
                 {passphrase}
@@ -328,7 +329,7 @@ recover your diary entries or reset your vault if you lose this passphrase.
                   onClick={handleCopy}
                   style={{ fontSize: '0.8rem', padding: '0.3rem 0.6rem', border: '1px solid var(--border-light)' }}
                 >
-                  {copied ? '✓ Copied!' : '📋 Copy'}
+                  {copied ? 'Copied' : 'Copy'}
                 </button>
                 <button
                   type="button"
@@ -336,7 +337,7 @@ recover your diary entries or reset your vault if you lose this passphrase.
                   onClick={handleDownloadCard}
                   style={{ fontSize: '0.8rem', padding: '0.3rem 0.6rem', border: '1px solid var(--border-light)' }}
                 >
-                  💾 Download Recovery Card (.txt)
+                  Download Recovery Card (.txt)
                 </button>
                 <button
                   type="button"
@@ -344,7 +345,7 @@ recover your diary entries or reset your vault if you lose this passphrase.
                   onClick={handlePrint}
                   style={{ fontSize: '0.8rem', padding: '0.3rem 0.6rem', border: '1px solid var(--border-light)' }}
                 >
-                  🖨️ Print
+                  Print
                 </button>
               </div>
             </div>
@@ -405,8 +406,10 @@ recover your diary entries or reset your vault if you lose this passphrase.
                 className="btn-primary"
                 disabled={loading || !savedAcknowledged || confirmPassphrase.trim() !== passphrase.trim()}
                 onClick={handleActivate}
+                style={{ gap: '0.35rem' }}
               >
-                {loading ? 'Deriving Keys (600,000 rounds)...' : '🔒 Activate Private Vault'}
+                <IconLock size={14} />
+                <span>{loading ? 'Deriving Keys (600,000 rounds)...' : 'Activate Private Vault'}</span>
               </button>
             </div>
           </div>

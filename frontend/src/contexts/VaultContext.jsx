@@ -263,7 +263,7 @@ export function VaultProvider({ children }) {
     if (!vaultKeyRef.current) {
       return {
         ...entry,
-        title: '🔒 Encrypted Entry',
+        title: 'Encrypted Entry',
         content: 'This entry is encrypted. Unlock your private vault to read.',
         isDecrypted: false
       };
@@ -284,7 +284,7 @@ export function VaultProvider({ children }) {
       console.error('Decryption failed for entry ID:', entry.id, err);
       return {
         ...entry,
-        title: '⚠️ Decryption Error',
+        title: 'Decryption Error',
         content: 'Failed to decrypt this entry with the current vault key.',
         isDecrypted: false,
         decryptionError: true
@@ -294,19 +294,30 @@ export function VaultProvider({ children }) {
 
   // Cryptographic Helper: Encrypt Photo file
   const encryptPhoto = async (file) => {
+    return encryptAttachment(file, file.name, file.type || 'image/jpeg');
+  };
+
+  // General Cryptographic Helper: Encrypt any attachment (photo, audio, drawing, diagram)
+  const encryptAttachment = async (fileOrBlob, filename = 'attachment.bin', mimeType = 'application/octet-stream', customMetadata = {}) => {
     if (!vaultKeyRef.current) {
-      throw new Error('Vault is locked. Cannot encrypt photo.');
+      throw new Error('Vault is locked. Cannot encrypt attachment.');
     }
 
-    const arrayBuffer = await file.arrayBuffer();
-    const { ciphertext, nonce } = await encryptBinary(vaultKeyRef.current, arrayBuffer);
+    const arrayBuffer = await fileOrBlob.arrayBuffer();
+    const { ciphertext, nonce, encryptionVersion } = await encryptBinary(vaultKeyRef.current, arrayBuffer);
     const encryptedBlob = new Blob([ciphertext], { type: 'application/octet-stream' });
 
     return {
       encryptedBlob,
       nonce,
-      mimeType: file.type || 'image/jpeg',
-      originalFilename: file.name
+      encryptionVersion,
+      mimeType: mimeType || fileOrBlob.type || 'application/octet-stream',
+      originalFilename: filename,
+      encryptedMetadata: JSON.stringify({
+        originalFilename: filename,
+        mimeType: mimeType || fileOrBlob.type,
+        ...customMetadata
+      })
     };
   };
 
@@ -318,6 +329,10 @@ export function VaultProvider({ children }) {
     const decryptedBuffer = await decryptBinary(vaultKeyRef.current, nonce, arrayBuffer);
     return new Blob([decryptedBuffer], { type: mimeType });
   }, []);
+
+  const decryptAttachment = useCallback(async (arrayBuffer, nonce, mimeType = 'application/octet-stream') => {
+    return decryptPhoto(arrayBuffer, nonce, mimeType);
+  }, [decryptPhoto]);
 
   const value = {
     vaultStatus,
@@ -332,7 +347,9 @@ export function VaultProvider({ children }) {
     encryptEntryData,
     decryptEntryData,
     encryptPhoto,
-    decryptPhoto
+    decryptPhoto,
+    encryptAttachment,
+    decryptAttachment
   };
 
   return (

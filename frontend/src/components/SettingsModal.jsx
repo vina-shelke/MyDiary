@@ -3,7 +3,19 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
 import { api } from '../services/api';
-import { IconClose, IconSun, IconMoon, IconDownload, IconUpload, IconTrash, IconPalette } from './Icons';
+import {
+  IconClose,
+  IconSun,
+  IconMoon,
+  IconDownload,
+  IconUpload,
+  IconTrash,
+  IconPalette,
+  IconShield,
+  IconLock,
+  IconUnlock,
+  IconKey
+} from './Icons';
 
 const ACCENTS = [
   { id: 'mauve', label: 'Dusty Mauve', color: '#946F7A' },
@@ -303,7 +315,10 @@ export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudi
         {/* Section: Security & Private Vault (E2EE) */}
         <section style={{ marginBottom: '2rem', borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-            <h4 style={{ fontSize: '1.15rem', margin: 0 }}>🛡️ Security & Private Vault</h4>
+            <h4 style={{ fontSize: '1.1rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <IconShield size={18} />
+              <span>Security & Private Vault</span>
+            </h4>
             <span style={{
               fontSize: '0.75rem',
               fontWeight: 600,
@@ -359,9 +374,10 @@ export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudi
                   type="button"
                   onClick={() => { onClose(); onOpenUnlockVault(); }}
                   className="btn-primary"
-                  style={{ fontSize: '0.825rem', padding: '0.4rem 0.85rem' }}
+                  style={{ fontSize: '0.825rem', padding: '0.4rem 0.85rem', gap: '0.35rem' }}
                 >
-                  🔓 Unlock Vault
+                  <IconUnlock size={14} />
+                  <span>Unlock Vault</span>
                 </button>
               )}
 
@@ -370,9 +386,10 @@ export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudi
                   type="button"
                   onClick={lockVault}
                   className="btn-secondary"
-                  style={{ fontSize: '0.825rem', padding: '0.4rem 0.85rem' }}
+                  style={{ fontSize: '0.825rem', padding: '0.4rem 0.85rem', gap: '0.35rem' }}
                 >
-                  🔒 Lock Vault Now
+                  <IconLock size={14} />
+                  <span>Lock Vault</span>
                 </button>
               )}
             </div>
@@ -385,9 +402,10 @@ export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudi
                     type="button"
                     onClick={() => setShowChangePassphrase(true)}
                     className="btn-ghost"
-                    style={{ fontSize: '0.825rem', padding: '0.25rem 0', color: 'var(--accent-primary)' }}
+                    style={{ fontSize: '0.825rem', padding: '0.25rem 0', color: 'var(--accent-primary)', gap: '0.35rem' }}
                   >
-                    🔑 Change Recovery Passphrase
+                    <IconKey size={14} />
+                    <span>Change Recovery Passphrase</span>
                   </button>
                 ) : (
                   <form onSubmit={handleRewrapPassphrase} style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.5rem' }}>

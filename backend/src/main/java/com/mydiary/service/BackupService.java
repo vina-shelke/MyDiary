@@ -129,6 +129,8 @@ public class BackupService {
                     pMap.put("mimeType", p.getMimeType());
                     pMap.put("fileSize", p.getFileSize());
                     pMap.put("caption", p.getCaption());
+                    pMap.put("attachmentType", p.getAttachmentType());
+                    pMap.put("displayOrder", p.getDisplayOrder());
                     pMap.put("nonce", p.getNonce());
                     pMap.put("encryptedMetadata", p.getEncryptedMetadata());
                     pMap.put("encryptionVersion", p.getEncryptionVersion());
@@ -314,6 +316,10 @@ public class BackupService {
                                     fileSizeNum.longValue(),
                                     caption
                             );
+                            String attachmentType = (String) pMap.getOrDefault("attachmentType", "photo");
+                            Number displayOrderNum = (Number) pMap.getOrDefault("displayOrder", 0);
+                            newPhoto.setAttachmentType(attachmentType != null ? attachmentType : "photo");
+                            newPhoto.setDisplayOrder(displayOrderNum != null ? displayOrderNum.intValue() : 0);
                             newPhoto.setNonce((String) pMap.get("nonce"));
                             newPhoto.setEncryptedMetadata((String) pMap.get("encryptedMetadata"));
                             Object photoEncVer = pMap.get("encryptionVersion");

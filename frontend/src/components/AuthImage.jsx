@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getAuthToken } from '../services/api';
 import { useVault } from '../contexts/VaultContext';
+import { IconLock } from './Icons';
 
 const blobCache = new Map();
 
@@ -113,7 +114,7 @@ export function AuthImage({
           ...style
         }}
       >
-        <span style={{ fontSize: '1.2rem', marginBottom: '0.25rem' }}>🔒</span>
+        <IconLock size={18} style={{ marginBottom: '0.35rem' }} />
         <span>Encrypted photo</span>
       </div>
     );

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useVault } from '../contexts/VaultContext';
-import { IconX } from './Icons';
+import { IconX, IconLock, IconUnlock, IconEye, IconEyeOff } from './Icons';
 
 export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
   const { unlockVault } = useVault();
@@ -49,7 +49,7 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '1.5rem' }}>🔒</span>
+            <IconLock size={20} />
             <h2 style={{ fontSize: '1.25rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
               Unlock Private Vault
             </h2>
@@ -125,7 +125,7 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
                 }}
                 title={showPassphrase ? 'Hide' : 'Show'}
               >
-                {showPassphrase ? '👁️' : '🔒'}
+                {showPassphrase ? <IconEyeOff size={16} /> : <IconEye size={16} />}
               </button>
             </div>
           </div>
@@ -143,8 +143,10 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
               type="submit"
               className="btn-primary"
               disabled={loading || !passphrase.trim()}
+              style={{ gap: '0.35rem' }}
             >
-              {loading ? 'Unwrapping Key...' : '🔓 Unlock Vault'}
+              <IconUnlock size={14} />
+              <span>{loading ? 'Unwrapping Key...' : 'Unlock Vault'}</span>
             </button>
           </div>
         </form>

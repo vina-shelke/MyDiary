@@ -1,7 +1,17 @@
 import React from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
-import { IconPlus, IconStar, IconSettings, IconLogOut, IconUser, IconPalette } from './Icons';
+import {
+  IconPlus,
+  IconStar,
+  IconSettings,
+  IconLogOut,
+  IconUser,
+  IconPalette,
+  IconShield,
+  IconLock,
+  IconUnlock
+} from './Icons';
 
 export function Header({
   currentView,
@@ -29,7 +39,7 @@ export function Header({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        height: '70px',
+        height: '64px',
         gap: '1rem'
       }}>
         {/* Brand */}
@@ -37,68 +47,51 @@ export function Header({
           <h1
             onClick={() => onViewChange('timeline')}
             style={{
-              fontSize: '1.75rem',
+              fontSize: '1.45rem',
               fontWeight: 600,
-              cursor: 'pointer',
               letterSpacing: '-0.02em',
-              color: 'var(--text-primary)'
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              margin: 0
             }}
           >
             MyDiary
           </h1>
           <span className="hide-mobile show-sm" style={{
             fontSize: '0.8rem',
-            fontFamily: 'var(--font-serif)',
-            fontStyle: 'italic',
-            color: 'var(--text-muted)'
+            color: 'var(--text-muted)',
+            fontWeight: 400
           }}>
-            private memories
+            private journal
           </span>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Sober Segmented Navigation Tabs */}
         {isAuthenticated && (
-          <nav style={{ display: 'flex', gap: '0.35rem' }}>
+          <nav className="segmented-control" aria-label="Diary navigation">
             <button
               type="button"
               onClick={() => onViewChange('timeline')}
-              style={{
-                padding: '0.45rem 0.9rem',
-                fontSize: '0.9rem',
-                fontWeight: currentView === 'timeline' ? 600 : 400,
-                color: currentView === 'timeline' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                borderBottom: '2px solid',
-                borderColor: currentView === 'timeline' ? 'var(--accent-primary)' : 'transparent',
-                borderRadius: 'var(--radius-sm) var(--radius-sm) 0 0'
-              }}
+              className={`segmented-item ${currentView === 'timeline' ? 'active' : ''}`}
             >
               Timeline
             </button>
             <button
               type="button"
               onClick={() => onViewChange('memorybox')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.45rem 0.9rem',
-                fontSize: '0.9rem',
-                fontWeight: currentView === 'memorybox' ? 600 : 400,
-                color: currentView === 'memorybox' ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                borderBottom: '2px solid',
-                borderColor: currentView === 'memorybox' ? 'var(--accent-primary)' : 'transparent',
-                borderRadius: 'var(--radius-sm) var(--radius-sm) 0 0'
-              }}
+              className={`segmented-item ${currentView === 'memorybox' ? 'active' : ''}`}
             >
-              <IconStar size={15} filled={currentView === 'memorybox'} />
-              Memory Box
+              <IconStar size={13} filled={currentView === 'memorybox'} />
+              <span>Memory Box</span>
               {favoriteCount > 0 && (
                 <span style={{
-                  fontSize: '0.75rem',
-                  padding: '0.1rem 0.4rem',
-                  backgroundColor: 'var(--bg-secondary)',
-                  borderRadius: '10px',
-                  color: 'var(--text-muted)'
+                  fontSize: '0.72rem',
+                  padding: '0.05rem 0.4rem',
+                  backgroundColor: currentView === 'memorybox' ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                  borderRadius: 'var(--radius-pill)',
+                  color: currentView === 'memorybox' ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  fontWeight: 600,
+                  marginLeft: '0.2rem'
                 }}>
                   {favoriteCount}
                 </span>
@@ -108,15 +101,16 @@ export function Header({
         )}
 
         {/* Right Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           {isAuthenticated ? (
             <>
               <button
                 type="button"
                 onClick={onNewEntry}
                 className="btn-primary"
+                style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }}
               >
-                <IconPlus size={16} /> Add New Entry
+                <IconPlus size={15} /> New Entry
               </button>
 
               {/* Private Vault Status */}
@@ -130,14 +124,14 @@ export function Header({
                     alignItems: 'center',
                     gap: '0.35rem',
                     color: 'var(--accent-primary)',
-                    fontSize: '0.85rem',
+                    fontSize: '0.8rem',
                     padding: '0.35rem 0.65rem',
                     border: '1px dashed var(--accent-primary)',
                     borderRadius: 'var(--radius-sm)'
                   }}
                   title="Setup Private Vault (End-to-End Encryption)"
                 >
-                  <span>🛡️</span>
+                  <IconShield size={14} />
                   <span className="hide-mobile show-md">Setup Vault</span>
                 </button>
               )}
@@ -151,15 +145,17 @@ export function Header({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
-                    color: '#d97706',
-                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                    fontSize: '0.85rem',
+                    color: '#b45309',
+                    backgroundColor: 'rgba(217, 119, 6, 0.08)',
+                    border: '1px solid rgba(217, 119, 6, 0.25)',
+                    fontSize: '0.8rem',
                     padding: '0.35rem 0.65rem',
-                    borderRadius: 'var(--radius-sm)'
+                    borderRadius: 'var(--radius-sm)',
+                    fontWeight: 500
                   }}
                   title="Private Vault is locked. Click to enter recovery passphrase."
                 >
-                  <span>🔒</span>
+                  <IconLock size={14} />
                   <span className="hide-mobile show-md">Unlock Vault</span>
                 </button>
               )}
@@ -173,15 +169,17 @@ export function Header({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
-                    color: '#16a34a',
-                    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                    fontSize: '0.85rem',
+                    color: '#15803d',
+                    backgroundColor: 'rgba(22, 163, 74, 0.08)',
+                    border: '1px solid rgba(22, 163, 74, 0.25)',
+                    fontSize: '0.8rem',
                     padding: '0.35rem 0.65rem',
-                    borderRadius: 'var(--radius-sm)'
+                    borderRadius: 'var(--radius-sm)',
+                    fontWeight: 500
                   }}
                   title="Private Vault is active. Click to lock now."
                 >
-                  <span>🔓</span>
+                  <IconUnlock size={14} />
                   <span className="hide-mobile show-md">Vault Active</span>
                 </button>
               )}
@@ -192,12 +190,17 @@ export function Header({
                 className="btn-ghost"
                 title="Theme Studio (20 Themes)"
                 aria-label="Theme Studio"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  fontSize: '0.825rem',
+                  padding: '0.4rem 0.65rem',
+                  borderRadius: 'var(--radius-sm)'
+                }}
               >
-                <IconPalette size={19} />
-                <span className="hide-mobile show-lg" style={{ fontSize: '0.85rem' }}>
-                  Themes
-                </span>
+                <IconPalette size={16} />
+                <span className="hide-mobile show-lg">Themes</span>
               </button>
 
               <button
@@ -206,14 +209,18 @@ export function Header({
                 className="btn-ghost"
                 title="Settings & Personalization"
                 aria-label="Settings"
+                style={{
+                  padding: '0.4rem',
+                  borderRadius: 'var(--radius-sm)'
+                }}
               >
-                <IconSettings size={19} />
+                <IconSettings size={17} />
               </button>
 
               <div style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.5rem',
+                gap: '0.45rem',
                 paddingLeft: '0.5rem',
                 borderLeft: '1px solid var(--border-light)'
               }}>
@@ -227,7 +234,7 @@ export function Header({
                   title="Sign out"
                   aria-label="Sign out"
                 >
-                  <IconLogOut size={18} />
+                  <IconLogOut size={17} />
                 </button>
               </div>
             </>
@@ -237,7 +244,7 @@ export function Header({
               onClick={onOpenAuth}
               className="btn-primary"
             >
-              <IconUser size={16} /> Sign In
+              <IconUser size={15} /> Sign In
             </button>
           )}
         </div>

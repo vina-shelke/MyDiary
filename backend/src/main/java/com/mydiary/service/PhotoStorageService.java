@@ -27,6 +27,16 @@ public class PhotoStorageService {
             "image/webp",
             "image/heic",
             "image/gif",
+            "image/svg+xml",
+            "audio/webm",
+            "audio/ogg",
+            "audio/mp4",
+            "audio/mpeg",
+            "audio/mp3",
+            "audio/wav",
+            "audio/aac",
+            "audio/x-m4a",
+            "audio/m4a",
             "application/octet-stream"
     );
 
@@ -44,20 +54,25 @@ public class PhotoStorageService {
             throw new BadRequestException("Cannot upload empty file");
         }
 
-        String mimeType = file.getContentType();
-        if (mimeType == null || !allowedMimeTypes.contains(mimeType.toLowerCase())) {
-            throw new BadRequestException("Unsupported image type: " + mimeType + ". Allowed: JPEG, PNG, WEBP, GIF");
+        String rawMimeType = file.getContentType();
+        String baseMime = rawMimeType != null ? rawMimeType.split(";")[0].trim().toLowerCase() : "application/octet-stream";
+        if (!allowedMimeTypes.contains(baseMime) && !baseMime.startsWith("image/") && !baseMime.startsWith("audio/")) {
+            throw new BadRequestException("Unsupported media type: " + rawMimeType + ". Allowed: Images (JPEG, PNG, WebP, GIF), Audio (WebM, MP4, MP3, WAV, OGG), or Octet-Stream");
         }
 
-        String originalFilename = StringUtils.cleanPath(file.getOriginalFilename() != null ? file.getOriginalFilename() : "photo.jpg");
+        String originalFilename = StringUtils.cleanPath(file.getOriginalFilename() != null ? file.getOriginalFilename() : "media.bin");
         String extension = "";
         int dotIndex = originalFilename.lastIndexOf('.');
         if (dotIndex > 0) {
             extension = originalFilename.substring(dotIndex);
         } else {
-            if ("image/png".equalsIgnoreCase(mimeType)) extension = ".png";
-            else if ("image/webp".equalsIgnoreCase(mimeType)) extension = ".webp";
-            else if ("application/octet-stream".equalsIgnoreCase(mimeType)) extension = ".bin";
+            if ("image/png".equalsIgnoreCase(baseMime)) extension = ".png";
+            else if ("image/webp".equalsIgnoreCase(baseMime)) extension = ".webp";
+            else if ("audio/webm".equalsIgnoreCase(baseMime)) extension = ".webm";
+            else if ("audio/mp4".equalsIgnoreCase(baseMime) || "audio/m4a".equalsIgnoreCase(baseMime)) extension = ".m4a";
+            else if ("audio/ogg".equalsIgnoreCase(baseMime)) extension = ".ogg";
+            else if ("audio/mpeg".equalsIgnoreCase(baseMime) || "audio/mp3".equalsIgnoreCase(baseMime)) extension = ".mp3";
+            else if ("application/octet-stream".equalsIgnoreCase(baseMime)) extension = ".bin";
             else extension = ".jpg";
         }
 

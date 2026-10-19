@@ -52,7 +52,7 @@ public class DiaryEntry {
     private Instant updatedAt;
 
     @OneToMany(mappedBy = "entry", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("createdAt ASC")
+    @OrderBy("displayOrder ASC, createdAt ASC")
     private List<DiaryPhoto> photos = new ArrayList<>();
 
     @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})

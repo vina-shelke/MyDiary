@@ -25,20 +25,32 @@ public class PhotoController {
         this.photoService = photoService;
     }
 
-    @PostMapping("/entries/{entryId}/photos")
+    @PostMapping({"/entries/{entryId}/photos", "/entries/{entryId}/attachments"})
     public ResponseEntity<List<PhotoDto>> uploadPhotos(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Long entryId,
             @RequestParam("files") List<MultipartFile> files,
             @RequestParam(value = "captions", required = false) List<String> captions,
             @RequestParam(value = "nonces", required = false) List<String> nonces,
-            @RequestParam(value = "encryptedMetadata", required = false) List<String> encryptedMetadata) {
+            @RequestParam(value = "encryptedMetadata", required = false) List<String> encryptedMetadata,
+            @RequestParam(value = "types", required = false) List<String> types,
+            @RequestParam(value = "displayOrders", required = false) List<Integer> displayOrders) {
 
-        List<PhotoDto> uploaded = photoService.uploadPhotos(currentUser.getId(), entryId, files, captions, nonces, encryptedMetadata);
+        List<PhotoDto> uploaded = photoService.uploadPhotos(currentUser.getId(), entryId, files, captions, nonces, encryptedMetadata, types, displayOrders);
         return ResponseEntity.status(HttpStatus.CREATED).body(uploaded);
     }
 
-    @GetMapping("/photos/{id}")
+    @PutMapping({"/entries/{entryId}/photos/reorder", "/entries/{entryId}/attachments/reorder"})
+    public ResponseEntity<List<PhotoDto>> reorderAttachments(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Long entryId,
+            @RequestBody List<Long> attachmentIds) {
+
+        List<PhotoDto> reordered = photoService.reorderAttachments(currentUser.getId(), entryId, attachmentIds);
+        return ResponseEntity.ok(reordered);
+    }
+
+    @GetMapping({"/photos/{id}", "/attachments/{id}"})
     public ResponseEntity<Resource> getPhoto(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Long id) {
@@ -59,7 +71,7 @@ public class PhotoController {
                 .body(photoResource.getResource());
     }
 
-    @PatchMapping("/photos/{id}/caption")
+    @PatchMapping({"/photos/{id}/caption", "/attachments/{id}/caption"})
     public ResponseEntity<PhotoDto> updateCaption(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Long id,
@@ -70,12 +82,12 @@ public class PhotoController {
         return ResponseEntity.ok(updated);
     }
 
-    @DeleteMapping("/photos/{id}")
+    @DeleteMapping({"/photos/{id}", "/attachments/{id}"})
     public ResponseEntity<Map<String, String>> deletePhoto(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Long id) {
 
         photoService.deletePhoto(currentUser.getId(), id);
-        return ResponseEntity.ok(Map.of("message", "Photo deleted successfully"));
+        return ResponseEntity.ok(Map.of("message", "Attachment deleted successfully"));
     }
 }

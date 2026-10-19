@@ -18,7 +18,7 @@ import { EmptyState } from './components/EmptyState';
 import { VaultSetupModal } from './components/VaultSetupModal';
 import { VaultUnlockModal } from './components/VaultUnlockModal';
 import { VaultLockedBanner } from './components/VaultLockedBanner';
-import { IconUser } from './components/Icons';
+import { IconUser, IconBook } from './components/Icons';
 
 function DiaryContent() {
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -244,40 +244,54 @@ function DiaryContent() {
         {!isAuthenticated ? (
           /* Unauthenticated Landing / Welcome view */
           <div style={{
-            maxWidth: '680px',
-            margin: '4rem auto',
+            maxWidth: '540px',
+            margin: '3rem auto',
             textAlign: 'center',
             backgroundColor: 'var(--bg-card)',
-            padding: '3.5rem 2.5rem',
-            borderRadius: 'var(--radius-xl)',
+            padding: '3rem 2.25rem',
+            borderRadius: 'var(--radius-md)',
             border: '1px solid var(--border-light)',
-            boxShadow: 'var(--shadow-card)'
+            boxShadow: 'var(--shadow-subtle)'
           }}>
+            <div style={{
+              width: '52px',
+              height: '52px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-light)',
+              color: 'var(--text-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 1.25rem'
+            }}>
+              <IconBook size={24} />
+            </div>
             <h2 style={{
-              fontSize: '2.8rem',
-              marginBottom: '1rem',
-              fontWeight: 500,
+              fontSize: '1.75rem',
+              fontWeight: 600,
+              letterSpacing: '-0.02em',
+              marginBottom: '0.65rem',
               color: 'var(--text-primary)'
             }}>
               A quiet sanctuary for your memories
             </h2>
             <p style={{
-              fontSize: '1.15rem',
-              lineHeight: '1.75',
-              color: 'var(--text-secondary)',
-              marginBottom: '2rem',
-              fontFamily: 'var(--font-serif)'
+              fontSize: '0.95rem',
+              lineHeight: '1.65',
+              color: 'var(--text-muted)',
+              marginBottom: '1.75rem'
             }}>
-              MyDiary is a thoughtfully crafted personal journal with zero-knowledge end-to-end encryption.
-              Record your thoughts, attach meaningful photographs, reflect on past days, and keep your memories private and accessible across all your devices.
+              MyDiary is your private digital journal with zero-knowledge end-to-end encryption.
+              Write thoughts, attach photos, record voice notes, and sketch moments in complete privacy.
             </p>
             <button
               type="button"
               onClick={() => setIsAuthOpen(true)}
               className="btn-primary"
-              style={{ padding: '0.75rem 1.75rem', fontSize: '1rem' }}
+              style={{ padding: '0.6rem 1.4rem', fontSize: '0.9rem' }}
             >
-              <IconUser size={18} /> Open Your Diary
+              <IconUser size={16} /> Open Your Diary
             </button>
           </div>
         ) : (
@@ -302,21 +316,25 @@ function DiaryContent() {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'baseline',
-              marginBottom: '1.5rem'
+              marginBottom: '1.25rem'
             }}>
               <div>
-                <h2 style={{ fontSize: '2rem', fontWeight: 500 }}>
+                <h2 style={{ fontSize: '1.65rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
                   {currentView === 'timeline' ? 'Timeline' : 'Memory Box'}
                 </h2>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
                   {currentView === 'timeline'
-                    ? 'All memories, arranged chronologically with newest first'
-                    : 'Your most cherished moments and saved recollections'}
+                    ? 'All your thoughts and moments in chronological order'
+                    : 'Your starred and favorite memories'}
                 </p>
               </div>
 
               {filteredEntries.length > 0 && (
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                <span className="badge-tag" style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  padding: '0.25rem 0.75rem'
+                }}>
                   {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
                 </span>
               )}

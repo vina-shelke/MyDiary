@@ -2,7 +2,15 @@ import React from 'react';
 import { formatEntryDate, formatDayOfWeek } from '../utils/date';
 import { useTheme } from '../contexts/ThemeContext';
 import { AuthImage } from './AuthImage';
-import { IconStar, IconPhoto } from './Icons';
+import {
+  IconStar,
+  IconLock,
+  IconUnlock,
+  IconMicrophone,
+  IconPencil,
+  IconDiagram,
+  IconPhoto
+} from './Icons';
 
 export function EntryCard({ entry, onSelect, onToggleFavorite }) {
   const { effectiveThemeId, decorationsEnabled } = useTheme();
@@ -19,54 +27,43 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
       style={{
         backgroundColor: 'var(--bg-card)',
         border: '1px solid var(--border-light)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '1.75rem',
-        boxShadow: 'var(--shadow-card)',
+        borderRadius: 'var(--radius-md)',
+        padding: '1.25rem 1.25rem 1.15rem 1.25rem',
+        boxShadow: 'var(--shadow-subtle)',
         cursor: 'pointer',
-        transition: 'all var(--transition-normal)',
+        transition: 'border-color var(--transition-fast), box-shadow var(--transition-fast)',
         position: 'relative',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'space-between'
+        justifyContent: 'space-between',
+        overflow: 'hidden'
       }}
       onMouseEnter={e => {
-        e.currentTarget.style.transform = 'translateY(-2px)';
         e.currentTarget.style.borderColor = 'var(--border-subtle)';
-        e.currentTarget.style.boxShadow = 'var(--shadow-elevated)';
+        e.currentTarget.style.boxShadow = 'var(--shadow-card)';
       }}
       onMouseLeave={e => {
-        e.currentTarget.style.transform = 'translateY(0)';
         e.currentTarget.style.borderColor = 'var(--border-light)';
-        e.currentTarget.style.boxShadow = 'var(--shadow-card)';
+        e.currentTarget.style.boxShadow = 'var(--shadow-subtle)';
       }}
     >
       {isScrapbook && <div className="washi-tape-strip" />}
-      {/* Header: Date & Favorite */}
+      {/* Header: Date & Favorite Star */}
       <div>
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'baseline',
-          marginBottom: '0.75rem'
+          alignItems: 'center',
+          marginBottom: '0.65rem'
         }}>
           <div>
             <span style={{
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
+              fontSize: '0.8rem',
+              fontWeight: 500,
               color: 'var(--text-muted)'
             }}>
-              {formatDayOfWeek(entry.entryDate)}
+              {formatDayOfWeek(entry.entryDate)} · {formatEntryDate(entry.entryDate)}
             </span>
-            <div style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '1.15rem',
-              fontWeight: 600,
-              color: 'var(--text-primary)'
-            }}>
-              {formatEntryDate(entry.entryDate)}
-            </div>
           </div>
 
           <button
@@ -76,30 +73,37 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
               onToggleFavorite(entry.id);
             }}
             className="btn-ghost"
-            title={entry.isFavorite ? "Remove from favorites" : "Add to favorites"}
+            title={entry.isFavorite ? "Remove from Memory Box" : "Save to Memory Box"}
             style={{
-              padding: '0.35rem',
+              padding: '0.2rem',
+              borderRadius: 'var(--radius-xs)',
               color: entry.isFavorite ? 'var(--accent-primary)' : 'var(--text-faint)'
             }}
           >
-            <IconStar size={18} filled={entry.isFavorite} />
+            <IconStar size={16} filled={entry.isFavorite} />
           </button>
         </div>
 
         {/* Title */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.65rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.55rem' }}>
           {entry.isEncrypted && (
             <span
               title={entry.isDecrypted ? "End-to-End Encrypted (Decrypted)" : "End-to-End Encrypted (Locked)"}
-              style={{ fontSize: '1rem', flexShrink: 0 }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                color: entry.isDecrypted ? '#16a34a' : '#d97706',
+                flexShrink: 0
+              }}
             >
-              {entry.isDecrypted ? '🔓' : '🔒'}
+              {entry.isDecrypted ? <IconUnlock size={14} /> : <IconLock size={14} />}
             </span>
           )}
           {entry.title ? (
             <h3 style={{
-              fontSize: '1.45rem',
-              lineHeight: 1.3,
+              fontSize: '1.2rem',
+              fontWeight: 600,
+              lineHeight: 1.35,
               margin: 0,
               color: 'var(--text-primary)'
             }}>
@@ -107,7 +111,8 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
             </h3>
           ) : (
             <h3 style={{
-              fontSize: '1.25rem',
+              fontSize: '1.15rem',
+              fontWeight: 500,
               fontStyle: 'italic',
               margin: 0,
               color: 'var(--text-muted)'
@@ -119,7 +124,7 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
 
         {/* Excerpt */}
         <p style={{
-          fontSize: '0.95rem',
+          fontSize: '0.925rem',
           lineHeight: '1.65',
           color: 'var(--text-secondary)',
           marginBottom: '1rem',
@@ -148,12 +153,13 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                   nonce={photo.nonce}
                   mimeType={photo.mimeType}
                   style={{
-                    width: '64px',
-                    height: '64px',
+                    width: '60px',
+                    height: '60px',
                     objectFit: 'cover',
                     borderRadius: 'var(--radius-sm)',
                     border: isScrapbook ? 'none' : '1px solid var(--border-light)',
-                    display: 'block'
+                    display: 'block',
+                    boxShadow: 'var(--shadow-subtle)'
                   }}
                 />
               </div>
@@ -162,9 +168,10 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
               <span style={{
                 fontSize: '0.75rem',
                 color: 'var(--text-muted)',
-                padding: '0.25rem 0.5rem',
+                padding: '0.25rem 0.55rem',
                 backgroundColor: 'var(--bg-secondary)',
-                borderRadius: 'var(--radius-sm)'
+                borderRadius: 'var(--radius-pill)',
+                fontWeight: 500
               }}>
                 +{entry.photos.length - 4} more
               </span>
@@ -173,7 +180,7 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
         )}
       </div>
 
-      {/* Footer: Mood & Tags */}
+      {/* Footer: Mood, Tags & Attachment Counts */}
       <div style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -193,16 +200,71 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
           </span>
         ))}
         {entry.photos && entry.photos.length > 0 && (
-          <span style={{
+          <div style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.25rem',
-            fontSize: '0.75rem',
+            gap: '0.35rem',
+            fontSize: '0.72rem',
             color: 'var(--text-muted)',
             marginLeft: 'auto'
           }}>
-            <IconPhoto size={14} /> {entry.photos.length}
-          </span>
+            {entry.photos.some(p => p.attachmentType === 'audio') && (
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.2rem',
+                padding: '0.12rem 0.4rem',
+                borderRadius: 'var(--radius-xs)',
+                backgroundColor: 'var(--bg-secondary)',
+                border: '1px solid var(--border-light)'
+              }} title="Audio recordings">
+                <IconMicrophone size={11} />
+                {entry.photos.filter(p => p.attachmentType === 'audio').length}
+              </span>
+            )}
+            {entry.photos.some(p => p.attachmentType === 'drawing') && (
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.2rem',
+                padding: '0.12rem 0.4rem',
+                borderRadius: 'var(--radius-xs)',
+                backgroundColor: 'var(--bg-secondary)',
+                border: '1px solid var(--border-light)'
+              }} title="Drawings">
+                <IconPencil size={11} />
+                {entry.photos.filter(p => p.attachmentType === 'drawing').length}
+              </span>
+            )}
+            {entry.photos.some(p => p.attachmentType === 'diagram') && (
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.2rem',
+                padding: '0.12rem 0.4rem',
+                borderRadius: 'var(--radius-xs)',
+                backgroundColor: 'var(--bg-secondary)',
+                border: '1px solid var(--border-light)'
+              }} title="Diagrams">
+                <IconDiagram size={11} />
+                {entry.photos.filter(p => p.attachmentType === 'diagram').length}
+              </span>
+            )}
+            {entry.photos.some(p => !p.attachmentType || p.attachmentType === 'photo') && (
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.2rem',
+                padding: '0.12rem 0.4rem',
+                borderRadius: 'var(--radius-xs)',
+                backgroundColor: 'var(--bg-secondary)',
+                border: '1px solid var(--border-light)'
+              }} title="Photos">
+                <IconPhoto size={11} />
+                {entry.photos.filter(p => !p.attachmentType || p.attachmentType === 'photo').length}
+              </span>
+            )}
+          </div>
         )}
       </div>
     </article>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { THEMES, THEME_CATEGORIES, FONT_FAMILIES, getThemeById } from '../utils/themes';
-import { IconClose, IconSearch, IconSun, IconMoon } from './Icons';
+import { IconClose, IconSearch, IconSun, IconMoon, IconCheck } from './Icons';
 
 const ACCENTS = [
   { id: 'mauve', label: 'Dusty Mauve', color: '#946F7A' },
@@ -451,7 +451,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                     className="btn-primary"
                     style={{ padding: '0.4rem 1rem', fontSize: '0.85rem' }}
                   >
-                    Apply Theme ✓
+                    Apply Theme
                   </button>
                 </div>
               </div>
@@ -541,7 +541,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                       <span style={{ fontFamily: ff.serif, fontSize: '1.1rem' }}>
                         {ff.label}
                       </span>
-                      {fontFamily === ff.id && <span>✓</span>}
+                      {fontFamily === ff.id && <IconCheck size={16} />}
                     </button>
                   ))}
                 </div>

@@ -15,6 +15,9 @@ public class PhotoDto {
     private String encryptedMetadata;
     private Integer encryptionVersion;
 
+    private String attachmentType = "photo";
+    private Integer displayOrder = 0;
+
     @JsonProperty("isEncrypted")
     private boolean isEncrypted;
 
@@ -24,6 +27,10 @@ public class PhotoDto {
     public PhotoDto() {}
 
     public PhotoDto(Long id, String originalFilename, String mimeType, Long fileSize, String caption, Instant createdAt, String url) {
+        this(id, originalFilename, mimeType, fileSize, caption, createdAt, url, "photo", 0);
+    }
+
+    public PhotoDto(Long id, String originalFilename, String mimeType, Long fileSize, String caption, Instant createdAt, String url, String attachmentType, Integer displayOrder) {
         this.id = id;
         this.originalFilename = originalFilename;
         this.mimeType = mimeType;
@@ -32,9 +39,15 @@ public class PhotoDto {
         this.createdAt = createdAt;
         this.url = url;
         this.isEncrypted = false;
+        this.attachmentType = attachmentType != null ? attachmentType : "photo";
+        this.displayOrder = displayOrder != null ? displayOrder : 0;
     }
 
     public PhotoDto(Long id, Long fileSize, String nonce, String encryptedMetadata, Integer encryptionVersion, Instant createdAt, String url) {
+        this(id, fileSize, nonce, encryptedMetadata, encryptionVersion, createdAt, url, "photo", 0);
+    }
+
+    public PhotoDto(Long id, Long fileSize, String nonce, String encryptedMetadata, Integer encryptionVersion, Instant createdAt, String url, String attachmentType, Integer displayOrder) {
         this.id = id;
         this.fileSize = fileSize;
         this.nonce = nonce;
@@ -46,6 +59,8 @@ public class PhotoDto {
         this.originalFilename = "encrypted.bin";
         this.mimeType = "application/octet-stream";
         this.caption = "";
+        this.attachmentType = attachmentType != null ? attachmentType : "photo";
+        this.displayOrder = displayOrder != null ? displayOrder : 0;
     }
 
     public Long getId() { return id; }
@@ -77,6 +92,12 @@ public class PhotoDto {
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public String getAttachmentType() { return attachmentType != null ? attachmentType : "photo"; }
+    public void setAttachmentType(String attachmentType) { this.attachmentType = attachmentType; }
+
+    public Integer getDisplayOrder() { return displayOrder != null ? displayOrder : 0; }
+    public void setDisplayOrder(Integer displayOrder) { this.displayOrder = displayOrder; }
 
     public String getUrl() { return url; }
     public void setUrl(String url) { this.url = url; }

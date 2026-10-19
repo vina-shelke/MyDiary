@@ -269,7 +269,9 @@ public class DiaryEntryService {
                     photo.getEncryptedMetadata(),
                     photo.getEncryptionVersion(),
                     photo.getCreatedAt(),
-                    "/api/photos/" + photo.getId()
+                    "/api/photos/" + photo.getId(),
+                    photo.getAttachmentType(),
+                    photo.getDisplayOrder()
             );
         }
         return new PhotoDto(
@@ -279,7 +281,9 @@ public class DiaryEntryService {
                 photo.getFileSize(),
                 photo.getCaption(),
                 photo.getCreatedAt(),
-                "/api/photos/" + photo.getId()
+                "/api/photos/" + photo.getId(),
+                photo.getAttachmentType(),
+                photo.getDisplayOrder()
         );
     }
 }

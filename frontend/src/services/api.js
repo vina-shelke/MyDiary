@@ -110,8 +110,8 @@ export const api = {
   getMoods: () => request('/entries/moods'),
   getTags: () => request('/entries/tags'),
 
-  // Photos
-  uploadPhotos: (entryId, files, captions = [], nonces = [], encryptedMetadata = []) => {
+  // Attachments (Photos, Audio, Drawings, Diagrams)
+  uploadPhotos: (entryId, files, captions = [], nonces = [], encryptedMetadata = [], types = [], displayOrders = []) => {
     const formData = new FormData();
     for (const file of files) {
       formData.append('files', file);
@@ -125,10 +125,24 @@ export const api = {
     for (const meta of encryptedMetadata) {
       formData.append('encryptedMetadata', meta || '');
     }
-    return request(`/entries/${entryId}/photos`, { method: 'POST', body: formData });
+    for (const type of types) {
+      formData.append('types', type || 'photo');
+    }
+    for (const order of displayOrders) {
+      formData.append('displayOrders', order !== undefined ? String(order) : '0');
+    }
+    return request(`/entries/${entryId}/attachments`, { method: 'POST', body: formData });
   },
-  updatePhotoCaption: (photoId, caption) => request(`/photos/${photoId}/caption`, { method: 'PATCH', body: JSON.stringify({ caption }) }),
-  deletePhoto: (photoId) => request(`/photos/${photoId}`, { method: 'DELETE' }),
+  uploadAttachments: (entryId, files, captions = [], nonces = [], encryptedMetadata = [], types = [], displayOrders = []) => {
+    return api.uploadPhotos(entryId, files, captions, nonces, encryptedMetadata, types, displayOrders);
+  },
+  reorderAttachments: (entryId, attachmentIds) => request(`/entries/${entryId}/attachments/reorder`, {
+    method: 'PUT',
+    body: JSON.stringify(attachmentIds)
+  }),
+  updatePhotoCaption: (photoId, caption) => request(`/attachments/${photoId}/caption`, { method: 'PATCH', body: JSON.stringify({ caption }) }),
+  deletePhoto: (photoId) => request(`/attachments/${photoId}`, { method: 'DELETE' }),
+  deleteAttachment: (photoId) => request(`/attachments/${photoId}`, { method: 'DELETE' }),
 
   // Vault (End-to-End Encryption)
   getVault: () => request('/vault'),

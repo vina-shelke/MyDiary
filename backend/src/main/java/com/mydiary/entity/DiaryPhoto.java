@@ -44,6 +44,12 @@ public class DiaryPhoto {
     @Column(name = "encryption_version")
     private Integer encryptionVersion = 1;
 
+    @Column(name = "attachment_type", length = 50)
+    private String attachmentType = "photo"; // photo, audio, drawing, diagram
+
+    @Column(name = "display_order")
+    private Integer displayOrder = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -113,6 +119,12 @@ public class DiaryPhoto {
     public void setEncryptionVersion(Integer encryptionVersion) { this.encryptionVersion = encryptionVersion; }
 
     public boolean isEncrypted() { return nonce != null && !nonce.isEmpty(); }
+
+    public String getAttachmentType() { return attachmentType != null ? attachmentType : "photo"; }
+    public void setAttachmentType(String attachmentType) { this.attachmentType = attachmentType; }
+
+    public Integer getDisplayOrder() { return displayOrder != null ? displayOrder : 0; }
+    public void setDisplayOrder(Integer displayOrder) { this.displayOrder = displayOrder; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

@@ -46,14 +46,14 @@ export function AuthModal({ isOpen, onClose }) {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.6rem', marginBottom: '0.25rem' }}>
-              {isSignUp ? 'Create your diary' : 'Welcome back'}
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 700, marginBottom: '0.25rem', color: 'var(--text-primary)' }}>
+              {isSignUp ? 'Create Account' : 'Welcome Back'}
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-              {isSignUp ? 'A quiet space for your memories & thoughts' : 'Sign in to access your personal journal'}
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
+              {isSignUp ? 'A quiet space for your memories and reflections' : 'Sign in to access your private diary'}
             </p>
           </div>
-          <button onClick={onClose} className="btn-ghost" aria-label="Close modal">
+          <button onClick={onClose} className="btn-ghost" aria-label="Close modal" style={{ borderRadius: 'var(--radius-pill)', padding: '0.35rem' }}>
             <IconClose size={18} />
           </button>
         </div>
@@ -61,12 +61,13 @@ export function AuthModal({ isOpen, onClose }) {
         {error && (
           <div style={{
             padding: '0.75rem 1rem',
-            backgroundColor: 'rgba(178, 59, 59, 0.1)',
-            border: '1px solid rgba(178, 59, 59, 0.3)',
+            backgroundColor: 'rgba(224, 82, 82, 0.1)',
+            border: '1.5px solid rgba(224, 82, 82, 0.3)',
             borderRadius: 'var(--radius-md)',
-            color: '#B23B3B',
+            color: '#E05252',
             fontSize: '0.875rem',
-            marginBottom: '1.25rem'
+            marginBottom: '1.25rem',
+            fontWeight: 500
           }}>
             {error}
           </div>
@@ -75,13 +76,13 @@ export function AuthModal({ isOpen, onClose }) {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {isSignUp && (
             <div>
-              <label style={{ display: 'block', fontSize: '0.825rem', color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <label style={{ display: 'block', fontSize: '0.825rem', color: 'var(--text-secondary)', marginBottom: '0.35rem', fontWeight: 600 }}>
                 Your Name
               </label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Elena"
+                placeholder="e.g. Elena, Alex..."
                 value={displayName}
                 onChange={e => setDisplayName(e.target.value)}
                 style={{ width: '100%' }}
@@ -90,7 +91,7 @@ export function AuthModal({ isOpen, onClose }) {
           )}
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.825rem', color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+            <label style={{ display: 'block', fontSize: '0.825rem', color: 'var(--text-secondary)', marginBottom: '0.35rem', fontWeight: 600 }}>
               Email Address
             </label>
             <input
@@ -104,7 +105,7 @@ export function AuthModal({ isOpen, onClose }) {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.825rem', color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+            <label style={{ display: 'block', fontSize: '0.825rem', color: 'var(--text-secondary)', marginBottom: '0.35rem', fontWeight: 600 }}>
               Password
             </label>
             <input
@@ -124,7 +125,7 @@ export function AuthModal({ isOpen, onClose }) {
             className="btn-primary"
             style={{ width: '100%', marginTop: '0.75rem', padding: '0.75rem' }}
           >
-            {loading ? 'Processing...' : (isSignUp ? 'Create Diary Account' : 'Sign In')}
+            {loading ? 'Please wait...' : (isSignUp ? 'Create Account' : 'Sign In')}
           </button>
         </form>
 

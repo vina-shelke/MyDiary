@@ -1,26 +1,38 @@
 import React from 'react';
-import { IconBookmark, IconPlus, IconSearch } from './Icons';
+import { IconPlus, IconSearch, IconStar, IconBook } from './Icons';
 
 export function EmptyState({ type = 'timeline', onAction }) {
   if (type === 'search') {
     return (
       <div style={{
         textAlign: 'center',
-        padding: '4rem 1.5rem',
+        padding: '3rem 2rem',
         backgroundColor: 'var(--bg-card)',
-        borderRadius: 'var(--radius-lg)',
-        border: '1px dashed var(--border-subtle)',
-        maxWidth: '520px',
-        margin: '2rem auto'
+        borderRadius: 'var(--radius-md)',
+        border: '1px solid var(--border-light)',
+        maxWidth: '440px',
+        margin: '2rem auto',
+        boxShadow: 'var(--shadow-subtle)'
       }}>
-        <div style={{ color: 'var(--text-faint)', marginBottom: '1rem' }}>
-          <IconSearch size={36} />
+        <div style={{
+          width: '46px',
+          height: '46px',
+          borderRadius: 'var(--radius-sm)',
+          backgroundColor: 'var(--bg-secondary)',
+          border: '1px solid var(--border-light)',
+          color: 'var(--text-muted)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '0 auto 1rem'
+        }}>
+          <IconSearch size={20} />
         </div>
-        <h3 style={{ fontSize: '1.4rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
+        <h3 style={{ fontSize: '1.15rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
           No memories found
         </h3>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.6' }}>
-          We couldn't find any entries matching your search keywords or active filters. Try searching for different words or clearing your filters.
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', lineHeight: '1.6', margin: 0 }}>
+          No entries match your search criteria. Try different keywords or clear your active filters.
         </p>
       </div>
     );
@@ -30,21 +42,33 @@ export function EmptyState({ type = 'timeline', onAction }) {
     return (
       <div style={{
         textAlign: 'center',
-        padding: '4.5rem 1.5rem',
+        padding: '3rem 2rem',
         backgroundColor: 'var(--bg-card)',
-        borderRadius: 'var(--radius-lg)',
-        border: '1px dashed var(--border-subtle)',
-        maxWidth: '520px',
-        margin: '2rem auto'
+        borderRadius: 'var(--radius-md)',
+        border: '1px solid var(--border-light)',
+        maxWidth: '440px',
+        margin: '2rem auto',
+        boxShadow: 'var(--shadow-subtle)'
       }}>
-        <div style={{ color: 'var(--accent-primary)', marginBottom: '1rem' }}>
-          <IconBookmark size={36} />
+        <div style={{
+          width: '46px',
+          height: '46px',
+          borderRadius: 'var(--radius-sm)',
+          backgroundColor: 'var(--bg-secondary)',
+          border: '1px solid var(--border-light)',
+          color: 'var(--text-muted)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '0 auto 1rem'
+        }}>
+          <IconStar size={20} />
         </div>
-        <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
-          Your Memory Box is waiting
+        <h3 style={{ fontSize: '1.15rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+          Memory Box is empty
         </h3>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.5rem' }}>
-          This is a quiet sanctuary for your most cherished recollections. Click the star icon on any entry in your timeline to place it here.
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', lineHeight: '1.6', margin: 0 }}>
+          Star your favorite moments to preserve them in this quiet keepsake space.
         </p>
       </div>
     );
@@ -54,40 +78,55 @@ export function EmptyState({ type = 'timeline', onAction }) {
   return (
     <div style={{
       textAlign: 'center',
-      padding: '4.5rem 1.5rem',
+      padding: '3.25rem 2rem',
       backgroundColor: 'var(--bg-card)',
-      borderRadius: 'var(--radius-lg)',
+      borderRadius: 'var(--radius-md)',
       border: '1px solid var(--border-light)',
-      maxWidth: '540px',
-      margin: '2rem auto',
-      boxShadow: 'var(--shadow-card)'
+      maxWidth: '480px',
+      margin: '2.5rem auto',
+      boxShadow: 'var(--shadow-subtle)'
     }}>
+      <div style={{
+        width: '48px',
+        height: '48px',
+        borderRadius: 'var(--radius-sm)',
+        backgroundColor: 'var(--bg-secondary)',
+        border: '1px solid var(--border-light)',
+        color: 'var(--text-muted)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        margin: '0 auto 1.15rem'
+      }}>
+        <IconBook size={22} />
+      </div>
       <h3 style={{
-        fontSize: '1.75rem',
-        marginBottom: '0.75rem',
+        fontSize: '1.25rem',
+        fontWeight: 600,
+        marginBottom: '0.4rem',
         color: 'var(--text-primary)'
       }}>
         A fresh page awaits
       </h3>
       <p style={{
-        color: 'var(--text-secondary)',
-        fontSize: '1.05rem',
-        lineHeight: '1.65',
-        marginBottom: '1.75rem',
-        fontFamily: 'var(--font-serif)'
+        color: 'var(--text-muted)',
+        fontSize: '0.9rem',
+        lineHeight: '1.6',
+        marginBottom: '1.4rem'
       }}>
-        Your diary is currently empty. Record a moment, a conversation from earlier today, or select an older date to preserve a memory from the past.
+        Your diary is waiting for its first memory. Capture your thoughts, attach photos, or record an audio reflection.
       </p>
       {onAction && (
         <button
           type="button"
           onClick={onAction}
           className="btn-primary"
-          style={{ padding: '0.65rem 1.35rem', fontSize: '0.95rem' }}
+          style={{ padding: '0.55rem 1.25rem', fontSize: '0.875rem' }}
         >
-          <IconPlus size={17} /> Write Your First Memory
+          <IconPlus size={15} /> New Entry
         </button>
       )}
     </div>
   );
 }
+

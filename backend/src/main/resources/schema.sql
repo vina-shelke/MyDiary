@@ -92,6 +92,8 @@ CREATE TABLE IF NOT EXISTS diary_photos (
     mime_type VARCHAR(100) NOT NULL,
     file_size BIGINT NOT NULL,
     caption TEXT NULL,
+    attachment_type VARCHAR(50) DEFAULT 'photo',
+    display_order INT DEFAULT 0,
     nonce VARCHAR(64) NULL,
     encrypted_metadata TEXT NULL,
     encryption_version INT DEFAULT 1,

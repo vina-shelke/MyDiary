@@ -11,4 +11,5 @@ import java.util.Optional;
 public interface DiaryPhotoRepository extends JpaRepository<DiaryPhoto, Long> {
     Optional<DiaryPhoto> findByIdAndUserId(Long id, Long userId);
     List<DiaryPhoto> findByEntryId(Long entryId);
+    List<DiaryPhoto> findByEntryIdOrderByDisplayOrderAscCreatedAtAsc(Long entryId);
 }

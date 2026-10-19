@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatEntryDate } from '../utils/date';
 import { AuthImage } from './AuthImage';
+import { IconCalendar } from './Icons';
 
 function getYearsAgo(entryDate) {
   if (!entryDate) return 0;
@@ -17,44 +18,58 @@ export function OnThisDayBanner({ memory, onSelect }) {
     <div
       onClick={() => onSelect(memory)}
       style={{
-        backgroundColor: 'var(--accent-tint)',
-        border: '1px solid var(--accent-primary)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '1.25rem 1.75rem',
-        marginBottom: '2rem',
+        backgroundColor: 'var(--bg-secondary)',
+        border: '1px solid var(--border-light)',
+        borderRadius: 'var(--radius-md)',
+        padding: '1.15rem 1.35rem',
+        marginBottom: '1.75rem',
         cursor: 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '1.5rem',
-        transition: 'transform var(--transition-fast)'
+        gap: '1.25rem',
+        boxShadow: 'var(--shadow-subtle)',
+        transition: 'border-color var(--transition-fast), box-shadow var(--transition-fast)'
       }}
-      onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
-      onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
+      onMouseEnter={e => {
+        e.currentTarget.style.borderColor = 'var(--border-subtle)';
+        e.currentTarget.style.boxShadow = 'var(--shadow-card)';
+      }}
+      onMouseLeave={e => {
+        e.currentTarget.style.borderColor = 'var(--border-light)';
+        e.currentTarget.style.boxShadow = 'var(--shadow-subtle)';
+      }}
     >
       <div>
         <div style={{
           display: 'flex',
           alignItems: 'center',
           gap: '0.5rem',
-          marginBottom: '0.35rem'
+          marginBottom: '0.4rem'
         }}>
           <span style={{
-            fontSize: '0.75rem',
-            textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-            fontWeight: 700,
-            color: 'var(--accent-primary)'
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            color: 'var(--accent-primary)',
+            backgroundColor: 'var(--bg-card)',
+            padding: '0.2rem 0.55rem',
+            borderRadius: 'var(--radius-xs)',
+            border: '1px solid var(--border-light)'
           }}>
-            Rediscover • {yearsAgo > 0 ? `${yearsAgo} year${yearsAgo > 1 ? 's' : ''} ago today` : 'On this day'}
+            <IconCalendar size={12} />
+            On this day · {yearsAgo > 0 ? `${yearsAgo} year${yearsAgo > 1 ? 's' : ''} ago` : 'past memory'}
           </span>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            ({formatEntryDate(memory.entryDate)})
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            {formatEntryDate(memory.entryDate)}
           </span>
         </div>
 
         <h4 style={{
-          fontSize: '1.3rem',
+          fontSize: '1.25rem',
+          fontWeight: 700,
           color: 'var(--text-primary)',
           marginBottom: '0.25rem'
         }}>
@@ -69,7 +84,8 @@ export function OnThisDayBanner({ memory, onSelect }) {
           maxWidth: '650px',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
-          textOverflow: 'ellipsis'
+          textOverflow: 'ellipsis',
+          margin: 0
         }}>
           {memory.content}
         </p>
@@ -84,8 +100,9 @@ export function OnThisDayBanner({ memory, onSelect }) {
             height: '72px',
             borderRadius: 'var(--radius-md)',
             objectFit: 'cover',
-            border: '1px solid var(--border-subtle)',
-            flexShrink: 0
+            border: '1.5px solid var(--border-light)',
+            flexShrink: 0,
+            boxShadow: 'var(--shadow-subtle)'
           }}
         />
       )}

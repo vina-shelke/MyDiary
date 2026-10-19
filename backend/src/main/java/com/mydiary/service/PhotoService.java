@@ -17,6 +17,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class PhotoService {
@@ -36,8 +38,36 @@ public class PhotoService {
         this.photoStorageService = photoStorageService;
     }
 
+    public static PhotoDto mapToDto(DiaryPhoto saved) {
+        if (saved.isEncrypted()) {
+            return new PhotoDto(
+                    saved.getId(),
+                    saved.getFileSize(),
+                    saved.getNonce(),
+                    saved.getEncryptedMetadata(),
+                    saved.getEncryptionVersion(),
+                    saved.getCreatedAt(),
+                    "/api/photos/" + saved.getId(),
+                    saved.getAttachmentType(),
+                    saved.getDisplayOrder()
+            );
+        } else {
+            return new PhotoDto(
+                    saved.getId(),
+                    saved.getOriginalFilename(),
+                    saved.getMimeType(),
+                    saved.getFileSize(),
+                    saved.getCaption(),
+                    saved.getCreatedAt(),
+                    "/api/photos/" + saved.getId(),
+                    saved.getAttachmentType(),
+                    saved.getDisplayOrder()
+            );
+        }
+    }
+
     @Transactional
-    public List<PhotoDto> uploadPhotos(Long userId, Long entryId, List<MultipartFile> files, List<String> captions, List<String> nonces, List<String> encryptedMetadataList) {
+    public List<PhotoDto> uploadPhotos(Long userId, Long entryId, List<MultipartFile> files, List<String> captions, List<String> nonces, List<String> encryptedMetadataList, List<String> attachmentTypes, List<Integer> displayOrders) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
@@ -51,6 +81,8 @@ public class PhotoService {
             String caption = (captions != null && i < captions.size()) ? captions.get(i) : null;
             String nonce = (nonces != null && i < nonces.size()) ? nonces.get(i) : null;
             String encryptedMetadata = (encryptedMetadataList != null && i < encryptedMetadataList.size()) ? encryptedMetadataList.get(i) : null;
+            String type = (attachmentTypes != null && i < attachmentTypes.size() && StringUtils.hasText(attachmentTypes.get(i))) ? attachmentTypes.get(i) : "photo";
+            Integer order = (displayOrders != null && i < displayOrders.size()) ? displayOrders.get(i) : i;
 
             String storageKey = photoStorageService.storePhoto(file);
 
@@ -70,44 +102,56 @@ public class PhotoService {
                         entry,
                         user,
                         storageKey,
-                        file.getOriginalFilename() != null ? file.getOriginalFilename() : "photo.jpg",
-                        file.getContentType() != null ? file.getContentType() : "image/jpeg",
+                        file.getOriginalFilename() != null ? file.getOriginalFilename() : "media.bin",
+                        file.getContentType() != null ? file.getContentType() : "application/octet-stream",
                         file.getSize(),
                         caption
                 );
             }
+            photo.setAttachmentType(type);
+            photo.setDisplayOrder(order);
 
             DiaryPhoto saved = photoRepository.save(photo);
-            if (saved.isEncrypted()) {
-                result.add(new PhotoDto(
-                        saved.getId(),
-                        saved.getFileSize(),
-                        saved.getNonce(),
-                        saved.getEncryptedMetadata(),
-                        saved.getEncryptionVersion(),
-                        saved.getCreatedAt(),
-                        "/api/photos/" + saved.getId()
-                ));
-            } else {
-                result.add(new PhotoDto(
-                        saved.getId(),
-                        saved.getOriginalFilename(),
-                        saved.getMimeType(),
-                        saved.getFileSize(),
-                        saved.getCaption(),
-                        saved.getCreatedAt(),
-                        "/api/photos/" + saved.getId()
-                ));
-            }
+            result.add(mapToDto(saved));
         }
 
         return result;
     }
 
+    @Transactional
+    public List<PhotoDto> uploadPhotos(Long userId, Long entryId, List<MultipartFile> files, List<String> captions, List<String> nonces, List<String> encryptedMetadataList) {
+        return uploadPhotos(userId, entryId, files, captions, nonces, encryptedMetadataList, null, null);
+    }
+
     // Overload for backward compatibility
     @Transactional
     public List<PhotoDto> uploadPhotos(Long userId, Long entryId, List<MultipartFile> files, List<String> captions) {
-        return uploadPhotos(userId, entryId, files, captions, null, null);
+        return uploadPhotos(userId, entryId, files, captions, null, null, null, null);
+    }
+
+    @Transactional
+    public List<PhotoDto> reorderAttachments(Long userId, Long entryId, List<Long> attachmentIds) {
+        entryRepository.findByIdAndUserId(entryId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Diary entry not found"));
+
+        List<DiaryPhoto> photos = photoRepository.findByEntryId(entryId);
+        Map<Long, DiaryPhoto> photoMap = photos.stream()
+                .filter(p -> p.getUser().getId().equals(userId))
+                .collect(Collectors.toMap(DiaryPhoto::getId, p -> p));
+
+        for (int i = 0; i < attachmentIds.size(); i++) {
+            Long attId = attachmentIds.get(i);
+            DiaryPhoto p = photoMap.get(attId);
+            if (p != null) {
+                p.setDisplayOrder(i);
+                photoRepository.save(p);
+            }
+        }
+
+        return photoRepository.findByEntryIdOrderByDisplayOrderAscCreatedAtAsc(entryId)
+                .stream()
+                .map(PhotoService::mapToDto)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
