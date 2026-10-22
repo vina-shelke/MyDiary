@@ -38,7 +38,7 @@ export function Header({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        height: 'clamp(62px, 8vh, 76px)',
+        height: 'clamp(68px, 8.5vh, 86px)',
         gap: '0.75rem'
       }}>
         {/* Brand */}
@@ -47,7 +47,7 @@ export function Header({
             onClick={() => onViewChange('timeline')}
             style={{
               fontFamily: 'var(--font-hand)',
-              fontSize: 'clamp(1.65rem, 4vw, 2.15rem)',
+              fontSize: 'clamp(1.8rem, 4.2vw, 2.35rem)',
               fontWeight: 600,
               letterSpacing: '-0.01em',
               color: 'var(--text-primary)',
@@ -111,7 +111,7 @@ export function Header({
                 type="button"
                 onClick={onNewEntry}
                 className="btn-primary hide-on-mobile"
-                style={{ padding: '0.5rem 1.15rem', fontSize: '0.875rem' }}
+                style={{ padding: '0.55rem 1.25rem', fontSize: '0.9rem' }}
               >
                 <IconPlus size={15} /> New Entry
               </button>
@@ -126,12 +126,12 @@ export function Header({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.35rem',
-                  fontSize: '0.825rem',
-                  padding: '0.45rem 0.65rem',
+                  fontSize: '0.85rem',
+                  padding: '0.5rem 0.75rem',
                   borderRadius: 'var(--radius-sm)'
                 }}
               >
-                <IconPalette size={17} />
+                <IconPalette size={18} />
                 <span className="hide-mobile show-lg">Themes</span>
               </button>
 
@@ -142,21 +142,21 @@ export function Header({
                 title="Settings & Personalization"
                 aria-label="Settings"
                 style={{
-                  padding: '0.45rem',
+                  padding: '0.5rem',
                   borderRadius: 'var(--radius-sm)'
                 }}
               >
-                <IconSettings size={17} />
+                <IconSettings size={18} />
               </button>
 
               <div style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.35rem',
-                paddingLeft: '0.4rem',
+                gap: '0.4rem',
+                paddingLeft: '0.45rem',
                 borderLeft: '1px solid var(--border-light)'
               }}>
-                <span className="hide-mobile show-md" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                <span className="hide-mobile show-md" style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
                   {currentUser.displayName}
                 </span>
                 <button
@@ -165,9 +165,9 @@ export function Header({
                   className="btn-ghost"
                   title="Sign out"
                   aria-label="Sign out"
-                  style={{ padding: '0.45rem' }}
+                  style={{ padding: '0.5rem' }}
                 >
-                  <IconLogOut size={17} />
+                  <IconLogOut size={18} />
                 </button>
               </div>
             </>
