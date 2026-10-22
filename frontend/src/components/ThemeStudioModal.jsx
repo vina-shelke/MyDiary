@@ -11,6 +11,12 @@ const ACCENTS = [
   { id: 'slate', label: 'Soft Slate', color: '#596778' }
 ];
 
+const FONT_SIZES = [
+  { id: 'small', label: 'Compact' },
+  { id: 'normal', label: 'Default' },
+  { id: 'large', label: 'Generous' }
+];
+
 const PAGE_STYLES = [
   { id: 'clean', label: 'Clean Ivory' },
   { id: 'lined', label: 'Ruled Notebook' },
@@ -21,13 +27,16 @@ const PAGE_STYLES = [
 export function ThemeStudioModal({ isOpen, onClose }) {
   const {
     theme,
+    currentThemeObj,
     previewTheme,
     accentColor,
+    fontSize,
     pageStyle,
     fontFamily,
     decorationsEnabled,
     setTheme,
     setAccentColor,
+    setFontSize,
     setPageStyle,
     setFontFamily,
     setDecorationsEnabled,
@@ -66,14 +75,22 @@ export function ThemeStudioModal({ isOpen, onClose }) {
     startPreview(themeId);
   };
 
+  const handleLiveDemoInDiary = (themeId) => {
+    startPreview(themeId);
+    onClose();
+  };
+
+  const isDarkMode = currentThemeObj?.isDark || theme === 'dark-academia' || theme === 'dark';
+
   return (
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1050 }}>
       <div
         className="modal-content"
         style={{
-          maxWidth: '1040px',
+          maxWidth: '1060px',
           width: '95vw',
-          maxHeight: '92vh',
+          height: '90vh',
+          maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
           padding: 0,
@@ -86,16 +103,19 @@ export function ThemeStudioModal({ isOpen, onClose }) {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '1.25rem 1.75rem',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          padding: 'clamp(0.9rem, 2vw, 1.25rem) clamp(1rem, 3vw, 1.75rem)',
           borderBottom: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-secondary)'
+          backgroundColor: 'var(--bg-secondary)',
+          flexShrink: 0
         }}>
           <div>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 500, margin: 0 }}>
+            <h2 style={{ fontSize: 'clamp(1.2rem, 3.5vw, 1.45rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
               MyDiary Theme Studio
             </h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
-              Transform your personal journal with 20 distinct aesthetic identities
+              Transform your personal journal with 20 distinct aesthetic identities & custom styling
             </p>
           </div>
 
@@ -105,19 +125,22 @@ export function ThemeStudioModal({ isOpen, onClose }) {
               display: 'flex',
               backgroundColor: 'var(--bg-card)',
               borderRadius: 'var(--radius-md)',
-              padding: '0.2rem',
+              padding: '0.25rem',
               border: '1px solid var(--border-subtle)'
             }}>
               <button
                 type="button"
                 onClick={() => setActiveTab('gallery')}
                 style={{
-                  padding: '0.35rem 0.85rem',
+                  padding: '0.4rem 0.95rem',
                   fontSize: '0.825rem',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: activeTab === 'gallery' ? 'var(--accent-primary)' : 'transparent',
                   color: activeTab === 'gallery' ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  fontWeight: activeTab === 'gallery' ? 600 : 400
+                  fontWeight: activeTab === 'gallery' ? 600 : 400,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
                 }}
               >
                 Theme Gallery (20)
@@ -126,19 +149,22 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                 type="button"
                 onClick={() => setActiveTab('customize')}
                 style={{
-                  padding: '0.35rem 0.85rem',
+                  padding: '0.4rem 0.95rem',
                   fontSize: '0.825rem',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: activeTab === 'customize' ? 'var(--accent-primary)' : 'transparent',
                   color: activeTab === 'customize' ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  fontWeight: activeTab === 'customize' ? 600 : 400
+                  fontWeight: activeTab === 'customize' ? 600 : 400,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
                 }}
               >
-                Personalization
+                Appearance & Personalization
               </button>
             </div>
 
-            <button onClick={onClose} className="btn-ghost" aria-label="Close studio">
+            <button onClick={onClose} className="btn-ghost" aria-label="Close studio" style={{ padding: '0.4rem' }}>
               <IconClose size={20} />
             </button>
           </div>
@@ -146,20 +172,30 @@ export function ThemeStudioModal({ isOpen, onClose }) {
 
         {/* Tab 1: Theme Gallery */}
         {activeTab === 'gallery' && (
-          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
             {/* Search and Category Filter Toolbar */}
             <div style={{
-              padding: '1rem 1.75rem',
+              padding: 'clamp(0.75rem, 2vw, 0.9rem) clamp(1rem, 3vw, 1.75rem)',
               borderBottom: '1px solid var(--border-light)',
               display: 'flex',
               flexWrap: 'wrap',
-              gap: '1rem',
+              gap: '0.75rem',
               alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: 'var(--bg-card)'
+              backgroundColor: 'var(--bg-card)',
+              flexShrink: 0
             }}>
-              {/* Category Pills */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+              {/* Category Pills (Touch scrollable) */}
+              <div
+                className="touch-scroll-x"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  maxWidth: '100%',
+                  paddingBottom: '2px'
+                }}
+              >
                 {THEME_CATEGORIES.map(cat => (
                   <button
                     key={cat.id}
@@ -173,7 +209,9 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                       borderColor: selectedCategory === cat.id ? 'var(--accent-primary)' : 'var(--border-subtle)',
                       backgroundColor: selectedCategory === cat.id ? 'var(--accent-tint)' : 'transparent',
                       color: selectedCategory === cat.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                      fontWeight: selectedCategory === cat.id ? 600 : 400
+                      fontWeight: selectedCategory === cat.id ? 600 : 400,
+                      cursor: 'pointer',
+                      flexShrink: 0
                     }}
                   >
                     {cat.label} {cat.id !== 'all' ? `(${cat.count})` : ''}
@@ -190,7 +228,8 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                 borderRadius: 'var(--radius-md)',
                 padding: '0.35rem 0.75rem',
                 border: '1px solid var(--border-light)',
-                minWidth: '220px'
+                flex: '1 1 200px',
+                maxWidth: '280px'
               }}>
                 <IconSearch size={15} className="text-muted" />
                 <input
@@ -204,7 +243,8 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                     padding: 0,
                     fontSize: '0.85rem',
                     backgroundColor: 'transparent',
-                    width: '100%'
+                    width: '100%',
+                    color: 'var(--text-primary)'
                   }}
                 />
                 {searchQuery && (
@@ -218,11 +258,13 @@ export function ThemeStudioModal({ isOpen, onClose }) {
             {/* Themes Grid */}
             <div style={{
               flex: 1,
+              minHeight: 0,
               overflowY: 'auto',
-              padding: '1.75rem',
+              padding: 'clamp(1rem, 2.5vw, 1.75rem)',
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
-              gap: '1.5rem',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
+              gridAutoRows: 'max-content',
+              gap: '1.25rem',
               alignContent: 'start'
             }}>
               {filteredThemes.map(t => {
@@ -244,17 +286,18 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                       flexDirection: 'column',
                       cursor: 'pointer',
                       position: 'relative',
+                      minHeight: '290px',
                       transition: 'all var(--transition-normal)'
                     }}
                   >
                     {/* Miniature Theme Presentation Header */}
                     <div style={{
                       backgroundColor: t.palette[0],
-                      padding: '1.25rem 1.25rem 1rem 1.25rem',
+                      padding: '1.15rem 1.15rem 1rem 1.15rem',
                       borderBottom: `1px solid ${t.isDark ? '#333333' : '#E5E0D8'}`,
                       position: 'relative'
                     }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.65rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                         <span style={{
                           fontSize: '0.7rem',
                           textTransform: 'uppercase',
@@ -313,7 +356,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                       }}>
                         <div style={{
                           fontFamily: t.fontSerif,
-                          fontSize: '1.1rem',
+                          fontSize: '1.05rem',
                           fontWeight: 600,
                           color: t.isDark ? '#F0ECF8' : '#2C2623',
                           marginBottom: '0.25rem'
@@ -322,13 +365,10 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                         </div>
                         <div style={{
                           fontSize: '0.75rem',
-                          lineHeight: 1.4,
+                          lineHeight: 1.45,
                           color: t.isDark ? '#B6AED0' : '#685E56',
                           fontFamily: t.fontSerif,
-                          display: '-webkit-box',
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: 'vertical',
-                          overflow: 'hidden'
+                          minHeight: '2.8em'
                         }}>
                           {t.description}
                         </div>
@@ -345,7 +385,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                               height: '18px',
                               borderRadius: '50%',
                               backgroundColor: hex,
-                              border: '1px solid rgba(0,0,0,0.1)'
+                              border: '1px solid rgba(0,0,0,0.15)'
                             }}
                           />
                         ))}
@@ -354,11 +394,12 @@ export function ThemeStudioModal({ isOpen, onClose }) {
 
                     {/* Bottom Action Footer */}
                     <div style={{
-                      padding: '0.85rem 1.25rem',
+                      padding: '0.85rem 1.15rem',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       backgroundColor: 'var(--bg-card)',
+                      borderTop: `1px solid ${t.isDark ? '#2E2840' : 'var(--border-light)'}`,
                       marginTop: 'auto',
                       gap: '0.5rem'
                     }}>
@@ -366,14 +407,13 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          startPreview(t.id);
-                          onClose();
+                          handleLiveDemoInDiary(t.id);
                         }}
-                        className="btn-ghost"
-                        title="Close studio to inspect diary in this theme"
-                        style={{ fontSize: '0.825rem' }}
+                        className="btn-secondary"
+                        title="Close studio to inspect and test this theme in your live diary"
+                        style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem', gap: '0.35rem' }}
                       >
-                        {isPreviewing ? 'Explore in Diary →' : 'Live Preview'}
+                        Live Demo in Diary &rarr;
                       </button>
 
                       <button
@@ -382,10 +422,10 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                           e.stopPropagation();
                           handleApplyTheme(t.id);
                         }}
-                        className={isActive ? 'btn-secondary' : 'btn-primary'}
-                        style={{ padding: '0.35rem 0.85rem', fontSize: '0.825rem' }}
+                        className={isActive ? 'btn-ghost' : 'btn-primary'}
+                        style={{ padding: '0.4rem 0.85rem', fontSize: '0.8rem' }}
                       >
-                        {isActive ? 'Current Theme' : 'Apply Theme'}
+                        {isActive ? 'Active Theme' : 'Apply Theme'}
                       </button>
                     </div>
                   </div>
@@ -398,17 +438,18 @@ export function ThemeStudioModal({ isOpen, onClose }) {
               <div style={{
                 padding: '0.85rem 1.75rem',
                 backgroundColor: 'var(--bg-secondary)',
-                borderTop: '2px solid var(--accent-primary)',
+                borderTop: '2px solid #D4AF37',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '1rem',
                 flexWrap: 'wrap',
-                boxShadow: 'var(--shadow-elevated)'
+                boxShadow: 'var(--shadow-elevated)',
+                flexShrink: 0
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                   <span style={{
-                    fontSize: '0.75rem',
+                    fontSize: '0.72rem',
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: '0.08em',
@@ -417,9 +458,9 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                     padding: '0.2rem 0.55rem',
                     borderRadius: 'var(--radius-sm)'
                   }}>
-                    Live Preview
+                    Live Preview Active
                   </span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+                  <span style={{ fontSize: '0.9rem', fontWeight: 500, color: 'var(--text-primary)' }}>
                     Previewing: <strong>{getThemeById(previewTheme)?.name}</strong> ({getThemeById(previewTheme)?.categoryLabel})
                   </span>
                 </div>
@@ -428,7 +469,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={cancelPreview}
-                    className="btn-secondary"
+                    className="btn-ghost"
                     style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem' }}
                   >
                     Revert
@@ -436,11 +477,11 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={onClose}
-                    className="btn-ghost"
-                    style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem' }}
-                    title="Close studio to inspect diary timeline and entries in this theme"
+                    className="btn-secondary"
+                    style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem', fontWeight: 600 }}
+                    title="Close studio to inspect diary in this previewed theme"
                   >
-                    Explore in Diary &rarr;
+                    Live Demo in Diary &rarr;
                   </button>
                   <button
                     type="button"
@@ -459,24 +500,56 @@ export function ThemeStudioModal({ isOpen, onClose }) {
           </div>
         )}
 
-        {/* Tab 2: Personalization (Keeps Accent Color Mode as requested!) */}
+        {/* Tab 2: Appearance & Personalization */}
         {activeTab === 'customize' && (
-          <div style={{ flex: 1, overflowY: 'auto', padding: '2rem' }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 'clamp(1rem, 3vw, 2rem) clamp(1rem, 2.5vw, 1.75rem)' }}>
             <div style={{ maxWidth: '640px', margin: '0 auto' }}>
-              <h3 style={{ fontSize: '1.4rem', fontWeight: 500, marginBottom: '0.4rem' }}>
-                Theme Personalization
+              <h3 style={{ fontSize: '1.35rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+                Appearance & Personalization
               </h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '1.75rem' }}>
-                Customize accents, typography, and paper presentation on top of your selected theme.
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '1.75rem' }}>
+                Fine-tune theme mode, accent colors, reading font sizes, and paper presentation for your diary.
               </p>
 
-              {/* 1. Accent Color Mode (PRESERVED AS REQUESTED) */}
+              {/* 1. Theme Mode (Light / Dark) */}
+              <div style={{ marginBottom: '2rem', paddingBottom: '1.75rem', borderBottom: '1px solid var(--border-light)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '1rem', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                      Theme Mode
+                    </label>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
+                      Quickly switch between soothing daylight paper and comfortable night reading.
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => setTheme('soft-aesthetic')}
+                      className={!isDarkMode ? 'btn-primary' : 'btn-secondary'}
+                      style={{ padding: '0.45rem 1rem', fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                    >
+                      <IconSun size={15} /> Light
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTheme('dark-academia')}
+                      className={isDarkMode ? 'btn-primary' : 'btn-secondary'}
+                      style={{ padding: '0.45rem 1rem', fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                    >
+                      <IconMoon size={15} /> Dark
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Accent Color */}
               <div style={{ marginBottom: '2rem', paddingBottom: '1.75rem', borderBottom: '1px solid var(--border-light)' }}>
                 <label style={{ display: 'block', fontSize: '1rem', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-                  Accent Color Mode
+                  Accent Color
                 </label>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
-                  Refined accent tones applied to buttons, active navigation, links, and highlights.
+                  Soft accent tones applied across buttons, active badges, navigation highlights, and markers.
                 </p>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                   {ACCENTS.map(acc => (
@@ -495,7 +568,8 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                         backgroundColor: accentColor === acc.id ? 'var(--bg-secondary)' : 'transparent',
                         fontSize: '0.875rem',
                         color: 'var(--text-primary)',
-                        fontWeight: accentColor === acc.id ? 600 : 400
+                        fontWeight: accentColor === acc.id ? 600 : 400,
+                        cursor: 'pointer'
                       }}
                     >
                       <span style={{
@@ -511,13 +585,77 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                 </div>
               </div>
 
-              {/* 2. Curated Font Family */}
+              {/* 3. Reading Font Size */}
+              <div style={{ marginBottom: '2rem', paddingBottom: '1.75rem', borderBottom: '1px solid var(--border-light)' }}>
+                <label style={{ display: 'block', fontSize: '1rem', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                  Reading Font Size
+                </label>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
+                  Scale text size across the journal timeline, reading view, and memory cards.
+                </p>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  {FONT_SIZES.map(fs => (
+                    <button
+                      key={fs.id}
+                      type="button"
+                      onClick={() => setFontSize(fs.id)}
+                      style={{
+                        padding: '0.45rem 1.15rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid',
+                        borderColor: fontSize === fs.id ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                        backgroundColor: fontSize === fs.id ? 'var(--accent-tint)' : 'transparent',
+                        color: fontSize === fs.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        fontWeight: fontSize === fs.id ? 600 : 400,
+                        fontSize: '0.875rem',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {fs.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4. Diary Page Paper Style */}
+              <div style={{ marginBottom: '2rem', paddingBottom: '1.75rem', borderBottom: '1px solid var(--border-light)' }}>
+                <label style={{ display: 'block', fontSize: '1rem', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                  Diary Page Paper Style
+                </label>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
+                  Background texture and ruling treatment for the writing editor and entry reader.
+                </p>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {PAGE_STYLES.map(ps => (
+                    <button
+                      key={ps.id}
+                      type="button"
+                      onClick={() => setPageStyle(ps.id)}
+                      style={{
+                        padding: '0.45rem 1rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid',
+                        borderColor: pageStyle === ps.id ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                        backgroundColor: pageStyle === ps.id ? 'var(--accent-tint)' : 'transparent',
+                        color: pageStyle === ps.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        fontWeight: pageStyle === ps.id ? 600 : 400,
+                        fontSize: '0.875rem',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {ps.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 5. Heading Typography */}
               <div style={{ marginBottom: '2rem', paddingBottom: '1.75rem', borderBottom: '1px solid var(--border-light)' }}>
                 <label style={{ display: 'block', fontSize: '1rem', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
                   Heading Typography
                 </label>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
-                  Choose the typographic voice for diary titles, headings, and dates.
+                  Typographic voice for journal entry titles, headings, and dates.
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {FONT_FAMILIES.map(ff => (
@@ -535,7 +673,8 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                         color: fontFamily === ff.id ? 'var(--accent-primary)' : 'var(--text-primary)',
                         display: 'flex',
                         justifyContent: 'space-between',
-                        alignItems: 'center'
+                        alignItems: 'center',
+                        cursor: 'pointer'
                       }}
                     >
                       <span style={{ fontFamily: ff.serif, fontSize: '1.1rem' }}>
@@ -547,38 +686,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                 </div>
               </div>
 
-              {/* 3. Paper Style */}
-              <div style={{ marginBottom: '2rem', paddingBottom: '1.75rem', borderBottom: '1px solid var(--border-light)' }}>
-                <label style={{ display: 'block', fontSize: '1rem', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-                  Diary Page Style
-                </label>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
-                  Background treatment for the writing editor and reading pages.
-                </p>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  {PAGE_STYLES.map(ps => (
-                    <button
-                      key={ps.id}
-                      type="button"
-                      onClick={() => setPageStyle(ps.id)}
-                      style={{
-                        padding: '0.45rem 1rem',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid',
-                        borderColor: pageStyle === ps.id ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                        backgroundColor: pageStyle === ps.id ? 'var(--accent-tint)' : 'transparent',
-                        color: pageStyle === ps.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                        fontWeight: pageStyle === ps.id ? 600 : 400,
-                        fontSize: '0.875rem'
-                      }}
-                    >
-                      {ps.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 4. Decorative Elements Toggle */}
+              {/* 6. Decorative Touches Toggle */}
               <div style={{ marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ fontSize: '1rem', fontWeight: 500, color: 'var(--text-primary)' }}>
@@ -596,7 +704,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                 />
               </div>
 
-              {/* Reset to Default */}
+              {/* 7. Reset to Default */}
               <div style={{ paddingTop: '1rem', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end' }}>
                 <button
                   type="button"

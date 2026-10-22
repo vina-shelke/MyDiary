@@ -3,49 +3,48 @@ import { formatEntryDate } from '../utils/date';
 import { AuthImage } from './AuthImage';
 import { IconCalendar } from './Icons';
 
-function getYearsAgo(entryDate) {
-  if (!entryDate) return 0;
-  const year = parseInt(entryDate.split('-')[0], 10);
-  return new Date().getFullYear() - year;
+function getThrowbackLabel(entryDate) {
+  if (!entryDate) return 'past memory';
+  const now = new Date();
+  const [y, m] = entryDate.split('-').map(Number);
+  const yearsDiff = now.getFullYear() - y;
+  if (yearsDiff >= 1) return `${yearsDiff} year${yearsDiff > 1 ? 's' : ''} ago`;
+  const monthsDiff = (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - m);
+  if (monthsDiff >= 1) return `${monthsDiff} month${monthsDiff > 1 ? 's' : ''} ago`;
+  return 'past memory';
 }
 
 export function OnThisDayBanner({ memory, onSelect }) {
   if (!memory) return null;
 
-  const yearsAgo = getYearsAgo(memory.entryDate);
+  const throwbackLabel = getThrowbackLabel(memory.entryDate);
 
   return (
     <div
       onClick={() => onSelect(memory)}
+      className="notebook-page"
       style={{
-        backgroundColor: 'var(--bg-secondary)',
+        backgroundColor: 'var(--paper)',
+        color: 'var(--ink)',
         border: '1px solid var(--border-light)',
         borderRadius: 'var(--radius-md)',
-        padding: '1.15rem 1.35rem',
-        marginBottom: '1.75rem',
+        padding: '1.25rem 1.5rem',
+        marginBottom: '2rem',
         cursor: 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: '1.25rem',
-        boxShadow: 'var(--shadow-subtle)',
-        transition: 'border-color var(--transition-fast), box-shadow var(--transition-fast)'
-      }}
-      onMouseEnter={e => {
-        e.currentTarget.style.borderColor = 'var(--border-subtle)';
-        e.currentTarget.style.boxShadow = 'var(--shadow-card)';
-      }}
-      onMouseLeave={e => {
-        e.currentTarget.style.borderColor = 'var(--border-light)';
-        e.currentTarget.style.boxShadow = 'var(--shadow-subtle)';
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
       }}
     >
-      <div>
+      <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.5rem',
-          marginBottom: '0.4rem'
+          gap: '0.65rem',
+          marginBottom: '0.35rem',
+          flexWrap: 'wrap'
         }}>
           <span style={{
             display: 'inline-flex',
@@ -54,34 +53,40 @@ export function OnThisDayBanner({ memory, onSelect }) {
             fontSize: '0.78rem',
             fontWeight: 600,
             color: 'var(--accent-primary)',
-            backgroundColor: 'var(--bg-card)',
+            backgroundColor: 'var(--accent-tint)',
             padding: '0.2rem 0.55rem',
-            borderRadius: 'var(--radius-xs)',
-            border: '1px solid var(--border-light)'
+            borderRadius: 'var(--radius-xs)'
           }}>
             <IconCalendar size={12} />
-            On this day · {yearsAgo > 0 ? `${yearsAgo} year${yearsAgo > 1 ? 's' : ''} ago` : 'past memory'}
+            On this day · {throwbackLabel}
           </span>
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
             {formatEntryDate(memory.entryDate)}
           </span>
+          <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', fontStyle: 'italic', fontFamily: 'var(--font-serif)' }}>
+            "How do you feel about this now?"
+          </span>
         </div>
 
         <h4 style={{
-          fontSize: '1.25rem',
-          fontWeight: 700,
-          color: 'var(--text-primary)',
-          marginBottom: '0.25rem'
+          fontFamily: 'var(--font-hand)',
+          fontSize: '1.45rem',
+          fontWeight: 600,
+          color: 'var(--ink)',
+          marginBottom: '0.2rem',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap'
         }}>
-          {memory.title || "Untitled Memory"}
+          {memory.title || "A page without a name"}
         </h4>
 
         <p style={{
-          fontSize: '0.9rem',
+          fontSize: '0.925rem',
           color: 'var(--text-secondary)',
           fontFamily: 'var(--font-serif)',
           lineHeight: '1.5',
-          maxWidth: '650px',
+          maxWidth: '680px',
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -92,19 +97,19 @@ export function OnThisDayBanner({ memory, onSelect }) {
       </div>
 
       {memory.photos && memory.photos.length > 0 && (
-        <AuthImage
-          src={memory.photos[0].url}
-          alt="Memory thumbnail"
-          style={{
-            width: '72px',
-            height: '72px',
-            borderRadius: 'var(--radius-md)',
-            objectFit: 'cover',
-            border: '1.5px solid var(--border-light)',
-            flexShrink: 0,
-            boxShadow: 'var(--shadow-subtle)'
-          }}
-        />
+        <div className="polaroid-frame" style={{ padding: '4px 4px 12px 4px', flexShrink: 0 }}>
+          <AuthImage
+            src={memory.photos[0].url}
+            alt="Memory throwback"
+            style={{
+              width: '64px',
+              height: '64px',
+              objectFit: 'cover',
+              borderRadius: '2px',
+              display: 'block'
+            }}
+          />
+        </div>
       )}
     </div>
   );

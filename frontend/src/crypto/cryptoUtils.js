@@ -178,8 +178,23 @@ export async function decryptData(arg1, arg2, arg3) {
   let vaultKey, nonceBase64, encryptedDataBase64;
   if (arg1 && arg1.algorithm) {
     vaultKey = arg1;
-    nonceBase64 = arg2;
-    encryptedDataBase64 = arg3;
+    // Check if arg2 is nonce (12 bytes = 16 base64 chars) or ciphertext
+    if (typeof arg2 === 'string' && typeof arg3 === 'string') {
+      if (arg2.length === 16 && arg3.length !== 16) {
+        nonceBase64 = arg2;
+        encryptedDataBase64 = arg3;
+      } else if (arg3.length === 16 && arg2.length !== 16) {
+        encryptedDataBase64 = arg2;
+        nonceBase64 = arg3;
+      } else {
+        // Default convention: (vaultKey, nonce, encryptedData)
+        nonceBase64 = arg2;
+        encryptedDataBase64 = arg3;
+      }
+    } else {
+      nonceBase64 = arg2;
+      encryptedDataBase64 = arg3;
+    }
   } else {
     encryptedDataBase64 = arg1;
     nonceBase64 = arg2;
@@ -237,19 +252,71 @@ export async function decryptBinary(arg1, arg2, arg3) {
   let vaultKey, nonceBase64, ciphertextBuffer;
   if (arg1 && arg1.algorithm) {
     vaultKey = arg1;
-    nonceBase64 = arg2;
-    ciphertextBuffer = arg3;
+    if (typeof arg2 === 'string') {
+      nonceBase64 = arg2;
+      ciphertextBuffer = arg3;
+    } else {
+      ciphertextBuffer = arg2;
+      nonceBase64 = arg3;
+    }
   } else {
     ciphertextBuffer = arg1;
     nonceBase64 = arg2;
     vaultKey = arg3;
   }
 
-  const iv = base64ToBytes(nonceBase64);
+  const iv = typeof nonceBase64 === 'string' ? base64ToBytes(nonceBase64) : nonceBase64;
+  const buffer = ciphertextBuffer instanceof Uint8Array ? ciphertextBuffer.buffer : ciphertextBuffer;
 
   return await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv },
     vaultKey,
-    ciphertextBuffer
+    buffer
   );
 }
+
+/**
+ * Exports raw 256-bit Vault Encryption Key to a Base64 string for secure session storage.
+ */
+export async function exportVaultKey(vaultKey) {
+  const raw = await crypto.subtle.exportKey('raw', vaultKey);
+  return bytesToBase64(new Uint8Array(raw));
+}
+
+/**
+ * Imports raw 256-bit Vault Encryption Key from a Base64 string.
+ */
+export async function importVaultKey(base64RawKey) {
+  const bytes = base64ToBytes(base64RawKey);
+  return await crypto.subtle.importKey(
+    'raw',
+    bytes,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt', 'decrypt']
+  );
+}
+
+// Word list for memorable emergency recovery passphrases
+const RECOVERY_WORDS = [
+  'autumn', 'beacon', 'breeze', 'canvas', 'cascade', 'cedar', 'cider', 'compass',
+  'crystal', 'dawn', 'ember', 'feather', 'forest', 'galaxy', 'harbor', 'haven',
+  'horizon', 'island', 'journey', 'lantern', 'meadow', 'monarch', 'nebula', 'oasis',
+  'orchard', 'passage', 'pebble', 'radiant', 'ripple', 'sanctuary', 'shadow', 'solace',
+  'starling', 'stream', 'summit', 'timber', 'twilight', 'valley', 'velvet', 'whisper'
+];
+
+/**
+ * Generates a high-entropy 5-word memorable emergency recovery passphrase.
+ */
+export function generateMemorablePassphrase() {
+  const selected = [];
+  const array = new Uint32Array(5);
+  crypto.getRandomValues(array);
+  for (let i = 0; i < 5; i++) {
+    selected.push(RECOVERY_WORDS[array[i] % RECOVERY_WORDS.length]);
+  }
+  const num = (array[0] % 90) + 10;
+  return `${selected.join('-')}-${num}`;
+}
+

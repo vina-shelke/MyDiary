@@ -27,9 +27,20 @@
   --shadow-card: 0 4px 14px rgba(184, 120, 136, 0.08), 0 1px 3px rgba(62, 47, 53, 0.03);
   --shadow-elevated: 0 12px 32px rgba(184, 120, 136, 0.14);
   
+  --paper: #FFFDFE;
+  --ink: #3E2F35;
+  --ink-muted: #9E858E;
+  --ink-faint: #D4BFC7;
   --paper-clean-bg: #FFFFFF;
   --paper-line-color: rgba(184, 120, 136, 0.15);
   --paper-dot-color: rgba(184, 120, 136, 0.2);
+
+  --mood-happy: #F59E0B;
+  --mood-calm: #06B6D4;
+  --mood-grateful: #EC4899;
+  --mood-sad: #6366F1;
+  --mood-anxious: #8B5CF6;
+  --mood-hopeful: #10B981;
 }
 
 /* 02. Fairy Garden */
@@ -53,9 +64,20 @@
   --shadow-card: 0 4px 14px rgba(94, 140, 103, 0.08), 0 1px 3px rgba(38, 56, 43, 0.03);
   --shadow-elevated: 0 12px 32px rgba(94, 140, 103, 0.14);
   
+  --paper: #FCFDFB;
+  --ink: #26382B;
+  --ink-muted: #799480;
+  --ink-faint: #B3C7B8;
   --paper-clean-bg: #FCFDFB;
   --paper-line-color: rgba(94, 140, 103, 0.15);
   --paper-dot-color: rgba(94, 140, 103, 0.2);
+
+  --mood-happy: #D97706;
+  --mood-calm: #059669;
+  --mood-grateful: #DB2777;
+  --mood-sad: #4F46E5;
+  --mood-anxious: #7C3AED;
+  --mood-hopeful: #10B981;
 }
 
 /* 03. Cotton Candy */
@@ -79,9 +101,20 @@
   --shadow-card: 0 4px 16px rgba(112, 154, 209, 0.1), 0 1px 3px rgba(37, 51, 71, 0.03);
   --shadow-elevated: 0 12px 32px rgba(112, 154, 209, 0.16);
   
+  --paper: #FFFFFF;
+  --ink: #253347;
+  --ink-muted: #7E92AF;
+  --ink-faint: #B6C6DD;
   --paper-clean-bg: #FFFFFF;
   --paper-line-color: rgba(112, 154, 209, 0.15);
   --paper-dot-color: rgba(112, 154, 209, 0.2);
+
+  --mood-happy: #F59E0B;
+  --mood-calm: #0EA5E9;
+  --mood-grateful: #F43F5E;
+  --mood-sad: #6366F1;
+  --mood-anxious: #8B5CF6;
+  --mood-hopeful: #14B8A6;
 }
 
 /* 04. Coquette Diary */
@@ -105,9 +138,20 @@
   --shadow-card: 0 4px 14px rgba(158, 63, 88, 0.08), 0 1px 3px rgba(56, 30, 37, 0.03);
   --shadow-elevated: 0 12px 32px rgba(158, 63, 88, 0.15);
   
+  --paper: #FFFDFE;
+  --ink: #381E25;
+  --ink-muted: #966774;
+  --ink-faint: #CCAAB4;
   --paper-clean-bg: #FFFDFE;
   --paper-line-color: rgba(158, 63, 88, 0.14);
   --paper-dot-color: rgba(158, 63, 88, 0.18);
+
+  --mood-happy: #F59E0B;
+  --mood-calm: #06B6D4;
+  --mood-grateful: #E11D48;
+  --mood-sad: #6366F1;
+  --mood-anxious: #9333EA;
+  --mood-hopeful: #10B981;
 }
 
 /* --------------------------------------------------------------------------
@@ -135,9 +179,20 @@
   --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.5), 0 0 12px rgba(157, 135, 230, 0.08);
   --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.7);
   
+  --paper: #1D1730;
+  --ink: #EDE8FA;
+  --ink-muted: #877AAB;
+  --ink-faint: #564C73;
   --paper-clean-bg: #1D1730;
   --paper-line-color: rgba(157, 135, 230, 0.15);
   --paper-dot-color: rgba(157, 135, 230, 0.2);
+
+  --mood-happy: #FBBF24;
+  --mood-calm: #38BDF8;
+  --mood-grateful: #F472B6;
+  --mood-sad: #818CF8;
+  --mood-anxious: #A78BFA;
+  --mood-hopeful: #34D399;
 }
 
 /* 06. Astrology Journal */
@@ -161,9 +216,20 @@
   --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 10px rgba(212, 175, 55, 0.1);
   --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.75);
   
+  --paper: #131E35;
+  --ink: #F3EBDD;
+  --ink-muted: #9E8E74;
+  --ink-faint: #5E523E;
   --paper-clean-bg: #131E35;
   --paper-line-color: rgba(212, 175, 55, 0.15);
   --paper-dot-color: rgba(212, 175, 55, 0.2);
+
+  --mood-happy: #FBBF24;
+  --mood-calm: #38BDF8;
+  --mood-grateful: #F472B6;
+  --mood-sad: #818CF8;
+  --mood-anxious: #C084FC;
+  --mood-hopeful: #34D399;
 }
 
 /* 07. Aurora Nights */
@@ -187,9 +253,20 @@
   --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(77, 226, 196, 0.1);
   --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.75);
   
+  --paper: #0F252C;
+  --ink: #E6FAF6;
+  --ink-muted: #59A69A;
+  --ink-faint: #2E655C;
   --paper-clean-bg: #0F252C;
   --paper-line-color: rgba(77, 226, 196, 0.14);
   --paper-dot-color: rgba(77, 226, 196, 0.18);
+
+  --mood-happy: #FBBF24;
+  --mood-calm: #2DD4BF;
+  --mood-grateful: #F472B6;
+  --mood-sad: #818CF8;
+  --mood-anxious: #A78BFA;
+  --mood-hopeful: #4ADE80;
 }
 
 /* 08. Moonlight Mist */
@@ -213,9 +290,20 @@
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.45);
   --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.65);
   
+  --paper: #1F2633;
+  --ink: #EAF0F6;
+  --ink-muted: #7A8B9C;
+  --ink-faint: #475463;
   --paper-clean-bg: #1F2633;
   --paper-line-color: rgba(143, 166, 190, 0.15);
   --paper-dot-color: rgba(143, 166, 190, 0.2);
+
+  --mood-happy: #FBBF24;
+  --mood-calm: #38BDF8;
+  --mood-grateful: #F472B6;
+  --mood-sad: #94A3B8;
+  --mood-anxious: #A78BFA;
+  --mood-hopeful: #34D399;
 }
 
 /* --------------------------------------------------------------------------
@@ -243,9 +331,20 @@
   --shadow-card: 0 2px 10px rgba(44, 38, 35, 0.04), 0 1px 3px rgba(44, 38, 35, 0.02);
   --shadow-elevated: 0 10px 30px rgba(44, 38, 35, 0.08), 0 2px 8px rgba(44, 38, 35, 0.04);
   
+  --paper: #FCFAF7;
+  --ink: #2C2623;
+  --ink-muted: #968D84;
+  --ink-faint: #BDB5AC;
   --paper-clean-bg: #FFFFFF;
   --paper-line-color: rgba(150, 140, 130, 0.18);
   --paper-dot-color: rgba(150, 140, 130, 0.22);
+
+  --mood-happy: #D97706;
+  --mood-calm: #0891B2;
+  --mood-grateful: #DB2777;
+  --mood-sad: #4F46E5;
+  --mood-anxious: #7C3AED;
+  --mood-hopeful: #059669;
 }
 
 /* 10. Dark Academia (Literary Scholarly) */
@@ -269,9 +368,20 @@
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.5);
   --shadow-elevated: 0 14px 38px rgba(0, 0, 0, 0.7);
   
+  --paper: #221B17;
+  --ink: #EFE4D2;
+  --ink-muted: #8E7C65;
+  --ink-faint: #594D3E;
   --paper-clean-bg: #201A16;
   --paper-line-color: rgba(203, 185, 159, 0.15);
   --paper-dot-color: rgba(203, 185, 159, 0.18);
+
+  --mood-happy: #F59E0B;
+  --mood-calm: #38BDF8;
+  --mood-grateful: #FB7185;
+  --mood-sad: #818CF8;
+  --mood-anxious: #A78BFA;
+  --mood-hopeful: #34D399;
 }
 
 /* 11. Midnight Noir */
@@ -295,9 +405,20 @@
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.55);
   --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.75);
   
+  --paper: #18181A;
+  --ink: #F7F7F8;
+  --ink-muted: #82828F;
+  --ink-faint: #4B4B55;
   --paper-clean-bg: #1C1C1E;
   --paper-line-color: rgba(247, 247, 248, 0.12);
   --paper-dot-color: rgba(247, 247, 248, 0.15);
+
+  --mood-happy: #FBBF24;
+  --mood-calm: #38BDF8;
+  --mood-grateful: #F472B6;
+  --mood-sad: #94A3B8;
+  --mood-anxious: #A78BFA;
+  --mood-hopeful: #34D399;
 }
 
 /* 12. Japandi Calm */
@@ -321,9 +442,20 @@
   --shadow-card: 0 2px 10px rgba(43, 38, 32, 0.04);
   --shadow-elevated: 0 10px 28px rgba(43, 38, 32, 0.08);
   
+  --paper: #FBF8F2;
+  --ink: #2B2620;
+  --ink-muted: #8A7E72;
+  --ink-faint: #B7ABA0;
   --paper-clean-bg: #FCFAF6;
   --paper-line-color: rgba(92, 82, 71, 0.15);
   --paper-dot-color: rgba(92, 82, 71, 0.2);
+
+  --mood-happy: #D97706;
+  --mood-calm: #0D9488;
+  --mood-grateful: #BE185D;
+  --mood-sad: #4F46E5;
+  --mood-anxious: #7C3AED;
+  --mood-hopeful: #059669;
 }
 
 /* --------------------------------------------------------------------------
@@ -351,9 +483,20 @@
   --shadow-card: 0 4px 14px rgba(85, 127, 91, 0.08);
   --shadow-elevated: 0 12px 30px rgba(85, 127, 91, 0.14);
   
+  --paper: #FCFDFB;
+  --ink: #223325;
+  --ink-muted: #728E77;
+  --ink-faint: #ADC4B1;
   --paper-clean-bg: #FFFFFF;
   --paper-line-color: rgba(85, 127, 91, 0.15);
   --paper-dot-color: rgba(85, 127, 91, 0.2);
+
+  --mood-happy: #D97706;
+  --mood-calm: #059669;
+  --mood-grateful: #DB2777;
+  --mood-sad: #4F46E5;
+  --mood-anxious: #7C3AED;
+  --mood-hopeful: #10B981;
 }
 
 /* 14. Autumn Letters */
@@ -377,9 +520,20 @@
   --shadow-card: 0 4px 14px rgba(181, 94, 51, 0.08);
   --shadow-elevated: 0 12px 30px rgba(181, 94, 51, 0.14);
   
+  --paper: #FFFDF9;
+  --ink: #382417;
+  --ink-muted: #9E7457;
+  --ink-faint: #CEAB91;
   --paper-clean-bg: #FFFFFF;
   --paper-line-color: rgba(181, 94, 51, 0.16);
   --paper-dot-color: rgba(181, 94, 51, 0.2);
+
+  --mood-happy: #D97706;
+  --mood-calm: #0891B2;
+  --mood-grateful: #E11D48;
+  --mood-sad: #6366F1;
+  --mood-anxious: #9333EA;
+  --mood-hopeful: #16A34A;
 }
 
 /* 15. Ocean Breeze */
@@ -403,9 +557,20 @@
   --shadow-card: 0 4px 14px rgba(74, 137, 150, 0.08);
   --shadow-elevated: 0 12px 30px rgba(74, 137, 150, 0.14);
   
+  --paper: #FCFDFD;
+  --ink: #193339;
+  --ink-muted: #678B94;
+  --ink-faint: #A6C2C9;
   --paper-clean-bg: #FFFFFF;
   --paper-line-color: rgba(74, 137, 150, 0.15);
   --paper-dot-color: rgba(74, 137, 150, 0.2);
+
+  --mood-happy: #F59E0B;
+  --mood-calm: #0284C7;
+  --mood-grateful: #EC4899;
+  --mood-sad: #6366F1;
+  --mood-anxious: #8B5CF6;
+  --mood-hopeful: #0D9488;
 }
 
 /* 16. Cherry Blossom */
@@ -429,9 +594,20 @@
   --shadow-card: 0 4px 14px rgba(189, 93, 117, 0.08);
   --shadow-elevated: 0 12px 30px rgba(189, 93, 117, 0.14);
   
+  --paper: #FFFDFE;
+  --ink: #382027;
+  --ink-muted: #966C78;
+  --ink-faint: #CCA4AE;
   --paper-clean-bg: #FFFFFF;
   --paper-line-color: rgba(189, 93, 117, 0.15);
   --paper-dot-color: rgba(189, 93, 117, 0.2);
+
+  --mood-happy: #F59E0B;
+  --mood-calm: #06B6D4;
+  --mood-grateful: #E11D48;
+  --mood-sad: #6366F1;
+  --mood-anxious: #A855F7;
+  --mood-hopeful: #10B981;
 }
 
 /* --------------------------------------------------------------------------
@@ -459,9 +635,20 @@
   --shadow-card: 0 4px 14px rgba(51, 36, 21, 0.08), 0 1px 3px rgba(51, 36, 21, 0.04);
   --shadow-elevated: 0 14px 34px rgba(51, 36, 21, 0.15);
   
+  --paper: #FAF5EC;
+  --ink: #332415;
+  --ink-muted: #94775B;
+  --ink-faint: #C4AD93;
   --paper-clean-bg: #FDFBF7;
   --paper-line-color: rgba(163, 98, 78, 0.16);
   --paper-dot-color: rgba(163, 98, 78, 0.2);
+
+  --mood-happy: #D97706;
+  --mood-calm: #0D9488;
+  --mood-grateful: #BE185D;
+  --mood-sad: #4F46E5;
+  --mood-anxious: #9333EA;
+  --mood-hopeful: #15803D;
 }
 
 /* 18. Retro Nostalgia */
@@ -485,9 +672,20 @@
   --shadow-card: 0 4px 14px rgba(184, 80, 56, 0.08);
   --shadow-elevated: 0 12px 32px rgba(56, 43, 27, 0.14);
   
+  --paper: #FDF9EE;
+  --ink: #382B1B;
+  --ink-muted: #9E8362;
+  --ink-faint: #CCB799;
   --paper-clean-bg: #FCF9F0;
   --paper-line-color: rgba(184, 80, 56, 0.16);
   --paper-dot-color: rgba(184, 80, 56, 0.2);
+
+  --mood-happy: #D97706;
+  --mood-calm: #0891B2;
+  --mood-grateful: #C026D3;
+  --mood-sad: #4F46E5;
+  --mood-anxious: #9333EA;
+  --mood-hopeful: #15803D;
 }
 
 /* 19. Love Letters */
@@ -511,9 +709,20 @@
   --shadow-card: 0 4px 14px rgba(143, 59, 74, 0.08);
   --shadow-elevated: 0 12px 32px rgba(143, 59, 74, 0.15);
   
+  --paper: #FFFDF8;
+  --ink: #381A20;
+  --ink-muted: #99636D;
+  --ink-faint: #CCA6AE;
   --paper-clean-bg: #FFFDF9;
   --paper-line-color: rgba(143, 59, 74, 0.15);
   --paper-dot-color: rgba(143, 59, 74, 0.2);
+
+  --mood-happy: #F59E0B;
+  --mood-calm: #06B6D4;
+  --mood-grateful: #E11D48;
+  --mood-sad: #6366F1;
+  --mood-anxious: #8B5CF6;
+  --mood-hopeful: #10B981;
 }
 
 /* 20. Neon Reverie */
@@ -537,9 +746,20 @@
   --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 12px rgba(230, 57, 155, 0.12);
   --shadow-elevated: 0 16px 42px rgba(0, 0, 0, 0.75);
   
+  --paper: #1B1028;
+  --ink: #FDE8F3;
+  --ink-muted: #8E637D;
+  --ink-faint: #56334A;
   --paper-clean-bg: #1E122C;
   --paper-line-color: rgba(230, 57, 155, 0.16);
   --paper-dot-color: rgba(230, 57, 155, 0.2);
+
+  --mood-happy: #FBBF24;
+  --mood-calm: #38BDF8;
+  --mood-grateful: #F43F5E;
+  --mood-sad: #818CF8;
+  --mood-anxious: #C084FC;
+  --mood-hopeful: #34D399;
 }
 
 /* --------------------------------------------------------------------------

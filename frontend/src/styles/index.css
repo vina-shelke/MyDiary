@@ -24,6 +24,9 @@ body {
   line-height: 1.6;
   color: var(--text-primary);
   background-color: var(--bg-primary);
+  background-image: var(--mood-atmosphere);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   min-height: 100vh;
   transition: background-color var(--transition-normal), color var(--transition-normal);
 }
@@ -277,7 +280,8 @@ input:focus, textarea:focus, select:focus {
 }
 
 /* Sober Modal backdrop & container */
-.modal-overlay {
+.modal-overlay,
+.modal-backdrop {
   position: fixed;
   inset: 0;
   background-color: var(--bg-overlay);
@@ -287,7 +291,7 @@ input:focus, textarea:focus, select:focus {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  z-index: 1000;
+  z-index: 1100;
   animation: fadeIn 160ms ease-out;
 }
 
@@ -303,6 +307,61 @@ input:focus, textarea:focus, select:focus {
   animation: popIn 180ms ease-out;
 }
 
+@media (max-width: 640px) {
+  .modal-overlay,
+  .modal-backdrop {
+    padding: 0.5rem;
+  }
+  .modal-content {
+    max-height: 96dvh;
+    max-height: 96vh;
+    border-radius: var(--radius-md);
+  }
+}
+
+/* Top-anchored modal overlay for stable writing editors and reading documents */
+.modal-overlay.modal-overlay-top {
+  align-items: flex-start;
+  padding-top: clamp(1rem, 3.5vh, 2.5rem);
+  padding-bottom: 2rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 640px) {
+  .modal-overlay.modal-overlay-top {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
+
+/* Stable Keepsake Diary Editor Modal Container */
+.diary-editor-container {
+  max-width: 880px;
+  width: 95vw;
+  height: min(88vh, 850px);
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  animation: popIn 180ms ease-out;
+}
+
+@media (max-width: 640px) {
+  .diary-editor-container {
+    height: 96dvh;
+    height: 96vh;
+    min-height: 96dvh;
+    min-height: 96vh;
+    width: 98vw;
+    border-radius: var(--radius-md);
+  }
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -315,14 +374,20 @@ input:focus, textarea:focus, select:focus {
 
 /* Container */
 .container {
-  max-width: 980px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 0 1.5rem;
 }
 
+@media (max-width: 768px) {
+  .container {
+    padding: 0 1.25rem;
+  }
+}
+
 @media (max-width: 640px) {
   .container {
-    padding: 0 1rem;
+    padding: 0 0.85rem;
   }
 }
 
@@ -344,4 +409,296 @@ input:focus, textarea:focus, select:focus {
   .show-lg {
     display: inline !important;
   }
+}
+
+@media (max-width: 640px) {
+  .hide-on-mobile {
+    display: none !important;
+  }
+  .show-on-mobile {
+    display: flex !important;
+  }
+}
+@media (min-width: 641px) {
+  .hide-on-desktop {
+    display: none !important;
+  }
+  .show-on-desktop {
+    display: flex !important;
+  }
+}
+
+/* Touch-friendly horizontal and vertical scrolling */
+.touch-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.touch-scroll-x::-webkit-scrollbar {
+  height: 4px;
+}
+.touch-scroll-x::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 4px;
+}
+
+/* Touch-action for Drawing canvas */
+.drawing-touch-canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* Mobile Bottom Navigation Bar */
+.mobile-bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(60px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: var(--bg-card);
+  border-top: 1px solid var(--border-light);
+  box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.07);
+  z-index: 1000;
+  align-items: center;
+  justify-content: space-around;
+}
+
+@media (max-width: 640px) {
+  .mobile-bottom-nav {
+    display: flex;
+  }
+  main.container {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+.mobile-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 1;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  position: relative;
+  transition: color var(--transition-fast);
+  text-decoration: none;
+}
+
+.mobile-nav-item:active,
+.mobile-nav-item.active {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.mobile-nav-primary-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: var(--accent-primary);
+  color: var(--accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  margin-top: -14px;
+  transition: transform var(--transition-fast);
+}
+
+.mobile-nav-primary-circle:active {
+  transform: scale(0.92);
+}
+
+/* ==========================================================================
+   Keepsake Notebook & Keepsake Journal Elements
+   ========================================================================== */
+
+/* Handwritten title */
+.font-hand {
+  font-family: var(--font-hand);
+}
+
+.handwritten-title {
+  font-family: var(--font-hand);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Notebook Page: subtle paper grain and layered keepsake shadows */
+.notebook-page {
+  background-color: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: 
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    0 4px 16px rgba(0, 0, 0, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  position: relative;
+  transition: transform var(--transition-normal), box-shadow var(--transition-normal), border-color var(--transition-fast);
+}
+
+/* Faint ruled notebook paper inside editor and reader */
+.notebook-ruled {
+  background-color: var(--paper);
+  color: var(--ink);
+  background-image: 
+    linear-gradient(90deg, transparent 42px, var(--paper-margin-line) 42px, var(--paper-margin-line) 43px, transparent 43px),
+    repeating-linear-gradient(transparent, transparent 31px, var(--paper-ruled) 31px, var(--paper-ruled) 32px);
+  background-attachment: local;
+  line-height: 32px;
+}
+
+/* Polaroid Photo Frame with keepsake angle tilt */
+.polaroid-frame {
+  background-color: #FFFFFF;
+  padding: 8px 8px 22px 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  display: inline-block;
+  transform: rotate(-1.2deg);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  color: #2D2725;
+}
+.polaroid-frame:nth-child(even) {
+  transform: rotate(1.4deg);
+}
+.polaroid-frame:hover {
+  transform: rotate(0deg) scale(1.03);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  z-index: 5;
+}
+
+/* Time Capsule Wax Seal Badge */
+.wax-seal {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #DC2626, #991B1B 70%, #7F1D1D);
+  color: #FEF3C7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(153, 27, 27, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+  position: relative;
+  flex-shrink: 0;
+  border: 2px solid rgba(254, 243, 199, 0.2);
+}
+
+/* Vertical Timeline Track */
+.timeline-track {
+  position: relative;
+}
+.timeline-track::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 13px;
+  width: 2px;
+  background: linear-gradient(to bottom, var(--border-subtle), var(--border-light));
+  z-index: 0;
+}
+
+/* Floating Action Button (Mobile) */
+.fab-new-entry {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: var(--accent-primary);
+  color: var(--accent-text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.fab-new-entry:hover {
+  transform: scale(1.08);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3);
+}
+.fab-new-entry:active {
+  transform: scale(0.96);
+}
+
+/* Sticky Month Headers in Timeline */
+.timeline-month-header {
+  position: sticky;
+  top: 64px;
+  z-index: 10;
+  padding: 0.75rem 0.5rem 0.5rem 0.5rem;
+  margin-bottom: 1.25rem;
+  background-color: var(--bg-primary);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+/* Gentle Streak Badge */
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: all var(--transition-fast);
+}
+.streak-badge:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+/* Distraction-Free Fullscreen Writing Mode */
+.distraction-free-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  animation: fadeIn 200ms ease-out;
+}
+
+.distraction-free-content {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 3rem 2rem 6rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Soft Ink-Drop Save Checkmark */
+@keyframes inkDropPop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.ink-drop-anim {
+  animation: inkDropPop 350ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

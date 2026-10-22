@@ -3,9 +3,10 @@
    ========================================================================== */
 
 :root {
-  /* Soft, Minimal, Modern Typography */
+  /* Keepsake Typography: Handwritten for titles/logo, Serif for body, Sans for chrome */
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-hand: 'Caveat', cursive, -apple-system, sans-serif;
   
   /* Font size presets */
   --base-font-size: 16px;
@@ -18,6 +19,25 @@
   --text-3xl: 2rem;
   --text-4xl: 2.5rem;
   
+  /* Keepsake Paper & Ink Tokens */
+  --paper: #FCFBF8;
+  --ink: #2A2523;
+  --ink-muted: #7A726D;
+  --ink-faint: #B8B0A8;
+  --paper-ruled: rgba(140, 120, 110, 0.1);
+  --paper-margin-line: rgba(220, 90, 90, 0.16);
+  
+  /* Semantic Mood Color Tokens */
+  --mood-happy: #F59E0B;
+  --mood-calm: #06B6D4;
+  --mood-grateful: #EC4899;
+  --mood-sad: #6366F1;
+  --mood-anxious: #8B5CF6;
+  --mood-hopeful: #10B981;
+  
+  /* Mood Atmosphere Glow (Dynamically blended with active theme) */
+  --mood-atmosphere: transparent;
+
   /* Sober, refined border radiuses */
   --radius-xs: 4px;
   --radius-sm: 8px;
@@ -184,4 +204,16 @@
     linear-gradient(var(--paper-line-color) 1px, transparent 1px),
     linear-gradient(90deg, var(--paper-line-color) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+/* --------------------------------------------------------------------------
+   Accessibility: Reduced Motion
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

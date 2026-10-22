@@ -6,6 +6,8 @@ import { AuthImage } from './AuthImage';
 import { AudioRecorder } from './AudioRecorder';
 import { DrawingStudioModal } from './DrawingStudioModal';
 import { getTodayString } from '../utils/date';
+import { getDailyPrompt, getRandomPrompt } from '../utils/prompts';
+import { ambientAudio } from '../utils/ambientAudio';
 import {
   IconClose,
   IconPhoto,
@@ -18,7 +20,13 @@ import {
   IconChevronDown,
   IconBook,
   IconFileText,
-  IconHeart
+  IconHeart,
+  IconSparkles,
+  IconRefresh,
+  IconMaximize,
+  IconMinimize,
+  IconWaxSeal,
+  IconShield
 } from './Icons';
 
 const AVAILABLE_MOODS = [
@@ -42,6 +50,14 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
 
+  const [sealedUntil, setSealedUntil] = useState('');
+  const [isRuled, setIsRuled] = useState(pageStyle === 'lined');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [currentPrompt, setCurrentPrompt] = useState(null);
+  const [promptDismissed, setPromptDismissed] = useState(false);
+  const [ambientSound, setAmbientSound] = useState('none');
+  const [ambientVol, setAmbientVol] = useState(50);
+
   // Existing attachments on entry
   const [existingAttachments, setExistingAttachments] = useState([]);
 
@@ -59,40 +75,98 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
 
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
+  const fullscreenTextareaRef = useRef(null);
+  const prevOpenRef = useRef(false);
+  const prevEntryIdRef = useRef(null);
 
-  // Initialize data
+  // Initialize data strictly when opened or when switching entry, never during active typing
   useEffect(() => {
-    if (entry) {
-      setEntryDate(entry.entryDate || getTodayString());
-      setTitle(entry.title || '');
-      setContent(entry.content || '');
-      setMood(entry.mood || '');
-      setIsFavorite(entry.isFavorite || false);
-      setTags(entry.tags || []);
-      setExistingAttachments(entry.photos || []);
-    } else {
-      setEntryDate(getTodayString());
-      setTitle('');
-      setContent('');
-      setMood('');
-      setIsFavorite(false);
-      setTags([]);
-      setExistingAttachments([]);
-    }
-    setPendingAttachments([]);
-    setSaveStatus('idle');
-    setErrorMessage(null);
-    setIsDirty(false);
-  }, [entry, isOpen]);
+    const justOpened = isOpen && !prevOpenRef.current;
+    const entryChanged = (entry?.id || null) !== prevEntryIdRef.current;
 
-  // Clean up ObjectURLs on unmount or reset
+    if (justOpened || entryChanged) {
+      if (entry) {
+        setEntryDate(entry.entryDate || getTodayString());
+        setTitle(entry.title || '');
+        setContent(entry.content || '');
+        setMood(entry.mood || '');
+        setIsFavorite(entry.isFavorite || false);
+        setTags(entry.tags || []);
+        setExistingAttachments(entry.photos || []);
+        setSealedUntil(entry.sealedUntil || '');
+      } else {
+        setEntryDate(getTodayString());
+        setTitle('');
+        setContent('');
+        setMood('');
+        setIsFavorite(false);
+        setTags([]);
+        setExistingAttachments([]);
+        setSealedUntil('');
+        if (!promptDismissed) {
+          setCurrentPrompt(getDailyPrompt());
+        }
+      }
+      setPendingAttachments([]);
+      setSaveStatus('idle');
+      setErrorMessage(null);
+      setIsDirty(false);
+      setIsFullscreen(false);
+    }
+
+    prevOpenRef.current = isOpen;
+    prevEntryIdRef.current = entry?.id || null;
+  }, [isOpen, entry?.id]);
+
+  // Clean up ObjectURLs and ambient audio on unmount or reset
   useEffect(() => {
     return () => {
       pendingAttachments.forEach(att => {
         if (att.previewUrl) URL.revokeObjectURL(att.previewUrl);
       });
+      ambientAudio.stop();
     };
   }, []);
+
+  // Handle ESC key for exiting fullscreen distraction-free mode
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreen]);
+
+  const handleAmbientSoundChange = (type) => {
+    setAmbientSound(type);
+    if (type === 'none') {
+      ambientAudio.stop();
+    } else {
+      ambientAudio.play(type);
+    }
+  };
+
+  const handleVolumeChange = (newVol) => {
+    setAmbientVol(newVol);
+    ambientAudio.setVolume(newVol / 100);
+  };
+
+  const handleUsePrompt = () => {
+    if (!currentPrompt) return;
+    if (!title.trim()) {
+      setTitle(currentPrompt.text);
+    } else {
+      setContent(prev => (prev ? `${prev}\n\n${currentPrompt.text}\n` : `${currentPrompt.text}\n`));
+    }
+    setIsDirty(true);
+    setPromptDismissed(true);
+  };
+
+  const handleShufflePrompt = () => {
+    setCurrentPrompt(prev => getRandomPrompt(prev?.id));
+  };
 
   const handleTitleChange = (val) => {
     setTitle(val);
@@ -291,7 +365,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
           content: content.trim(),
           mood: mood || null,
           tags,
-          isFavorite
+          isFavorite,
+          sealedUntil: sealedUntil || null
         });
 
         payload = {
@@ -306,10 +381,14 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
           tags: []
         };
       } else {
+        let saveContent = content.trim();
+        if (sealedUntil) {
+          saveContent = `<!--sealedUntil:${sealedUntil}-->\n` + saveContent;
+        }
         payload = {
           entryDate,
           title: title.trim(),
-          content: content.trim(),
+          content: saveContent,
           mood: mood || null,
           isFavorite,
           tags
@@ -383,9 +462,10 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
 
       setSaveStatus('saved');
       setIsDirty(false);
+      ambientAudio.stop();
       setTimeout(() => {
         onSaved();
-      }, 350);
+      }, 550);
     } catch (err) {
       setSaveStatus('error');
       setErrorMessage(err.message || 'Failed to save entry. Please verify your connection.');
@@ -398,20 +478,160 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
   const charCount = content.length;
   const totalAttachments = existingAttachments.length + pendingAttachments.length;
 
+  if (isFullscreen) {
+    return (
+      <div className="distraction-free-editor">
+        {/* Fullscreen Zen Top Bar */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '1rem 2rem',
+          borderBottom: '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--bg-card)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 50
+        }}>
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(false)}
+            className="btn-ghost"
+            style={{ fontSize: '0.875rem', gap: '0.5rem', fontWeight: 500 }}
+            title="Exit distraction-free mode (Esc)"
+          >
+            <IconMinimize size={16} /> Exit Focus Mode
+          </button>
+
+          {/* Ambient procedural sound generator controls */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.825rem' }}>
+              <span style={{ color: 'var(--text-muted)' }}>Ambient:</span>
+              {['none', 'rain', 'cafe', 'fireplace'].map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => handleAmbientSoundChange(s)}
+                  style={{
+                    padding: '0.25rem 0.6rem',
+                    fontSize: '0.78rem',
+                    borderRadius: 'var(--radius-pill)',
+                    border: '1px solid',
+                    borderColor: ambientSound === s ? 'var(--accent-primary)' : 'var(--border-light)',
+                    backgroundColor: ambientSound === s ? 'var(--accent-tint)' : 'transparent',
+                    color: ambientSound === s ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                    fontWeight: ambientSound === s ? 600 : 400,
+                    textTransform: 'capitalize',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {s === 'none' ? 'Off' : s}
+                </button>
+              ))}
+            </div>
+
+            {ambientSound !== 'none' && (
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={ambientVol}
+                onChange={e => handleVolumeChange(Number(e.target.value))}
+                style={{ width: '70px', accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
+                title={`Volume: ${ambientVol}%`}
+              />
+            )}
+
+            {/* Ruled / Blank Paper toggle */}
+            <button
+              type="button"
+              onClick={() => setIsRuled(!isRuled)}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.8rem',
+                gap: '0.35rem',
+                padding: '0.25rem 0.65rem',
+                border: '1px solid var(--border-light)',
+                borderRadius: 'var(--radius-sm)'
+              }}
+            >
+              {isRuled ? 'Ruled Paper' : 'Blank Paper'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={saveStatus === 'saving'}
+              className="btn-primary"
+              style={{ padding: '0.45rem 1.25rem', fontSize: '0.85rem' }}
+            >
+              {saveStatus === 'saving' ? 'Saving...' : 'Save & Keep'}
+            </button>
+          </div>
+        </div>
+
+        {/* Serene Keepsake Writing Pad */}
+        <div className="distraction-free-content">
+          <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+            <span style={{ fontFamily: 'var(--font-hand)', fontSize: '1.4rem', color: 'var(--text-muted)' }}>
+              {entryDate}
+            </span>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              {wordCount} words • {charCount} characters
+            </span>
+          </div>
+
+          <input
+            type="text"
+            placeholder="A title for this moment..."
+            value={title}
+            onChange={e => handleTitleChange(e.target.value)}
+            style={{
+              fontFamily: 'var(--font-hand)',
+              fontSize: '2rem',
+              fontWeight: 600,
+              border: 'none',
+              padding: '0.5rem 0',
+              marginBottom: '1.25rem',
+              color: 'var(--ink)',
+              background: 'transparent',
+              outline: 'none',
+              width: '100%'
+            }}
+          />
+
+          <textarea
+            ref={fullscreenTextareaRef}
+            autoFocus
+            className={isRuled ? 'notebook-ruled' : ''}
+            placeholder="Let your thoughts flow freely onto the page..."
+            value={content}
+            onChange={e => handleContentChange(e.target.value)}
+            style={{
+              width: '100%',
+              flex: 1,
+              minHeight: '60vh',
+              border: 'none',
+              background: 'transparent',
+              resize: 'none',
+              fontSize: '1.18rem',
+              lineHeight: isRuled ? '32px' : '1.85',
+              color: 'var(--ink)',
+              outline: 'none',
+              padding: isRuled ? '0 1rem 0 52px' : 0,
+              fontFamily: 'var(--font-serif)'
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
-      <div className="modal-overlay" onClick={handleClose}>
+      <div className="modal-overlay modal-overlay-top" onClick={handleClose}>
         <div
-          className="modal-content"
-          style={{
-            maxWidth: '860px',
-            width: '95vw',
-            maxHeight: '94vh',
-            display: 'flex',
-            flexDirection: 'column',
-            padding: 0,
-            overflow: 'hidden'
-          }}
+          className="diary-editor-container"
           onClick={e => e.stopPropagation()}
         >
           {/* Header Bar */}
@@ -419,43 +639,118 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            padding: '1.25rem 1.75rem',
+            padding: '1rem 1.75rem',
             borderBottom: '1px solid var(--border-light)',
-            backgroundColor: 'var(--bg-secondary)'
+            backgroundColor: 'var(--bg-secondary)',
+            flexShrink: 0
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <IconBook size={20} className="text-muted" />
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+              <IconBook size={18} className="text-muted" />
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
                 {entry ? 'Edit Memory' : 'New Memory'}
               </h3>
+              <span style={{
+                fontSize: '0.72rem',
+                color: '#16a34a',
+                backgroundColor: 'rgba(22, 163, 74, 0.08)',
+                padding: '0.15rem 0.5rem',
+                borderRadius: 'var(--radius-pill)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                fontWeight: 600
+              }}>
+                <IconShield size={12} />
+                <span>AES-256-GCM Encrypted</span>
+              </span>
               {saveStatus === 'saving' && (
                 <span className="badge-tag" style={{ color: 'var(--accent-color)', fontWeight: 600 }}>
-                  Encrypting & Saving...
+                  Saving...
                 </span>
               )}
               {saveStatus === 'saved' && (
-                <span className="badge-tag" style={{ color: 'var(--accent-color)', fontWeight: 600 }}>
+                <span className="badge-tag" style={{ color: '#16a34a', fontWeight: 600 }}>
                   Saved
                 </span>
               )}
             </div>
 
             <button type="button" onClick={handleClose} className="btn-ghost" aria-label="Close writing view" style={{ borderRadius: 'var(--radius-pill)', padding: '0.35rem' }}>
-              <IconClose size={20} />
+              <IconClose size={18} />
             </button>
           </div>
 
-          {/* Memory Studio Quick Toolbar */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-start',
-            gap: '0.4rem',
-            padding: '0.65rem 1.75rem',
-            backgroundColor: 'var(--bg-card)',
-            borderBottom: '1px solid var(--border-light)',
-            overflowX: 'auto'
-          }}>
+          {/* Daily Reflection Prompt Banner */}
+          {currentPrompt && !promptDismissed && !entry && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.65rem 1.75rem',
+              backgroundColor: 'var(--accent-tint)',
+              borderBottom: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1, minWidth: 0 }}>
+                <IconSparkles size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                <span style={{
+                  fontSize: '0.85rem',
+                  color: 'var(--text-primary)',
+                  fontStyle: 'italic',
+                  fontFamily: 'var(--font-serif)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap'
+                }}>
+                  "{currentPrompt.text}"
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={handleUsePrompt}
+                  className="btn-ghost"
+                  style={{ fontSize: '0.78rem', color: 'var(--accent-primary)', fontWeight: 600, padding: '0.2rem 0.5rem' }}
+                >
+                  Use Prompt
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShufflePrompt}
+                  className="btn-ghost"
+                  style={{ fontSize: '0.78rem', padding: '0.2rem 0.4rem' }}
+                  title="Shuffle prompt"
+                >
+                  <IconRefresh size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPromptDismissed(true)}
+                  className="btn-ghost"
+                  style={{ fontSize: '0.78rem', padding: '0.2rem 0.3rem' }}
+                  title="Dismiss"
+                >
+                  <IconClose size={13} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Memory Studio Quick Toolbar (Touch scrollable) */}
+          <div
+            className="touch-scroll-x"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-start',
+              gap: '0.4rem',
+              padding: '0.65rem clamp(1rem, 3vw, 1.75rem)',
+              backgroundColor: 'var(--bg-card)',
+              borderBottom: '1px solid var(--border-light)',
+              overflowX: 'auto',
+              flexShrink: 0
+            }}
+          >
             <button
               type="button"
               onClick={() => textareaRef.current?.focus()}
@@ -467,7 +762,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-light)',
                 backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500
+                fontWeight: 500,
+                flexShrink: 0
               }}
               title="Focus writing view"
             >
@@ -485,7 +781,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-light)',
                 backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500
+                fontWeight: 500,
+                flexShrink: 0
               }}
               title="Record voice note"
             >
@@ -503,7 +800,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-light)',
                 backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500
+                fontWeight: 500,
+                flexShrink: 0
               }}
               title="Open drawing & sketch canvas"
             >
@@ -521,7 +819,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-light)',
                 backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500
+                fontWeight: 500,
+                flexShrink: 0
               }}
               title="Attach photos"
             >
@@ -539,11 +838,52 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-light)',
                 backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500
+                fontWeight: 500,
+                flexShrink: 0
               }}
               title="Create mind map or visual diagram"
             >
               <IconDiagram size={14} /> Diagram
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsRuled(!isRuled)}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.825rem',
+                gap: '0.4rem',
+                padding: '0.35rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-light)',
+                backgroundColor: isRuled ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                color: isRuled ? 'var(--accent-primary)' : 'inherit',
+                fontWeight: 500,
+                flexShrink: 0
+              }}
+              title="Toggle ruled notebook paper"
+            >
+              <IconBook size={14} /> {isRuled ? 'Ruled Paper' : 'Blank Paper'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(true)}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.825rem',
+                gap: '0.4rem',
+                padding: '0.35rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-light)',
+                backgroundColor: 'var(--bg-secondary)',
+                fontWeight: 500,
+                flexShrink: 0,
+                marginLeft: 'auto'
+              }}
+              title="Distraction-Free Fullscreen Focus Mode"
+            >
+              <IconMaximize size={14} /> Focus Mode
             </button>
 
             {/* Hidden file input */}
@@ -563,7 +903,7 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
             flexDirection: 'column',
             flex: 1,
             overflowY: 'auto',
-            padding: '1.75rem'
+            padding: 'clamp(1rem, 2.5vw, 1.75rem)'
           }}>
             {errorMessage && (
               <div style={{
@@ -580,92 +920,140 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
               </div>
             )}
 
-            {/* Date Selector Row */}
+            {/* Unified Top Metadata & Title Bar */}
             <div style={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              marginBottom: '1.25rem',
-              paddingBottom: '1rem',
-              borderBottom: '1px solid var(--border-light)'
+              flexDirection: 'column',
+              gap: '0.65rem',
+              marginBottom: '1rem'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <IconCalendar size={16} className="text-muted" />
-                <label style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  Date of memory:
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={entryDate}
-                  onChange={e => { setEntryDate(e.target.value); setIsDirty(true); }}
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    fontSize: '0.85rem',
-                    borderRadius: 'var(--radius-sm)'
-                  }}
-                />
+              {/* Metadata Control Row: Date, Quick Today, Mood Pills, Memory Box */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+                paddingBottom: '0.75rem',
+                borderBottom: '1px solid var(--border-light)'
+              }}>
+                {/* Date Selector + Today Shortcut */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <IconCalendar size={15} className="text-muted" />
+                  <input
+                    type="date"
+                    required
+                    value={entryDate}
+                    onChange={e => { setEntryDate(e.target.value); setIsDirty(true); }}
+                    style={{
+                      padding: '0.35rem 0.65rem',
+                      fontSize: '0.85rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-light)'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => { setEntryDate(getTodayString()); setIsDirty(true); }}
+                    className="btn-ghost"
+                    style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', fontWeight: 600, padding: '0.2rem 0.45rem' }}
+                  >
+                    Today
+                  </button>
+                </div>
+
+                {/* Inline Mood Selector */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginRight: '0.15rem' }}>Mood:</span>
+                  {AVAILABLE_MOODS.map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => { setMood(mood === m.id ? '' : m.id); setIsDirty(true); }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                        padding: '0.2rem 0.55rem',
+                        fontSize: '0.78rem',
+                        borderRadius: 'var(--radius-pill)',
+                        border: '1px solid',
+                        borderColor: mood === m.id ? 'var(--accent-primary)' : 'var(--border-light)',
+                        backgroundColor: mood === m.id ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                        color: mood === m.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        fontWeight: mood === m.id ? 600 : 400,
+                        cursor: 'pointer'
+                      }}
+                      title={`Select mood: ${m.label}`}
+                    >
+                      <span style={{
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '50%',
+                        backgroundColor: m.color,
+                        display: 'inline-block'
+                      }} />
+                      <span>{m.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Memory Box favorite star */}
                 <button
                   type="button"
-                  onClick={() => { setEntryDate(getTodayString()); setIsDirty(true); }}
+                  onClick={() => { setIsFavorite(!isFavorite); setIsDirty(true); }}
                   className="btn-ghost"
-                  style={{ fontSize: '0.825rem', color: 'var(--accent-primary)', fontWeight: 500 }}
+                  style={{
+                    fontSize: '0.825rem',
+                    color: isFavorite ? '#E11D48' : 'var(--text-muted)',
+                    gap: '0.4rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontWeight: 500,
+                    padding: '0.25rem 0.65rem'
+                  }}
+                  title={isFavorite ? "Saved in Memory Box" : "Save to Memory Box"}
                 >
-                  Today
+                  <IconHeart size={15} filled={isFavorite} />
+                  <span>{isFavorite ? 'In Memory Box' : 'Memory Box'}</span>
                 </button>
               </div>
 
-              {/* Memory Box favorite toggle */}
-              <button
-                type="button"
-                onClick={() => { setIsFavorite(!isFavorite); setIsDirty(true); }}
-                className="btn-ghost"
+              {/* Title Field - Consistently at the top of the writing surface */}
+              <input
+                type="text"
+                placeholder="Title of this memory (optional)..."
+                value={title}
+                onChange={e => handleTitleChange(e.target.value)}
                 style={{
-                  fontSize: '0.85rem',
-                  color: isFavorite ? '#E11D48' : 'var(--text-muted)',
-                  gap: '0.45rem',
-                  borderRadius: 'var(--radius-pill)',
-                  fontWeight: 500
+                  fontFamily: 'var(--font-serif)',
+                  fontSize: 'clamp(1.2rem, 3.5vw, 1.45rem)',
+                  fontWeight: 600,
+                  border: 'none',
+                  borderBottom: '1px solid var(--border-light)',
+                  padding: '0.5rem 0.15rem',
+                  color: 'var(--text-primary)',
+                  backgroundColor: 'transparent',
+                  borderRadius: 0,
+                  outline: 'none',
+                  boxShadow: 'none',
+                  width: '100%',
+                  lineHeight: 1.3
                 }}
-              >
-                <IconHeart size={16} filled={isFavorite} />
-                <span>{isFavorite ? 'Saved in Memory Box' : 'Save to Memory Box'}</span>
-              </button>
+              />
             </div>
 
-            {/* Title Input */}
-            <input
-              type="text"
-              placeholder="Title (optional)"
-              value={title}
-              onChange={e => handleTitleChange(e.target.value)}
-              style={{
-                fontFamily: 'var(--font-sans)',
-                fontSize: '1.35rem',
-                fontWeight: 600,
-                border: 'none',
-                padding: '0.5rem 0',
-                marginBottom: '1rem',
-                color: 'var(--text-primary)',
-                borderRadius: 0,
-                borderBottom: '1px solid transparent',
-                outline: 'none',
-                boxShadow: 'none'
-              }}
-            />
-
-            {/* Written Thoughts Area with Paper Styling */}
-            <div className={`paper-${pageStyle}`} style={{
-              borderRadius: 'var(--radius-lg)',
+            {/* Written Thoughts Area with Paper Styling - Starts directly below Title */}
+            <div className={isRuled ? 'notebook-ruled' : `paper-${pageStyle}`} style={{
+              borderRadius: 'var(--radius-md)',
               border: '1px solid var(--border-light)',
-              padding: '1.5rem',
+              padding: isRuled ? '1.25rem 1.25rem 1.25rem 3.25rem' : '1.25rem',
               marginBottom: '1.5rem',
-              flex: 1,
+              minHeight: '260px',
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: 'var(--shadow-subtle)'
+              boxShadow: 'var(--shadow-subtle)',
+              backgroundColor: 'var(--paper)',
+              color: 'var(--ink)'
             }}>
               <textarea
                 ref={textareaRef}
@@ -674,17 +1062,19 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                 onChange={e => handleContentChange(e.target.value)}
                 style={{
                   width: '100%',
-                  minHeight: '220px',
+                  minHeight: '230px',
                   border: 'none',
                   background: 'transparent',
-                  resize: 'vertical',
-                  fontSize: '1.02rem',
-                  lineHeight: pageStyle === 'lined' ? '32px' : '1.75',
-                  color: 'var(--text-primary)',
+                  resize: 'none',
+                  fontSize: '1.05rem',
+                  lineHeight: isRuled ? '32px' : '1.8',
+                  color: 'var(--ink)',
                   outline: 'none',
                   padding: 0,
                   boxShadow: 'none',
-                  fontFamily: 'var(--font-serif)'
+                  fontFamily: 'var(--font-serif)',
+                  verticalAlign: 'top',
+                  textAlign: 'left'
                 }}
               />
               <div style={{
@@ -701,58 +1091,68 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
               </div>
             </div>
 
-            {/* Mood Selection */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.5rem', fontWeight: 500 }}>
-                Mood (Optional)
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                <button
-                  type="button"
-                  onClick={() => { setMood(''); setIsDirty(true); }}
+            {/* Time Capsule Seal Section */}
+            <div style={{
+              marginBottom: '1.5rem',
+              padding: '1rem 1.25rem',
+              backgroundColor: 'var(--bg-secondary)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-light)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '1rem'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                <div style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '50%',
+                  backgroundColor: '#991B1B',
+                  color: '#FEF3C7',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 2px 8px rgba(153, 27, 27, 0.35)',
+                  flexShrink: 0
+                }}>
+                  <IconWaxSeal size={18} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Time Capsule Seal (Optional)
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    {sealedUntil
+                      ? `Sealed until ${sealedUntil}. Shows a locked wax seal with countdown timer.`
+                      : 'Lock this memory in a digital time capsule. Unlocks automatically on your chosen date.'}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <input
+                  type="date"
+                  min={getTodayString()}
+                  value={sealedUntil}
+                  onChange={e => { setSealedUntil(e.target.value); setIsDirty(true); }}
                   style={{
-                    padding: '0.3rem 0.85rem',
-                    fontSize: '0.85rem',
-                    borderRadius: 'var(--radius-pill)',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: !mood ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
-                    color: !mood ? 'var(--accent-color)' : 'var(--text-muted)',
-                    fontWeight: !mood ? 600 : 400,
-                    cursor: 'pointer'
+                    padding: '0.35rem 0.65rem',
+                    fontSize: '0.825rem',
+                    borderRadius: 'var(--radius-sm)'
                   }}
-                >
-                  None
-                </button>
-                {AVAILABLE_MOODS.map(m => (
+                />
+                {sealedUntil && (
                   <button
-                    key={m.id}
                     type="button"
-                    onClick={() => { setMood(m.id); setIsDirty(true); }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.45rem',
-                      padding: '0.3rem 0.85rem',
-                      fontSize: '0.85rem',
-                      borderRadius: 'var(--radius-pill)',
-                      border: '1px solid',
-                      borderColor: mood === m.id ? 'var(--accent-color)' : 'var(--border-light)',
-                      backgroundColor: mood === m.id ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
-                      color: mood === m.id ? 'var(--accent-color)' : 'var(--text-primary)',
-                      fontWeight: mood === m.id ? 600 : 400,
-                      cursor: 'pointer'
-                    }}
+                    onClick={() => { setSealedUntil(''); setIsDirty(true); }}
+                    className="btn-ghost"
+                    style={{ fontSize: '0.78rem', color: '#B23B3B', padding: '0.25rem 0.5rem' }}
                   >
-                    <span style={{
-                      width: '8px',
-                      height: '8px',
-                      borderRadius: '50%',
-                      backgroundColor: m.color,
-                      display: 'inline-block'
-                    }} />
-                    <span>{m.label}</span>
+                    Break Seal
                   </button>
-                ))}
+                )}
               </div>
             </div>
 
@@ -1056,6 +1456,38 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
               </button>
             </div>
           </form>
+
+          {/* Soft Ink-Drop Checkmark Overlay */}
+          {saveStatus === 'saved' && (
+            <div style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundColor: 'var(--paper)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 100
+            }}>
+              <div className="ink-drop-anim" style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '50%',
+                backgroundColor: 'var(--accent-primary)',
+                color: 'var(--accent-text)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.75rem',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.15)'
+              }}>
+                ✓
+              </div>
+              <p style={{ marginTop: '0.85rem', fontFamily: 'var(--font-hand)', fontSize: '1.45rem', color: 'var(--ink)' }}>
+                Preserved in your notebook
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

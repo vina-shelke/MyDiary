@@ -8,9 +8,7 @@ import {
   IconLogOut,
   IconUser,
   IconPalette,
-  IconShield,
-  IconLock,
-  IconUnlock
+  IconFlower
 } from './Icons';
 
 export function Header({
@@ -22,7 +20,8 @@ export function Header({
   onOpenAuth,
   onOpenSetupVault,
   onOpenUnlockVault,
-  favoriteCount = 0
+  favoriteCount = 0,
+  streak = 0
 }) {
   const { currentUser, isAuthenticated, logout } = useAuth();
   const { vaultStatus, lockVault } = useVault();
@@ -39,36 +38,31 @@ export function Header({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        height: '64px',
-        gap: '1rem'
+        height: 'clamp(62px, 8vh, 76px)',
+        gap: '0.75rem'
       }}>
         {/* Brand */}
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.65rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <h1
             onClick={() => onViewChange('timeline')}
             style={{
-              fontSize: '1.45rem',
+              fontFamily: 'var(--font-hand)',
+              fontSize: 'clamp(1.65rem, 4vw, 2.15rem)',
               fontWeight: 600,
-              letterSpacing: '-0.02em',
+              letterSpacing: '-0.01em',
               color: 'var(--text-primary)',
               cursor: 'pointer',
-              margin: 0
+              margin: 0,
+              lineHeight: 1
             }}
           >
             MyDiary
           </h1>
-          <span className="hide-mobile show-sm" style={{
-            fontSize: '0.8rem',
-            color: 'var(--text-muted)',
-            fontWeight: 400
-          }}>
-            private journal
-          </span>
         </div>
 
-        {/* Sober Segmented Navigation Tabs */}
+        {/* Sober Segmented Navigation Tabs (Desktop & Tablet) */}
         {isAuthenticated && (
-          <nav className="segmented-control" aria-label="Diary navigation">
+          <nav className="segmented-control hide-on-mobile" aria-label="Diary navigation">
             <button
               type="button"
               onClick={() => onViewChange('timeline')}
@@ -97,92 +91,30 @@ export function Header({
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => onViewChange('garden')}
+              className={`segmented-item ${currentView === 'garden' ? 'active' : ''}`}
+            >
+              <IconFlower size={13} />
+              <span>Garden</span>
+            </button>
           </nav>
         )}
 
         {/* Right Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
           {isAuthenticated ? (
             <>
+              {/* New Entry Button (Desktop & Tablet) */}
               <button
                 type="button"
                 onClick={onNewEntry}
-                className="btn-primary"
-                style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }}
+                className="btn-primary hide-on-mobile"
+                style={{ padding: '0.5rem 1.15rem', fontSize: '0.875rem' }}
               >
                 <IconPlus size={15} /> New Entry
               </button>
-
-              {/* Private Vault Status */}
-              {vaultStatus === 'uninitialized' && onOpenSetupVault && (
-                <button
-                  type="button"
-                  onClick={onOpenSetupVault}
-                  className="btn-ghost"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    color: 'var(--accent-primary)',
-                    fontSize: '0.8rem',
-                    padding: '0.35rem 0.65rem',
-                    border: '1px dashed var(--accent-primary)',
-                    borderRadius: 'var(--radius-sm)'
-                  }}
-                  title="Setup Private Vault (End-to-End Encryption)"
-                >
-                  <IconShield size={14} />
-                  <span className="hide-mobile show-md">Setup Vault</span>
-                </button>
-              )}
-
-              {vaultStatus === 'locked' && onOpenUnlockVault && (
-                <button
-                  type="button"
-                  onClick={onOpenUnlockVault}
-                  className="btn-ghost"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    color: '#b45309',
-                    backgroundColor: 'rgba(217, 119, 6, 0.08)',
-                    border: '1px solid rgba(217, 119, 6, 0.25)',
-                    fontSize: '0.8rem',
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: 'var(--radius-sm)',
-                    fontWeight: 500
-                  }}
-                  title="Private Vault is locked. Click to enter recovery passphrase."
-                >
-                  <IconLock size={14} />
-                  <span className="hide-mobile show-md">Unlock Vault</span>
-                </button>
-              )}
-
-              {vaultStatus === 'unlocked' && (
-                <button
-                  type="button"
-                  onClick={lockVault}
-                  className="btn-ghost"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    color: '#15803d',
-                    backgroundColor: 'rgba(22, 163, 74, 0.08)',
-                    border: '1px solid rgba(22, 163, 74, 0.25)',
-                    fontSize: '0.8rem',
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: 'var(--radius-sm)',
-                    fontWeight: 500
-                  }}
-                  title="Private Vault is active. Click to lock now."
-                >
-                  <IconUnlock size={14} />
-                  <span className="hide-mobile show-md">Vault Active</span>
-                </button>
-              )}
 
               <button
                 type="button"
@@ -195,11 +127,11 @@ export function Header({
                   alignItems: 'center',
                   gap: '0.35rem',
                   fontSize: '0.825rem',
-                  padding: '0.4rem 0.65rem',
+                  padding: '0.45rem 0.65rem',
                   borderRadius: 'var(--radius-sm)'
                 }}
               >
-                <IconPalette size={16} />
+                <IconPalette size={17} />
                 <span className="hide-mobile show-lg">Themes</span>
               </button>
 
@@ -210,7 +142,7 @@ export function Header({
                 title="Settings & Personalization"
                 aria-label="Settings"
                 style={{
-                  padding: '0.4rem',
+                  padding: '0.45rem',
                   borderRadius: 'var(--radius-sm)'
                 }}
               >
@@ -220,8 +152,8 @@ export function Header({
               <div style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                paddingLeft: '0.5rem',
+                gap: '0.35rem',
+                paddingLeft: '0.4rem',
                 borderLeft: '1px solid var(--border-light)'
               }}>
                 <span className="hide-mobile show-md" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -233,6 +165,7 @@ export function Header({
                   className="btn-ghost"
                   title="Sign out"
                   aria-label="Sign out"
+                  style={{ padding: '0.45rem' }}
                 >
                   <IconLogOut size={17} />
                 </button>
@@ -243,6 +176,7 @@ export function Header({
               type="button"
               onClick={onOpenAuth}
               className="btn-primary"
+              style={{ padding: '0.45rem 1rem', fontSize: '0.875rem' }}
             >
               <IconUser size={15} /> Sign In
             </button>

@@ -1,5 +1,12 @@
 import React from 'react';
-import { formatEntryDate, formatDayOfWeek } from '../utils/date';
+import {
+  formatEntryDate,
+  formatDayOfWeek,
+  formatDayNumber,
+  formatMonthShort,
+  isEntrySealed,
+  formatRelativeCountdown
+} from '../utils/date';
 import { useTheme } from '../contexts/ThemeContext';
 import { AuthImage } from './AuthImage';
 import {
@@ -9,264 +16,404 @@ import {
   IconMicrophone,
   IconPencil,
   IconDiagram,
-  IconPhoto
+  IconPhoto,
+  IconWaxSeal
 } from './Icons';
+
+const MOOD_EMOJIS = {
+  happy: '☀️',
+  calm: '🌊',
+  grateful: '🌸',
+  sad: '🌧️',
+  anxious: '🍃',
+  hopeful: '✨'
+};
 
 export function EntryCard({ entry, onSelect, onToggleFavorite }) {
   const { effectiveThemeId, decorationsEnabled } = useTheme();
 
-  const contentSnippet = entry.content?.length > 180
-    ? entry.content.substring(0, 180).trim() + '...'
-    : entry.content;
-
   const isScrapbook = effectiveThemeId === 'scrapbook-memories' && decorationsEnabled;
+  const sealed = isEntrySealed(entry);
+  const moodColor = entry.mood ? `var(--mood-${entry.mood})` : 'var(--accent-primary)';
+  const moodEmoji = entry.mood ? (MOOD_EMOJIS[entry.mood] || '•') : null;
 
   return (
-    <article
-      onClick={() => onSelect(entry)}
-      style={{
-        backgroundColor: 'var(--bg-card)',
-        border: '1px solid var(--border-light)',
-        borderRadius: 'var(--radius-md)',
-        padding: '1.25rem 1.25rem 1.15rem 1.25rem',
-        boxShadow: 'var(--shadow-subtle)',
-        cursor: 'pointer',
-        transition: 'border-color var(--transition-fast), box-shadow var(--transition-fast)',
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        overflow: 'hidden'
-      }}
-      onMouseEnter={e => {
-        e.currentTarget.style.borderColor = 'var(--border-subtle)';
-        e.currentTarget.style.boxShadow = 'var(--shadow-card)';
-      }}
-      onMouseLeave={e => {
-        e.currentTarget.style.borderColor = 'var(--border-light)';
-        e.currentTarget.style.boxShadow = 'var(--shadow-subtle)';
-      }}
-    >
-      {isScrapbook && <div className="washi-tape-strip" />}
-      {/* Header: Date & Favorite Star */}
-      <div>
-        <div style={{
+    <div style={{
+      position: 'relative',
+      display: 'flex',
+      alignItems: 'stretch',
+      gap: 'clamp(0.5rem, 2vw, 1.25rem)',
+      marginBottom: '1.25rem'
+    }}>
+      {/* Vertical Timeline Dot (Hidden on small mobile to maximize journal reading space) */}
+      <div
+        className="hide-on-mobile"
+        style={{
+          position: 'relative',
           display: 'flex',
-          justifyContent: 'space-between',
+          flexDirection: 'column',
           alignItems: 'center',
-          marginBottom: '0.65rem'
-        }}>
-          <div>
-            <span style={{
-              fontSize: '0.8rem',
-              fontWeight: 500,
-              color: 'var(--text-muted)'
-            }}>
-              {formatDayOfWeek(entry.entryDate)} · {formatEntryDate(entry.entryDate)}
-            </span>
-          </div>
+          width: '28px',
+          flexShrink: 0,
+          zIndex: 1
+        }}
+      >
+        <div
+          title={entry.mood ? `Mood: ${entry.mood}` : 'Diary entry'}
+          style={{
+            width: '14px',
+            height: '14px',
+            borderRadius: '50%',
+            backgroundColor: moodColor,
+            border: '3px solid var(--paper)',
+            boxShadow: `0 0 0 2px ${moodColor}`,
+            marginTop: '1.4rem',
+            transition: 'transform var(--transition-fast)'
+          }}
+        />
+      </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(entry.id);
-            }}
-            className="btn-ghost"
-            title={entry.isFavorite ? "Remove from Memory Box" : "Save to Memory Box"}
-            style={{
-              padding: '0.2rem',
-              borderRadius: 'var(--radius-xs)',
-              color: entry.isFavorite ? 'var(--accent-primary)' : 'var(--text-faint)'
-            }}
-          >
-            <IconStar size={16} filled={entry.isFavorite} />
-          </button>
-        </div>
+      {/* Keepsake Notebook Page Card */}
+      <article
+        onClick={() => onSelect(entry)}
+        className="notebook-page"
+        style={{
+          flex: 1,
+          padding: 'clamp(0.95rem, 2.5vw, 1.35rem)',
+          cursor: 'pointer',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          overflow: 'hidden'
+        }}
+        onMouseEnter={e => {
+          e.currentTarget.style.transform = 'translateY(-2px)';
+          e.currentTarget.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04)';
+          e.currentTarget.style.borderColor = 'var(--border-subtle)';
+        }}
+        onMouseLeave={e => {
+          e.currentTarget.style.transform = 'translateY(0)';
+          e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.05)';
+          e.currentTarget.style.borderColor = 'var(--border-light)';
+        }}
+      >
+        {isScrapbook && <div className="washi-tape-strip" />}
 
-        {/* Title */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.55rem' }}>
-          {entry.isEncrypted && (
-            <span
-              title={entry.isDecrypted ? "End-to-End Encrypted (Decrypted)" : "End-to-End Encrypted (Locked)"}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                color: entry.isDecrypted ? '#16a34a' : '#d97706',
-                flexShrink: 0
-              }}
-            >
-              {entry.isDecrypted ? <IconUnlock size={14} /> : <IconLock size={14} />}
-            </span>
-          )}
-          {entry.title ? (
-            <h3 style={{
-              fontSize: '1.2rem',
-              fontWeight: 600,
-              lineHeight: 1.35,
-              margin: 0,
-              color: 'var(--text-primary)'
-            }}>
-              {entry.title}
-            </h3>
-          ) : (
-            <h3 style={{
-              fontSize: '1.15rem',
-              fontWeight: 500,
-              fontStyle: 'italic',
-              margin: 0,
-              color: 'var(--text-muted)'
-            }}>
-              Untitled Entry
-            </h3>
-          )}
-        </div>
-
-        {/* Excerpt */}
-        <p style={{
-          fontSize: '0.925rem',
-          lineHeight: '1.65',
-          color: 'var(--text-secondary)',
-          marginBottom: '1rem',
-          fontFamily: 'var(--font-serif)',
-          whiteSpace: 'pre-line'
-        }}>
-          {contentSnippet}
-        </p>
-
-        {/* Photo thumbnails strip */}
-        {entry.photos && entry.photos.length > 0 && (
+        {/* Card Body: Left Date Badge + Right Entry Content */}
+        <div style={{ display: 'flex', gap: 'clamp(0.75rem, 2vw, 1.15rem)', alignItems: 'flex-start' }}>
+          {/* Large Date Badge */}
           <div style={{
             display: 'flex',
+            flexDirection: 'column',
             alignItems: 'center',
-            gap: '0.5rem',
-            marginBottom: '1rem',
-            overflowX: 'auto',
-            paddingBottom: '0.25rem'
+            justifyContent: 'center',
+            minWidth: 'clamp(46px, 12vw, 54px)',
+            padding: '0.45rem 0.3rem',
+            borderRadius: 'var(--radius-sm)',
+            backgroundColor: 'var(--bg-secondary)',
+            border: '1px solid var(--border-light)',
+            flexShrink: 0,
+            textAlign: 'center'
           }}>
-            {entry.photos.slice(0, 4).map(photo => (
-              <div key={photo.id} className={isScrapbook ? 'polaroid-frame' : ''} style={{ flexShrink: 0 }}>
-                <AuthImage
-                  src={photo.url}
-                  alt={photo.caption || "Thumbnail"}
-                  isEncrypted={photo.isEncrypted}
-                  nonce={photo.nonce}
-                  mimeType={photo.mimeType}
-                  style={{
-                    width: '60px',
-                    height: '60px',
-                    objectFit: 'cover',
-                    borderRadius: 'var(--radius-sm)',
-                    border: isScrapbook ? 'none' : '1px solid var(--border-light)',
-                    display: 'block',
-                    boxShadow: 'var(--shadow-subtle)'
-                  }}
-                />
-              </div>
-            ))}
-            {entry.photos.length > 4 && (
-              <span style={{
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                padding: '0.25rem 0.55rem',
-                backgroundColor: 'var(--bg-secondary)',
-                borderRadius: 'var(--radius-pill)',
-                fontWeight: 500
-              }}>
-                +{entry.photos.length - 4} more
-              </span>
-            )}
+            <span style={{
+              fontSize: 'clamp(1.4rem, 4vw, 1.75rem)',
+              fontWeight: 700,
+              lineHeight: 1,
+              color: 'var(--text-primary)',
+              fontFamily: 'var(--font-sans)'
+            }}>
+              {formatDayNumber(entry.entryDate) || '—'}
+            </span>
+            <span style={{
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              color: 'var(--text-muted)',
+              marginTop: '0.2rem',
+              textTransform: 'uppercase'
+            }}>
+              {formatMonthShort(entry.entryDate)}
+            </span>
           </div>
-        )}
-      </div>
 
-      {/* Footer: Mood, Tags & Attachment Counts */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '0.4rem',
-        paddingTop: '0.75rem',
-        borderTop: '1px solid var(--border-light)'
-      }}>
-        {entry.mood && (
-          <span className="badge-mood">
-            {entry.mood}
-          </span>
-        )}
-        {entry.tags && entry.tags.map(tag => (
-          <span key={tag} className="badge-tag">
-            #{tag}
-          </span>
-        ))}
-        {entry.photos && entry.photos.length > 0 && (
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            fontSize: '0.72rem',
-            color: 'var(--text-muted)',
-            marginLeft: 'auto'
-          }}>
-            {entry.photos.some(p => p.attachmentType === 'audio') && (
-              <span style={{
-                display: 'inline-flex',
+          {/* Main Content Area */}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {/* Top Row: Mood Badge, Day of Week, Lock & Star */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '0.35rem'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <span
+                  className="show-on-mobile"
+                  style={{
+                    display: 'none',
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '50%',
+                    backgroundColor: moodColor,
+                    flexShrink: 0
+                  }}
+                  title={`Mood: ${entry.mood || 'normal'}`}
+                />
+                <span style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 500,
+                  color: 'var(--text-muted)'
+                }}>
+                  {formatDayOfWeek(entry.entryDate)}
+                </span>
+
+                {moodEmoji && (
+                  <span style={{ fontSize: '0.9rem', lineHeight: 1 }} title={`Mood: ${entry.mood}`}>
+                    {moodEmoji}
+                  </span>
+                )}
+
+                {entry.isEncrypted && (
+                  <span
+                    title={entry.isDecrypted ? "End-to-End Encrypted (Decrypted)" : "End-to-End Encrypted (Locked)"}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      color: entry.isDecrypted ? '#16a34a' : '#d97706',
+                      marginLeft: '0.2rem'
+                    }}
+                  >
+                    {entry.isDecrypted ? <IconUnlock size={13} /> : <IconLock size={13} />}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite(entry.id);
+                }}
+                className="btn-ghost"
+                title={entry.isFavorite ? "Remove from Memory Box" : "Save to Memory Box"}
+                style={{
+                  padding: '0.25rem',
+                  borderRadius: 'var(--radius-pill)',
+                  color: entry.isFavorite ? 'var(--accent-primary)' : 'var(--text-faint)',
+                  transition: 'transform var(--transition-fast)'
+                }}
+              >
+                <IconStar size={17} filled={entry.isFavorite} />
+              </button>
+            </div>
+
+            {/* Entry Title: Handwritten font with gentle prompt fallback */}
+            <div style={{ marginBottom: '0.35rem' }}>
+              <h3
+                className="handwritten-title"
+                style={{
+                  fontSize: 'clamp(1.2rem, 3.5vw, 1.45rem)',
+                  lineHeight: 1.25,
+                  margin: 0,
+                  color: entry.title ? 'var(--text-primary)' : 'var(--text-muted)',
+                  fontStyle: entry.title ? 'normal' : 'italic'
+                }}
+              >
+                {entry.title || "A page without a name"}
+              </h3>
+            </div>
+
+            {/* Content Preview or Sealed Time Capsule view */}
+            {sealed ? (
+              <div style={{
+                display: 'flex',
                 alignItems: 'center',
-                gap: '0.2rem',
-                padding: '0.12rem 0.4rem',
-                borderRadius: 'var(--radius-xs)',
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-light)'
-              }} title="Audio recordings">
-                <IconMicrophone size={11} />
-                {entry.photos.filter(p => p.attachmentType === 'audio').length}
-              </span>
+                gap: '0.75rem',
+                padding: '0.65rem 0.85rem',
+                margin: '0.5rem 0 0.75rem 0',
+                backgroundColor: 'rgba(220, 38, 38, 0.05)',
+                border: '1px dashed rgba(220, 38, 38, 0.25)',
+                borderRadius: 'var(--radius-sm)'
+              }}>
+                <div className="wax-seal" style={{ width: '38px', height: '38px' }}>
+                  <IconWaxSeal size={18} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Time Capsule · {formatRelativeCountdown(entry.sealedUntil)}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                    Sealed until {formatEntryDate(entry.sealedUntil)}. Content is kept secret.
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p style={{
+                fontSize: '0.94rem',
+                lineHeight: 1.6,
+                color: 'var(--text-secondary)',
+                marginBottom: '0.65rem',
+                fontFamily: 'var(--font-serif)',
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}>
+                {entry.content || 'A quiet, unwritten reflection...'}
+              </p>
             )}
-            {entry.photos.some(p => p.attachmentType === 'drawing') && (
-              <span style={{
-                display: 'inline-flex',
+
+            {/* Polaroid Photo Thumbnails (if not sealed) */}
+            {!sealed && entry.photos && entry.photos.length > 0 && (
+              <div style={{
+                display: 'flex',
                 alignItems: 'center',
-                gap: '0.2rem',
-                padding: '0.12rem 0.4rem',
-                borderRadius: 'var(--radius-xs)',
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-light)'
-              }} title="Drawings">
-                <IconPencil size={11} />
-                {entry.photos.filter(p => p.attachmentType === 'drawing').length}
-              </span>
-            )}
-            {entry.photos.some(p => p.attachmentType === 'diagram') && (
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.2rem',
-                padding: '0.12rem 0.4rem',
-                borderRadius: 'var(--radius-xs)',
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-light)'
-              }} title="Diagrams">
-                <IconDiagram size={11} />
-                {entry.photos.filter(p => p.attachmentType === 'diagram').length}
-              </span>
-            )}
-            {entry.photos.some(p => !p.attachmentType || p.attachmentType === 'photo') && (
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.2rem',
-                padding: '0.12rem 0.4rem',
-                borderRadius: 'var(--radius-xs)',
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-light)'
-              }} title="Photos">
-                <IconPhoto size={11} />
-                {entry.photos.filter(p => !p.attachmentType || p.attachmentType === 'photo').length}
-              </span>
+                gap: '0.65rem',
+                margin: '0.5rem 0 0.75rem 0',
+                overflowX: 'auto',
+                padding: '4px 2px'
+              }}>
+                {entry.photos.slice(0, 3).map((photo, pIdx) => (
+                  <div
+                    key={photo.id}
+                    className="polaroid-frame"
+                    style={{
+                      padding: '5px 5px 14px 5px',
+                      transform: pIdx % 2 === 0 ? 'rotate(-1.2deg)' : 'rotate(1.5deg)'
+                    }}
+                  >
+                    <AuthImage
+                      src={photo.url}
+                      alt={photo.caption || "Keepsake photo"}
+                      isEncrypted={photo.isEncrypted}
+                      nonce={photo.nonce}
+                      mimeType={photo.mimeType}
+                      style={{
+                        width: '56px',
+                        height: '56px',
+                        objectFit: 'cover',
+                        display: 'block',
+                        borderRadius: '1px'
+                      }}
+                    />
+                  </div>
+                ))}
+                {entry.photos.length > 3 && (
+                  <span style={{
+                    fontSize: '0.75rem',
+                    color: 'var(--text-muted)',
+                    fontFamily: 'var(--font-hand)',
+                    fontWeight: 600
+                  }}>
+                    +{entry.photos.length - 3} more
+                  </span>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
-    </article>
+        </div>
+
+        {/* Footer: Mood Tag, Tags & Attachment Counts */}
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '0.4rem',
+          paddingTop: '0.65rem',
+          borderTop: '1px solid var(--border-light)',
+          marginTop: '0.4rem'
+        }}>
+          {entry.mood && (
+            <span
+              className="badge-mood"
+              style={{
+                backgroundColor: 'var(--bg-secondary)',
+                borderColor: 'var(--border-light)',
+                color: moodColor,
+                fontWeight: 600
+              }}
+            >
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: moodColor }} />
+              {entry.mood}
+            </span>
+          )}
+
+          {entry.tags && entry.tags.map(tag => (
+            <span key={typeof tag === 'string' ? tag : tag.name} className="badge-tag">
+              #{typeof tag === 'string' ? tag : tag.name}
+            </span>
+          ))}
+
+          {/* Media Counts */}
+          {entry.photos && entry.photos.length > 0 && (
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              fontSize: '0.72rem',
+              color: 'var(--text-muted)',
+              marginLeft: 'auto'
+            }}>
+              {entry.photos.some(p => p.attachmentType === 'audio') && (
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.2rem',
+                  padding: '0.12rem 0.4rem',
+                  borderRadius: 'var(--radius-xs)',
+                  backgroundColor: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-light)'
+                }} title="Audio recordings">
+                  <IconMicrophone size={11} />
+                  {entry.photos.filter(p => p.attachmentType === 'audio').length}
+                </span>
+              )}
+              {entry.photos.some(p => p.attachmentType === 'drawing') && (
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.2rem',
+                  padding: '0.12rem 0.4rem',
+                  borderRadius: 'var(--radius-xs)',
+                  backgroundColor: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-light)'
+                }} title="Drawings">
+                  <IconPencil size={11} />
+                  {entry.photos.filter(p => p.attachmentType === 'drawing').length}
+                </span>
+              )}
+              {entry.photos.some(p => p.attachmentType === 'diagram') && (
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.2rem',
+                  padding: '0.12rem 0.4rem',
+                  borderRadius: 'var(--radius-xs)',
+                  backgroundColor: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-light)'
+                }} title="Diagrams">
+                  <IconDiagram size={11} />
+                  {entry.photos.filter(p => p.attachmentType === 'diagram').length}
+                </span>
+              )}
+              {entry.photos.some(p => !p.attachmentType || p.attachmentType === 'photo') && (
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.2rem',
+                  padding: '0.12rem 0.4rem',
+                  borderRadius: 'var(--radius-xs)',
+                  backgroundColor: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-light)'
+                }} title="Photos">
+                  <IconPhoto size={11} />
+                  {entry.photos.filter(p => !p.attachmentType || p.attachmentType === 'photo').length}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </article>
+    </div>
   );
 }

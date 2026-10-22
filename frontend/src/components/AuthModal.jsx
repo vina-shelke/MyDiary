@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useVault } from '../contexts/VaultContext';
 import { IconClose } from './Icons';
 
 export function AuthModal({ isOpen, onClose }) {
   const { login, register } = useAuth();
+  const { autoInitializeVault, autoUnlockVault } = useVault();
   const [isSignUp, setIsSignUp] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -26,8 +28,20 @@ export function AuthModal({ isOpen, onClose }) {
           return;
         }
         await register(displayName, email, password);
+        // Automatically initialize private vault encryption with AES-256-GCM
+        try {
+          await autoInitializeVault(password);
+        } catch (vaultErr) {
+          console.warn('Vault auto-initialization deferred:', vaultErr);
+        }
       } else {
         await login(email, password);
+        // Automatically unlock private vault encryption with account credentials
+        try {
+          await autoUnlockVault(password);
+        } catch (vaultErr) {
+          console.warn('Vault auto-unlock deferred:', vaultErr);
+        }
       }
       onClose();
     } catch (err) {
@@ -41,7 +55,7 @@ export function AuthModal({ isOpen, onClose }) {
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-content"
-        style={{ maxWidth: '420px', padding: '2rem' }}
+        style={{ maxWidth: '420px', width: '92vw', padding: 'clamp(1.25rem, 3.5vw, 2rem)' }}
         onClick={e => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>

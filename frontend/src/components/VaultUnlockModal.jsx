@@ -9,6 +9,13 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  React.useEffect(() => {
+    if (isOpen) {
+      setPassphrase('');
+      setError('');
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleUnlock = async (e) => {
@@ -33,13 +40,15 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 1100 }}>
+    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
       <div
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
         style={{
           maxWidth: '460px',
           width: '90%',
+          maxHeight: '90vh',
+          overflowY: 'auto',
           backgroundColor: 'var(--bg-card)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-elevated)',
@@ -66,7 +75,10 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
         </div>
 
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.25rem', lineHeight: 1.5 }}>
-          Your diary entries and photographs are end-to-end encrypted. Enter your recovery passphrase to decrypt and read your journal.
+          <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '0.25rem' }}>
+            Only you can read this. Not even we can.
+          </strong>
+          Your diary entries and photographs are protected by 600,000 PBKDF2 iterations and AES-256-GCM encryption. Enter your recovery passphrase to open your journal.
         </p>
 
         {error && (

@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { formatEntryDate, formatDayOfWeek } from '../utils/date';
+import {
+  formatEntryDate,
+  formatDayOfWeek,
+  isEntrySealed,
+  formatRelativeCountdown
+} from '../utils/date';
 import { useTheme } from '../contexts/ThemeContext';
 import { AuthImage } from './AuthImage';
 import { AudioPlayer } from './AudioPlayer';
@@ -14,7 +19,8 @@ import {
   IconPencil,
   IconDiagram,
   IconLock,
-  IconUnlock
+  IconUnlock,
+  IconWaxSeal
 } from './Icons';
 
 const MOOD_COLORS = {
@@ -37,20 +43,23 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
   const photoAttachments = allAttachments.filter(a => !a.attachmentType || a.attachmentType === 'photo');
   const drawingAttachments = allAttachments.filter(a => a.attachmentType === 'drawing');
   const diagramAttachments = allAttachments.filter(a => a.attachmentType === 'diagram');
+  const sealed = isEntrySealed(entry);
 
   return (
     <>
-      <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-overlay modal-overlay-top" onClick={onClose}>
         <div
-          className={`modal-content paper-${pageStyle}`}
+          className={`modal-content notebook-page paper-${pageStyle}`}
           style={{
             maxWidth: '820px',
             width: '95vw',
             maxHeight: '92vh',
             display: 'flex',
             flexDirection: 'column',
-            padding: '2.5rem',
-            position: 'relative'
+            padding: 'clamp(1.25rem, 3vw, 2.25rem)',
+            position: 'relative',
+            backgroundColor: 'var(--paper)',
+            color: 'var(--ink)'
           }}
           onClick={e => e.stopPropagation()}
         >
@@ -59,13 +68,15 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            marginBottom: '1.5rem',
+            flexWrap: 'wrap',
+            gap: '0.65rem',
+            marginBottom: '1.25rem',
             borderBottom: '1px solid var(--border-light)',
-            paddingBottom: '1rem'
+            paddingBottom: '0.85rem'
           }}>
             <div>
               <span style={{
-                fontSize: '1.25rem',
+                fontSize: 'clamp(1.05rem, 3.5vw, 1.25rem)',
                 color: 'var(--accent-color)',
                 fontWeight: 600,
                 letterSpacing: '-0.01em',
@@ -123,34 +134,91 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
 
           {/* Reading Scrollable Body */}
           <div style={{ overflowY: 'auto', flex: 1, paddingRight: '0.5rem' }}>
-            {entry.isEncrypted && (
+            {sealed ? (
               <div style={{
-                display: 'inline-flex',
+                margin: '2rem 0',
+                padding: '3rem 2rem',
+                textAlign: 'center',
+                backgroundColor: 'var(--bg-secondary)',
+                borderRadius: 'var(--radius-lg)',
+                border: '1.5px dashed var(--border-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
-                gap: '0.4rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: entry.isDecrypted ? 'var(--accent-color)' : 'var(--text-muted)',
-                backgroundColor: 'var(--accent-subtle)',
-                padding: '0.25rem 0.6rem',
-                borderRadius: 'var(--radius-pill)',
-                marginBottom: '1rem'
+                justifyContent: 'center'
               }}>
-                {entry.isDecrypted ? <IconUnlock size={13} /> : <IconLock size={13} />}
-                <span>{entry.isDecrypted ? 'End-to-End Encrypted' : 'Locked'}</span>
+                <div className="wax-seal" style={{ width: '72px', height: '72px', marginBottom: '1.5rem' }}>
+                  <IconWaxSeal size={36} />
+                </div>
+                <span style={{
+                  fontSize: '0.825rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: '#991B1B',
+                  marginBottom: '0.5rem'
+                }}>
+                  Digital Time Capsule
+                </span>
+                <h2 style={{
+                  fontFamily: 'var(--font-hand)',
+                  fontSize: '2.25rem',
+                  fontWeight: 600,
+                  color: 'var(--ink)',
+                  margin: '0 0 0.5rem 0'
+                }}>
+                  {entry.title || 'Sealed Memory'}
+                </h2>
+                <p style={{
+                  fontSize: '1.1rem',
+                  fontWeight: 600,
+                  color: '#991B1B',
+                  marginBottom: '1rem',
+                  fontFamily: 'var(--font-serif)'
+                }}>
+                  {formatRelativeCountdown(entry.sealedUntil)}
+                </p>
+                <p style={{
+                  maxWidth: '460px',
+                  fontSize: '0.925rem',
+                  color: 'var(--text-muted)',
+                  lineHeight: 1.6,
+                  marginBottom: '1rem',
+                  fontStyle: 'italic'
+                }}>
+                  This memory was lovingly sealed into a digital time capsule until {formatEntryDate(entry.sealedUntil)}. It will quietly reveal its stories and thoughts when that day arrives.
+                </p>
               </div>
-            )}
+            ) : (
+              <>
+                {entry.isEncrypted && (
+                  <div style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: entry.isDecrypted ? 'var(--accent-primary)' : 'var(--text-muted)',
+                    backgroundColor: 'var(--accent-tint)',
+                    padding: '0.25rem 0.6rem',
+                    borderRadius: 'var(--radius-pill)',
+                    marginBottom: '1rem'
+                  }}>
+                    {entry.isDecrypted ? <IconUnlock size={13} /> : <IconLock size={13} />}
+                    <span>{entry.isDecrypted ? 'End-to-End Encrypted' : 'Locked'}</span>
+                  </div>
+                )}
 
-            {entry.title && (
-              <h1 style={{
-                fontSize: '2rem',
-                marginBottom: '1rem',
-                lineHeight: 1.25,
-                color: 'var(--text-primary)'
-              }}>
-                {entry.title}
-              </h1>
-            )}
+                <h1 style={{
+                  fontFamily: 'var(--font-hand)',
+                  fontSize: 'clamp(1.65rem, 5vw, 2.35rem)',
+                  fontWeight: 600,
+                  marginBottom: '1rem',
+                  lineHeight: 1.25,
+                  color: 'var(--ink)'
+                }}>
+                  {entry.title || 'A page without a name'}
+                </h1>
 
             {/* Mood & Tags */}
             {(entry.mood || (entry.tags && entry.tags.length > 0)) && (
@@ -235,23 +303,20 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
                 </h3>
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: photoAttachments.length === 1 ? '1fr' : 'repeat(auto-fill, minmax(220px, 1fr))',
-                  gap: '1rem'
+                  gridTemplateColumns: photoAttachments.length === 1 ? '1fr' : 'repeat(auto-fill, minmax(130px, 1fr))',
+                  gap: 'clamp(0.75rem, 2vw, 1rem)'
                 }}>
                   {photoAttachments.map(photo => (
                     <div
                       key={photo.id}
+                      className="polaroid-frame"
                       onClick={() => setSelectedPhoto(photo)}
                       style={{
                         cursor: 'pointer',
-                        borderRadius: 'var(--radius-md)',
-                        overflow: 'hidden',
-                        border: '1.5px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-secondary)',
-                        transition: 'transform 0.15s ease',
-                        boxShadow: 'var(--shadow-subtle)'
+                        maxWidth: photoAttachments.length === 1 ? '360px' : '100%',
+                        margin: photoAttachments.length === 1 ? '0 auto' : '0'
                       }}
-                      title="Click to view and export"
+                      title="Click to view full photo"
                     >
                       <AuthImage
                         src={photo.url}
@@ -261,23 +326,23 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
                         mimeType={photo.mimeType}
                         style={{
                           width: '100%',
-                          height: photoAttachments.length === 1 ? '320px' : '180px',
+                          height: photoAttachments.length === 1 ? '300px' : '180px',
                           objectFit: 'cover',
-                          display: 'block'
+                          display: 'block',
+                          borderRadius: '2px'
                         }}
                       />
-                      {photo.caption && (
-                        <p style={{
-                          padding: '0.5rem 0.75rem',
-                          fontSize: '0.825rem',
-                          color: 'var(--text-muted)',
-                          fontStyle: 'italic',
-                          fontFamily: 'var(--font-serif)',
-                          lineHeight: 1.3
-                        }}>
-                          {photo.caption}
-                        </p>
-                      )}
+                      <p style={{
+                        marginTop: '10px',
+                        fontSize: '0.875rem',
+                        color: '#2A2523',
+                        fontStyle: 'italic',
+                        fontFamily: 'var(--font-hand)',
+                        textAlign: 'center',
+                        lineHeight: 1.3
+                      }}>
+                        {photo.caption || formatEntryDate(entry.entryDate)}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -411,6 +476,8 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
                   ))}
                 </div>
               </div>
+            )}
+              </>
             )}
           </div>
         </div>

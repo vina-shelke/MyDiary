@@ -37,6 +37,16 @@ export function VaultSetupModal({ isOpen, onClose, onSetupComplete }) {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
+  React.useEffect(() => {
+    if (isOpen) {
+      setStep(1);
+      setError('');
+      setPassphrase('');
+      setConfirmPassphrase('');
+      setSavedAcknowledged(false);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleGenerate = () => {
@@ -111,13 +121,15 @@ recover your diary entries or reset your vault if you lose this passphrase.
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 1100 }}>
+    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
       <div
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
         style={{
           maxWidth: '560px',
           width: '90%',
+          maxHeight: '90vh',
+          overflowY: 'auto',
           backgroundColor: 'var(--bg-card)',
           borderRadius: 'var(--radius-lg)',
           boxShadow: 'var(--shadow-elevated)',

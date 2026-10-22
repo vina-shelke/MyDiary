@@ -22,18 +22,18 @@ export function FilterBar({
       backgroundColor: 'var(--bg-card)',
       border: '1px solid var(--border-light)',
       borderRadius: 'var(--radius-md)',
-      padding: '0.9rem 1.15rem',
-      marginBottom: '1.75rem',
+      padding: 'clamp(0.75rem, 2vw, 1.15rem)',
+      marginBottom: '1.5rem',
       display: 'flex',
       flexDirection: 'column',
-      gap: '0.75rem',
+      gap: '0.65rem',
       boxShadow: 'var(--shadow-subtle)'
     }}>
       {/* Top Search & Date input row */}
       <div style={{
         display: 'flex',
         flexWrap: 'wrap',
-        gap: '0.65rem',
+        gap: '0.5rem',
         alignItems: 'center'
       }}>
         {/* Sober Search Box */}
@@ -41,7 +41,8 @@ export function FilterBar({
           display: 'flex',
           alignItems: 'center',
           gap: '0.5rem',
-          flex: '1 1 260px',
+          flex: '1 1 220px',
+          minWidth: 0,
           backgroundColor: 'var(--bg-secondary)',
           borderRadius: 'var(--radius-sm)',
           padding: '0.45rem 0.85rem',
@@ -85,7 +86,8 @@ export function FilterBar({
           backgroundColor: 'var(--bg-secondary)',
           borderRadius: 'var(--radius-sm)',
           padding: '0.45rem 0.75rem',
-          border: '1px solid var(--border-light)'
+          border: '1px solid var(--border-light)',
+          flexShrink: 0
         }}>
           <IconCalendar size={14} className="text-muted" />
           <input
@@ -127,7 +129,8 @@ export function FilterBar({
               color: 'var(--accent-primary)',
               borderRadius: 'var(--radius-sm)',
               padding: '0.35rem 0.65rem',
-              backgroundColor: 'var(--accent-tint)'
+              backgroundColor: 'var(--accent-tint)',
+              flexShrink: 0
             }}
           >
             Clear filters
@@ -135,24 +138,27 @@ export function FilterBar({
         )}
       </div>
 
-      {/* Mood & Tag chip filter row */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '0.4rem',
-        paddingTop: '0.65rem',
-        borderTop: '1px solid var(--border-light)',
-        fontSize: '0.8rem'
-      }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500, marginRight: '0.2rem' }}>
+      {/* Mood & Tag chip filter row (horizontal touch scrollable) */}
+      <div
+        className="touch-scroll-x"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.35rem',
+          paddingTop: '0.5rem',
+          paddingBottom: '0.2rem',
+          borderTop: '1px solid var(--border-light)',
+          fontSize: '0.8rem'
+        }}
+      >
+        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500, marginRight: '0.2rem', flexShrink: 0 }}>
           Mood:
         </span>
         <button
           type="button"
           onClick={() => setMood('')}
           style={{
-            padding: '0.2rem 0.65rem',
+            padding: '0.25rem 0.65rem',
             borderRadius: 'var(--radius-sm)',
             border: '1px solid',
             borderColor: !mood ? 'var(--accent-primary)' : 'var(--border-light)',
@@ -160,6 +166,7 @@ export function FilterBar({
             color: !mood ? 'var(--accent-primary)' : 'var(--text-secondary)',
             fontWeight: !mood ? 600 : 400,
             fontSize: '0.78rem',
+            flexShrink: 0,
             transition: 'all var(--transition-fast)'
           }}
         >
@@ -171,7 +178,7 @@ export function FilterBar({
             type="button"
             onClick={() => setMood(mood === m ? '' : m)}
             style={{
-              padding: '0.2rem 0.65rem',
+              padding: '0.25rem 0.65rem',
               borderRadius: 'var(--radius-sm)',
               border: '1px solid',
               borderColor: mood === m ? 'var(--accent-primary)' : 'var(--border-light)',
@@ -180,6 +187,7 @@ export function FilterBar({
               fontWeight: mood === m ? 600 : 400,
               fontSize: '0.78rem',
               textTransform: 'capitalize',
+              flexShrink: 0,
               transition: 'all var(--transition-fast)'
             }}
           >
@@ -189,7 +197,7 @@ export function FilterBar({
 
         {availableTags.length > 0 && (
           <>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500, marginLeft: '0.4rem', marginRight: '0.2rem' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500, marginLeft: '0.4rem', marginRight: '0.2rem', flexShrink: 0 }}>
               Tag:
             </span>
             {availableTags.slice(0, 8).map(t => (
@@ -198,7 +206,7 @@ export function FilterBar({
                 type="button"
                 onClick={() => setTag(tag === t ? '' : t)}
                 style={{
-                  padding: '0.2rem 0.55rem',
+                  padding: '0.25rem 0.55rem',
                   borderRadius: 'var(--radius-sm)',
                   border: '1px solid',
                   borderColor: tag === t ? 'var(--accent-primary)' : 'var(--border-light)',
@@ -206,6 +214,7 @@ export function FilterBar({
                   color: tag === t ? 'var(--accent-primary)' : 'var(--text-muted)',
                   fontWeight: tag === t ? 600 : 400,
                   fontSize: '0.78rem',
+                  flexShrink: 0,
                   transition: 'all var(--transition-fast)'
                 }}
               >

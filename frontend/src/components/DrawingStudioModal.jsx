@@ -385,12 +385,15 @@ export function DrawingStudioModal({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '1rem 1.5rem',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+          padding: 'clamp(0.75rem, 2vw, 1rem) clamp(0.75rem, 2vw, 1.5rem)',
           borderBottom: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-secondary)'
+          backgroundColor: 'var(--bg-secondary)',
+          flexShrink: 0
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span style={{ color: 'var(--accent-color)', display: 'inline-flex' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 auto', minWidth: 0 }}>
+            <span style={{ color: 'var(--accent-color)', display: 'inline-flex', flexShrink: 0 }}>
               {initialMode === 'diagram' ? <IconDiagram size={18} /> : <IconPencil size={18} />}
             </span>
             <input
@@ -399,13 +402,14 @@ export function DrawingStudioModal({
               onChange={e => { setDrawingTitle(e.target.value); setIsDirty(true); }}
               className="serif-title"
               style={{
-                fontSize: '1.15rem',
+                fontSize: 'clamp(1rem, 3vw, 1.15rem)',
                 border: 'none',
                 background: 'transparent',
                 outline: 'none',
                 color: 'var(--text-primary)',
                 fontWeight: 600,
-                width: '240px'
+                width: '100%',
+                maxWidth: '220px'
               }}
             />
           </div>
@@ -620,7 +624,8 @@ export function DrawingStudioModal({
         }}>
           <canvas
             ref={canvasRef}
-            style={{ width: '100%', height: '100%', display: 'block' }}
+            className="drawing-touch-canvas"
+            style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}

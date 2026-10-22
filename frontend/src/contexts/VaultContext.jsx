@@ -10,7 +10,10 @@ import {
   encryptData,
   decryptData,
   encryptBinary,
-  decryptBinary
+  decryptBinary,
+  exportVaultKey,
+  importVaultKey,
+  generateMemorablePassphrase
 } from '../crypto/cryptoUtils';
 
 const VaultContext = createContext(null);
@@ -31,9 +34,16 @@ export function VaultProvider({ children }) {
 
   const inactivityTimerRef = useRef(null);
 
+  const SESSION_VAULT_KEY = 'mydiary_session_vek';
+
   const lockVault = useCallback(() => {
     vaultKeyRef.current = null;
     setHasKey(false);
+    try {
+      sessionStorage.removeItem(SESSION_VAULT_KEY);
+    } catch {
+      // Ignore sessionStorage exceptions
+    }
     setVaultStatus(prev => (prev === 'uninitialized' ? 'uninitialized' : 'locked'));
   }, []);
 
@@ -61,72 +71,93 @@ export function VaultProvider({ children }) {
     window.addEventListener('touchstart', handleActivity);
     window.addEventListener('click', handleActivity);
 
-    // Lock on unload / page close
-    const handleUnload = () => {
-      vaultKeyRef.current = null;
-    };
-    window.addEventListener('beforeunload', handleUnload);
-
+    // Note: session key stays in sessionStorage across page refreshes within the tab,
+    // but is destroyed by the browser when the tab/window is closed.
     return () => {
       window.removeEventListener('mousemove', handleActivity);
       window.removeEventListener('keydown', handleActivity);
       window.removeEventListener('touchstart', handleActivity);
       window.removeEventListener('click', handleActivity);
-      window.removeEventListener('beforeunload', handleUnload);
       if (inactivityTimerRef.current) {
         clearTimeout(inactivityTimerRef.current);
       }
     };
   }, [resetInactivityTimer]);
 
-  // Fetch vault metadata on auth state changes
+  // Fetch vault metadata on auth state changes and restore session if available
   const checkVault = useCallback(async () => {
     if (!isAuthenticated) {
       vaultKeyRef.current = null;
       setVaultMetadata(null);
       setVaultStatus('locked');
+      setHasKey(false);
+      try {
+        sessionStorage.removeItem(SESSION_VAULT_KEY);
+      } catch {}
       return;
     }
 
     try {
       setVaultStatus('loading');
       const data = await api.getVault();
+      setVaultMetadata(data);
+
       if (!data.hasVault) {
         vaultKeyRef.current = null;
-        setVaultMetadata(null);
+        setHasKey(false);
         setVaultStatus('uninitialized');
-      } else {
-        setVaultMetadata(data);
-        // If we already have the unlocked key in memory (e.g. from setup), stay unlocked
-        if (vaultKeyRef.current) {
+        return;
+      }
+
+      // 1. If key is already in memory, remain unlocked
+      if (vaultKeyRef.current) {
+        setVaultStatus('unlocked');
+        setHasKey(true);
+        return;
+      }
+
+      // 2. Check tab sessionStorage for active session key (enables transparent page refreshes)
+      const savedSessionKey = sessionStorage.getItem(SESSION_VAULT_KEY);
+      if (savedSessionKey) {
+        try {
+          const imported = await importVaultKey(savedSessionKey);
+          vaultKeyRef.current = imported;
           setVaultStatus('unlocked');
-        } else {
-          setVaultStatus('locked');
+          setHasKey(true);
+          resetInactivityTimer();
+          return;
+        } catch (e) {
+          console.warn('Could not restore session vault key from storage:', e);
+          sessionStorage.removeItem(SESSION_VAULT_KEY);
         }
       }
+
+      // Vault exists on server but not yet unlocked in this session
+      setVaultStatus('locked');
+      setHasKey(false);
     } catch (err) {
       console.error('Failed to check vault status:', err);
       setError('Unable to load security vault status');
       setVaultStatus('locked');
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, resetInactivityTimer]);
 
   useEffect(() => {
     checkVault();
   }, [checkVault, currentUser]);
 
-  // Setup a new vault with a recovery passphrase
-  const setupVault = async (passphrase) => {
-    if (!passphrase || passphrase.length < 8) {
-      throw new Error('Passphrase must be at least 8 characters long');
+  // Automatic Vault Initialization (called transparently during registration or on first login)
+  const autoInitializeVault = async (password) => {
+    if (!password || password.length < 6) {
+      throw new Error('Valid credentials are required to initialize private encryption.');
     }
 
     // 1. Generate fresh 256-bit AES-GCM Vault Encryption Key (VEK)
     const newVaultKey = await generateVaultKey();
 
-    // 2. Derive Key Encryption Key (KEK) using PBKDF2-HMAC-SHA256 with 600,000 iterations
+    // 2. Derive Key-Encryption Key (KEK) using PBKDF2-HMAC-SHA256 with 600,000 iterations
     const salt = generateSalt(32);
-    const kek = await deriveKeyFromPassphrase(passphrase, salt, 600000);
+    const kek = await deriveKeyFromPassphrase(password, salt, 600000);
 
     // 3. Wrap VEK with KEK
     const { encryptedVaultKey, nonce: keyNonce } = await wrapVaultKey(newVaultKey, kek);
@@ -143,8 +174,15 @@ export function VaultProvider({ children }) {
 
     const res = await api.setupVault(payload);
 
-    // 5. Keep VEK in memory and set unlocked
+    // 5. Store VEK in memory & sessionStorage for active tab
     vaultKeyRef.current = newVaultKey;
+    try {
+      const exported = await exportVaultKey(newVaultKey);
+      sessionStorage.setItem(SESSION_VAULT_KEY, exported);
+    } catch (e) {
+      console.warn('Failed to save session key', e);
+    }
+
     setVaultMetadata(res);
     setVaultStatus('unlocked');
     setHasKey(true);
@@ -153,33 +191,61 @@ export function VaultProvider({ children }) {
     return res;
   };
 
-  // Unlock existing vault with recovery passphrase
-  const unlockVault = async (passphrase) => {
-    if (!vaultMetadata) {
-      throw new Error('Vault metadata not loaded');
+  // Automatic Vault Unlocking (called transparently during login)
+  const autoUnlockVault = async (password) => {
+    if (!password) {
+      throw new Error('Password required to unlock private vault.');
+    }
+
+    let meta = vaultMetadata;
+    if (!meta || !meta.hasVault) {
+      meta = await api.getVault();
+      setVaultMetadata(meta);
+    }
+
+    if (!meta.hasVault) {
+      // Existing user account created before automatic vaulting -> automatically initialize!
+      return await autoInitializeVault(password);
     }
 
     try {
       const kek = await deriveKeyFromPassphrase(
-        passphrase,
-        vaultMetadata.kdfSalt,
-        vaultMetadata.kdfIterations || 600000
+        password,
+        meta.kdfSalt,
+        meta.kdfIterations || 600000
       );
 
       const unwrappedKey = await unwrapVaultKey(
-        vaultMetadata.encryptedVaultKey,
-        vaultMetadata.keyNonce,
+        meta.encryptedVaultKey,
+        meta.keyNonce,
         kek
       );
 
       vaultKeyRef.current = unwrappedKey;
+      try {
+        const exported = await exportVaultKey(unwrappedKey);
+        sessionStorage.setItem(SESSION_VAULT_KEY, exported);
+      } catch (e) {
+        console.warn('Failed to save session key', e);
+      }
+
       setVaultStatus('unlocked');
       setHasKey(true);
       resetInactivityTimer();
       return true;
     } catch {
-      throw new Error('Incorrect recovery passphrase. Please verify your passphrase.');
+      throw new Error('Could not unlock private vault. Please verify your password.');
     }
+  };
+
+  // Setup a new vault with a recovery passphrase (kept for emergency recovery cards)
+  const setupVault = async (passphrase) => {
+    return await autoInitializeVault(passphrase);
+  };
+
+  // Unlock existing vault with recovery passphrase
+  const unlockVault = async (passphrase) => {
+    return await autoUnlockVault(passphrase);
   };
 
   // Rewrap vault key with a new recovery passphrase
@@ -231,14 +297,15 @@ export function VaultProvider({ children }) {
       throw new Error('Vault is locked. Cannot encrypt entry.');
     }
 
-    // Pack title, content, mood, tags, and isFavorite into payload
+    // Pack title, content, mood, tags, isFavorite, and sealedUntil into payload
     const payload = {
       title: entryData.title || '',
       content: entryData.content || '',
       mood: entryData.mood || null,
       tags: entryData.tags || [],
       isFavorite: !!entryData.isFavorite,
-      entryDate: entryData.entryDate
+      entryDate: entryData.entryDate,
+      sealedUntil: entryData.sealedUntil || null
     };
 
     const { ciphertext, nonce } = await encryptData(vaultKeyRef.current, payload);
@@ -278,6 +345,7 @@ export function VaultProvider({ children }) {
         mood: decrypted.mood !== undefined ? decrypted.mood : entry.mood,
         tags: decrypted.tags || entry.tags || [],
         isFavorite: decrypted.isFavorite !== undefined ? decrypted.isFavorite : entry.isFavorite,
+        sealedUntil: decrypted.sealedUntil || entry.sealedUntil || null,
         isDecrypted: true
       };
     } catch (err) {
@@ -334,11 +402,54 @@ export function VaultProvider({ children }) {
     return decryptPhoto(arrayBuffer, nonce, mimeType);
   }, [decryptPhoto]);
 
+  // Safe migration helper: seamlessly encrypts existing legacy plaintext entries
+  const migratePlaintextEntries = useCallback(async (entries) => {
+    if (!vaultKeyRef.current || !entries || !entries.length) return 0;
+    let migratedCount = 0;
+
+    for (const entry of entries) {
+      if (!entry.isEncrypted && entry.id) {
+        try {
+          const enc = await encryptEntryData({
+            entryDate: entry.entryDate,
+            title: entry.title || '',
+            content: entry.content || '',
+            mood: entry.mood || null,
+            tags: entry.tags || [],
+            isFavorite: !!entry.isFavorite,
+            sealedUntil: entry.sealedUntil || null
+          });
+
+          const updatePayload = {
+            entryDate: entry.entryDate,
+            isFavorite: !!entry.isFavorite,
+            encryptedData: enc.encryptedData,
+            nonce: enc.nonce,
+            encryptionVersion: enc.encryptionVersion,
+            title: '',
+            content: '',
+            mood: null,
+            tags: []
+          };
+
+          await api.updateEntry(entry.id, updatePayload);
+          migratedCount++;
+        } catch (err) {
+          console.error('Failed to migrate entry ID:', entry.id, err);
+        }
+      }
+    }
+
+    return migratedCount;
+  }, []);
+
   const value = {
     vaultStatus,
     vaultMetadata,
     error,
     isUnlocked: vaultStatus === 'unlocked' && hasKey,
+    autoInitializeVault,
+    autoUnlockVault,
     setupVault,
     unlockVault,
     lockVault,
@@ -349,7 +460,8 @@ export function VaultProvider({ children }) {
     encryptPhoto,
     decryptPhoto,
     encryptAttachment,
-    decryptAttachment
+    decryptAttachment,
+    migratePlaintextEntries
   };
 
   return (

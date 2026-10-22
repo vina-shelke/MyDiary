@@ -14,15 +14,15 @@ import { ThemePreviewBanner } from './components/ThemePreviewBanner';
 import { AuthModal } from './components/AuthModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { OnThisDayBanner } from './components/OnThisDayBanner';
+import { MoodGarden } from './components/MoodGarden';
+import { MoodHeatmap } from './components/MoodHeatmap';
 import { EmptyState } from './components/EmptyState';
-import { VaultSetupModal } from './components/VaultSetupModal';
-import { VaultUnlockModal } from './components/VaultUnlockModal';
-import { VaultLockedBanner } from './components/VaultLockedBanner';
-import { IconUser, IconBook } from './components/Icons';
+import { IconUser, IconBook, IconPlus, IconStar, IconFlower } from './components/Icons';
+import { formatMonthYear, calculateStreak } from './utils/date';
 
 function DiaryContent() {
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const { isUnlocked, decryptEntryData, vaultStatus } = useVault();
+  const { isUnlocked, decryptEntryData, vaultStatus, migratePlaintextEntries } = useVault();
 
   // Navigation: 'timeline' | 'memorybox'
   const [currentView, setCurrentView] = useState('timeline');
@@ -45,8 +45,6 @@ function DiaryContent() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [isVaultSetupOpen, setIsVaultSetupOpen] = useState(false);
-  const [isVaultUnlockOpen, setIsVaultUnlockOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   // Load entries from backend & decrypt them
@@ -66,6 +64,18 @@ function DiaryContent() {
 
       setAllEntries(decryptedList);
 
+      // Safe background migration: if vault is unlocked and legacy plaintext entries exist, upgrade them
+      if (isUnlocked && migratePlaintextEntries) {
+        const legacyPlaintext = rawList.filter(e => !e.isEncrypted);
+        if (legacyPlaintext.length > 0) {
+          migratePlaintextEntries(legacyPlaintext).then(migrated => {
+            if (migrated > 0) {
+              console.log(`[MyDiary E2EE] Transparently migrated ${migrated} plaintext entries to AES-256-GCM ciphertext.`);
+            }
+          });
+        }
+      }
+
       // Check on-this-day throwback from decrypted entries
       const todayStr = new Date().toISOString().split('T')[0];
       const todayMMDD = todayStr.slice(5);
@@ -79,7 +89,7 @@ function DiaryContent() {
     } finally {
       setLoadingEntries(false);
     }
-  }, [isAuthenticated, decryptEntryData]);
+  }, [isAuthenticated, decryptEntryData, isUnlocked, migratePlaintextEntries]);
 
   // Refresh data on mount or auth/vault changes
   useEffect(() => {
@@ -147,6 +157,41 @@ function DiaryContent() {
   // Favorite count
   const favoriteCount = useMemo(() => {
     return allEntries.filter(e => e.isFavorite).length;
+  }, [allEntries]);
+
+  // Gentle consecutive writing streak
+  const streak = useMemo(() => {
+    return calculateStreak(allEntries);
+  }, [allEntries]);
+
+  // Group entries chronologically by month for keepsake notebook timeline
+  const groupedEntries = useMemo(() => {
+    const groups = [];
+    let currentGroup = null;
+    for (const entry of filteredEntries) {
+      const monthKey = formatMonthYear(entry.entryDate) || 'Undated';
+      if (!currentGroup || currentGroup.monthKey !== monthKey) {
+        currentGroup = { monthKey, entries: [] };
+        groups.push(currentGroup);
+      }
+      currentGroup.entries.push(entry);
+    }
+    return groups;
+  }, [filteredEntries]);
+
+  // Dynamic Mood Atmosphere: softly tints upper canvas based on latest mood
+  useEffect(() => {
+    if (allEntries && allEntries.length > 0) {
+      const latestWithMood = allEntries.find(e => e.mood);
+      if (latestWithMood?.mood) {
+        document.documentElement.style.setProperty(
+          '--mood-atmosphere',
+          `radial-gradient(circle at 50% -10%, color-mix(in srgb, var(--mood-${latestWithMood.mood}) 20%, transparent) 0%, transparent 45%)`
+        );
+        return;
+      }
+    }
+    document.documentElement.style.setProperty('--mood-atmosphere', 'none');
   }, [allEntries]);
 
   // Toggle favorite
@@ -234,13 +279,12 @@ function DiaryContent() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenThemeStudio={() => setIsThemeStudioOpen(true)}
           onOpenAuth={() => setIsAuthOpen(true)}
-          onOpenSetupVault={() => setIsVaultSetupOpen(true)}
-          onOpenUnlockVault={() => setIsVaultUnlockOpen(true)}
           favoriteCount={favoriteCount}
+          streak={streak}
         />
       </div>
 
-      <main className="container" style={{ flex: 1, padding: '2.5rem 1.5rem' }}>
+      <main className="container" style={{ flex: 1, paddingTop: '2.5rem', paddingBottom: '2.5rem' }}>
         {!isAuthenticated ? (
           /* Unauthenticated Landing / Welcome view */
           <div style={{
@@ -297,96 +341,139 @@ function DiaryContent() {
         ) : (
           /* Authenticated Diary View */
           <>
-            {/* Vault Locked Banner / Setup Encouragement */}
-            <VaultLockedBanner
-              onOpenUnlock={() => setIsVaultUnlockOpen(true)}
-              onOpenSetup={() => setIsVaultSetupOpen(true)}
-            />
-
-            {/* On This Day Throwback Banner */}
-            {currentView === 'timeline' && !search && !mood && !tag && !date && onThisDayMemory && (
-              <OnThisDayBanner
-                memory={onThisDayMemory}
-                onSelect={(m) => setSelectedEntry(m)}
-              />
-            )}
-
-            {/* View Heading & Filter bar */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              marginBottom: '1.25rem'
-            }}>
-              <div>
-                <h2 style={{ fontSize: '1.65rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  {currentView === 'timeline' ? 'Timeline' : 'Memory Box'}
-                </h2>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
-                  {currentView === 'timeline'
-                    ? 'All your thoughts and moments in chronological order'
-                    : 'Your starred and favorite memories'}
-                </p>
-              </div>
-
-              {filteredEntries.length > 0 && (
-                <span className="badge-tag" style={{
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  padding: '0.25rem 0.75rem'
-                }}>
-                  {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
-                </span>
-              )}
-            </div>
-
-            {/* Filter & Search Toolbar */}
-            <FilterBar
-              search={search}
-              setSearch={setSearch}
-              mood={mood}
-              setMood={setMood}
-              tag={tag}
-              setTag={setTag}
-              date={date}
-              setDate={setDate}
-              availableTags={availableTags}
-              onClear={handleClearFilters}
-            />
-
-            {/* Entries Grid / List */}
-            {loadingEntries ? (
-              <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-                Loading memories...
-              </div>
-            ) : filteredEntries.length > 0 ? (
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
-                gap: '1.5rem',
-                alignItems: 'stretch'
-              }}>
-                {filteredEntries.map(entry => (
-                  <EntryCard
-                    key={entry.id}
-                    entry={entry}
-                    onSelect={(e) => setSelectedEntry(e)}
-                    onToggleFavorite={handleToggleFavorite}
-                  />
-                ))}
+            {currentView === 'garden' ? (
+              /* Mood Garden View */
+              <div style={{ maxWidth: '880px', margin: '0 auto' }}>
+                <MoodGarden
+                  entries={allEntries}
+                  onSelectEntry={(entry) => setSelectedEntry(entry)}
+                />
+                <MoodHeatmap
+                  entries={allEntries}
+                  onSelectDate={(d) => {
+                    setDate(d);
+                    setCurrentView('timeline');
+                  }}
+                />
               </div>
             ) : (
-              <EmptyState
-                type={
-                  (search || mood || tag || date) ? 'search' :
-                  (currentView === 'memorybox') ? 'memorybox' : 'timeline'
-                }
-                onAction={handleNewEntry}
-              />
+              /* Timeline or Memory Box View */
+              <>
+                {/* On This Day Throwback Banner */}
+                {currentView === 'timeline' && !search && !mood && !tag && !date && onThisDayMemory && (
+                  <OnThisDayBanner
+                    memory={onThisDayMemory}
+                    onSelect={(m) => setSelectedEntry(m)}
+                  />
+                )}
+
+                {/* View Heading & Filter bar */}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  marginBottom: '1.25rem'
+                }}>
+                  <div>
+                    <h2 style={{ fontSize: '1.65rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                      {currentView === 'timeline' ? 'Timeline' : 'Memory Box'}
+                    </h2>
+                    <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
+                      {currentView === 'timeline'
+                        ? 'All your thoughts and moments in chronological order'
+                        : 'Your starred and favorite memories'}
+                    </p>
+                  </div>
+
+                  {filteredEntries.length > 0 && (
+                    <span className="badge-tag" style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      padding: '0.25rem 0.75rem'
+                    }}>
+                      {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Filter & Search Toolbar */}
+                <FilterBar
+                  search={search}
+                  setSearch={setSearch}
+                  mood={mood}
+                  setMood={setMood}
+                  tag={tag}
+                  setTag={setTag}
+                  date={date}
+                  setDate={setDate}
+                  availableTags={availableTags}
+                  onClear={handleClearFilters}
+                />
+
+                {/* Entries Timeline List with Month Grouping & Vertical Track */}
+                {loadingEntries ? (
+                  <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)', fontFamily: 'var(--font-serif)' }}>
+                    Opening your journal pages...
+                  </div>
+                ) : filteredEntries.length > 0 ? (
+                  <div style={{ maxWidth: '820px', margin: '0 auto' }}>
+                    {groupedEntries.map(group => (
+                      <div key={group.monthKey} style={{ marginBottom: '2.5rem' }}>
+                        <div className="timeline-month-header">
+                          <h3 style={{
+                            fontFamily: 'var(--font-serif)',
+                            fontSize: '1.25rem',
+                            fontWeight: 600,
+                            color: 'var(--text-primary)',
+                            margin: 0
+                          }}>
+                            {group.monthKey}
+                          </h3>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontFamily: 'var(--font-sans)' }}>
+                            {group.entries.length} {group.entries.length === 1 ? 'memory' : 'memories'}
+                          </span>
+                        </div>
+
+                        <div className="timeline-track">
+                          {group.entries.map(entry => (
+                            <EntryCard
+                              key={entry.id}
+                              entry={entry}
+                              onSelect={(e) => setSelectedEntry(e)}
+                              onToggleFavorite={handleToggleFavorite}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    type={
+                      (search || mood || tag || date) ? 'search' :
+                      (currentView === 'memorybox') ? 'memorybox' : 'timeline'
+                    }
+                    onAction={handleNewEntry}
+                  />
+                )}
+              </>
             )}
           </>
         )}
       </main>
+
+      {/* Floating Action Button (Mobile) */}
+      {isAuthenticated && (
+        <button
+          type="button"
+          onClick={handleNewEntry}
+          className="fab-new-entry hide-desktop"
+          title="Write new memory"
+          aria-label="New Entry"
+        >
+          <IconPlus size={24} />
+        </button>
+      )}
 
       {/* Modals */}
       <EntryEditorModal
@@ -409,8 +496,6 @@ function DiaryContent() {
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         onOpenThemeStudio={() => setIsThemeStudioOpen(true)}
-        onOpenSetupVault={() => setIsVaultSetupOpen(true)}
-        onOpenUnlockVault={() => setIsVaultUnlockOpen(true)}
         onDataChanged={loadEntries}
       />
 
@@ -424,18 +509,6 @@ function DiaryContent() {
         onClose={() => setIsAuthOpen(false)}
       />
 
-      <VaultSetupModal
-        isOpen={isVaultSetupOpen}
-        onClose={() => setIsVaultSetupOpen(false)}
-        onSetupComplete={loadEntries}
-      />
-
-      <VaultUnlockModal
-        isOpen={isVaultUnlockOpen}
-        onClose={() => setIsVaultUnlockOpen(false)}
-        onUnlockSuccess={loadEntries}
-      />
-
       <ConfirmDialog
         isOpen={!!confirmDeleteId}
         title="Delete Diary Entry"
@@ -445,8 +518,142 @@ function DiaryContent() {
         onConfirm={handleDeleteConfirm}
         onCancel={() => setConfirmDeleteId(null)}
       />
+
+      {/* Mobile Bottom Navigation Bar (< 640px) */}
+      {isAuthenticated && (
+        <nav className="mobile-bottom-nav" aria-label="Mobile Diary Navigation">
+          <button
+            type="button"
+            onClick={() => { setCurrentView('timeline'); handleClearFilters(); }}
+            className={`mobile-nav-item ${currentView === 'timeline' ? 'active' : ''}`}
+          >
+            <IconBook size={18} />
+            <span>Timeline</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { setCurrentView('memorybox'); handleClearFilters(); }}
+            className={`mobile-nav-item ${currentView === 'memorybox' ? 'active' : ''}`}
+          >
+            <div style={{ position: 'relative', display: 'inline-flex' }}>
+              <IconStar size={18} filled={currentView === 'memorybox'} />
+              {favoriteCount > 0 && (
+                <span style={{
+                  position: 'absolute',
+                  top: '-5px',
+                  right: '-10px',
+                  fontSize: '0.62rem',
+                  fontWeight: 700,
+                  backgroundColor: 'var(--accent-primary)',
+                  color: 'var(--accent-text)',
+                  borderRadius: '10px',
+                  padding: '1px 4px',
+                  lineHeight: 1
+                }}>
+                  {favoriteCount}
+                </span>
+              )}
+            </div>
+            <span>Memory Box</span>
+          </button>
+
+          {/* Central Highlighted New Entry Button */}
+          <button
+            type="button"
+            onClick={handleNewEntry}
+            className="mobile-nav-item"
+            title="Create new diary entry"
+            aria-label="New Entry"
+          >
+            <div className="mobile-nav-primary-circle">
+              <IconPlus size={20} />
+            </div>
+            <span style={{ marginTop: '2px', fontWeight: 600, color: 'var(--accent-primary)' }}>New</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { setCurrentView('garden'); handleClearFilters(); }}
+            className={`mobile-nav-item ${currentView === 'garden' ? 'active' : ''}`}
+          >
+            <IconFlower size={18} />
+            <span>Garden</span>
+          </button>
+        </nav>
+      )}
     </div>
   );
+}
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error, errorInfo) {
+    console.error('ErrorBoundary caught an error:', error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'var(--bg-primary, #FAF7F2)',
+          color: 'var(--text-primary, #2D251E)',
+          padding: '2rem'
+        }}>
+          <div style={{
+            maxWidth: '480px',
+            textAlign: 'center',
+            backgroundColor: 'var(--bg-card, #FFFFFF)',
+            padding: '2.5rem',
+            borderRadius: 'var(--radius-md, 12px)',
+            border: '1px solid var(--border-light, rgba(0,0,0,0.08))',
+            boxShadow: 'var(--shadow-subtle, 0 4px 16px rgba(0,0,0,0.06))'
+          }}>
+            <h3 style={{ fontSize: '1.4rem', marginBottom: '0.75rem', fontFamily: 'var(--font-serif)' }}>
+              A quiet moment was interrupted
+            </h3>
+            <p style={{ color: 'var(--text-muted, #7C7267)', fontSize: '0.9rem', lineHeight: '1.6', marginBottom: '1rem' }}>
+              We encountered an unexpected error while rendering your journal.
+            </p>
+            {this.state.error && (
+              <div style={{
+                textAlign: 'left',
+                backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                border: '1px solid rgba(239, 68, 68, 0.25)',
+                borderRadius: 'var(--radius-sm, 6px)',
+                padding: '0.75rem',
+                marginBottom: '1.25rem',
+                fontSize: '0.8rem',
+                color: '#b91c1c',
+                overflowX: 'auto'
+              }}>
+                <strong>{this.state.error.name || 'Error'}: </strong>
+                <span>{this.state.error.message || String(this.state.error)}</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => { this.setState({ hasError: false }); window.location.reload(); }}
+              className="btn-primary"
+              style={{ padding: '0.5rem 1.25rem', fontSize: '0.875rem' }}
+            >
+              Refresh Diary
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function App() {
@@ -454,7 +661,9 @@ export default function App() {
     <AuthProvider>
       <VaultProvider>
         <ThemeProvider>
-          <DiaryContent />
+          <ErrorBoundary>
+            <DiaryContent />
+          </ErrorBoundary>
         </ThemeProvider>
       </VaultProvider>
     </AuthProvider>

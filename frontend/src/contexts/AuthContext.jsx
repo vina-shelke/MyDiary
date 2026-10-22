@@ -53,6 +53,9 @@ export function AuthProvider({ children }) {
   const logout = () => {
     setAuthToken(null);
     setCurrentUser(null);
+    try {
+      sessionStorage.removeItem('mydiary_session_vek');
+    } catch {}
   };
 
   const deleteAccount = async (password) => {
