@@ -5,6 +5,7 @@ import { useVault } from '../contexts/VaultContext';
 import { AuthImage } from './AuthImage';
 import { AudioRecorder } from './AudioRecorder';
 import { DrawingStudioModal } from './DrawingStudioModal';
+import { WallpaperLayer } from './WallpaperLayer';
 import { getTodayString } from '../utils/date';
 import { getDailyPrompt, getRandomPrompt } from '../utils/prompts';
 import { ambientAudio } from '../utils/ambientAudio';
@@ -51,7 +52,7 @@ const AVAILABLE_MOODS = [
 ];
 
 export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
-  const { pageStyle } = useTheme();
+  const { pageStyle, effectiveWallpaper, activeWallpaperVisuals } = useTheme();
   const { isUnlocked, encryptEntryData, encryptAttachment } = useVault();
 
   const [entryDate, setEntryDate] = useState(getTodayString());
@@ -499,9 +500,12 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
   const charCount = content.length;
   const totalAttachments = existingAttachments.length + pendingAttachments.length;
 
+  const showFocusWallpaper = Boolean(effectiveWallpaper?.showInFocusEditor && activeWallpaperVisuals?.active);
+
   if (isFullscreen) {
     return (
-      <div className="distraction-free-editor">
+      <div className={`distraction-free-editor ${showFocusWallpaper ? 'focus-with-wallpaper' : ''}`}>
+        {showFocusWallpaper && <WallpaperLayer />}
         {/* Fullscreen Zen Top Bar */}
         <div style={{
           display: 'flex',

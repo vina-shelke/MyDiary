@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { getWallpaperPresetById } from '../utils/wallpapers';
+import { getWallpaperDisplayName } from '../utils/wallpapers';
 import { api } from '../services/api';
 import {
   IconClose,
@@ -16,7 +16,7 @@ import {
 
 export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudio, onOpenWallpaper }) {
   const { currentUser, deleteAccount } = useAuth();
-  const { wallpaper } = useTheme();
+  const { effectiveWallpaper } = useTheme();
   const {
     isUnlocked,
     isBiometricsAvailable,
@@ -164,11 +164,9 @@ export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudi
             <IconWallpaper size={18} /> Wallpaper &amp; Appearance
           </h4>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: '1.6' }}>
-            {wallpaper?.type === 'preset'
-              ? `Current wallpaper: ${getWallpaperPresetById(wallpaper.presetId)?.name || 'Preset'} (${wallpaper.opacity}% opacity)`
-              : wallpaper?.type === 'custom'
-                ? `Current wallpaper: Custom image (${wallpaper.opacity}% opacity)`
-                : 'Personalize your journal background with scenic presets or upload your own photo.'}
+            {(effectiveWallpaper?.type !== 'none' || effectiveWallpaper?.autoDayNight)
+              ? `Current wallpaper: ${getWallpaperDisplayName(effectiveWallpaper)} (${effectiveWallpaper.opacity}% opacity)`
+              : 'Personalize your journal background with scenic presets, day/night adaptive scenes, or upload your own photo.'}
           </p>
 
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>

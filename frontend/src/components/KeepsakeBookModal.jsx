@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { formatEntryDate } from '../utils/date';
+import { applyCustomFilters } from '../utils/filters';
 import { AuthImage } from './AuthImage';
 import {
   IconClose,
@@ -18,11 +19,19 @@ const COVER_STYLES = [
   { id: 'blush', label: 'Blush Velvet', bg: '#4A2835', text: '#FFF1F2', accent: '#FDA4AF', border: '#703A4F' }
 ];
 
-export function KeepsakeBookModal({ isOpen, onClose, entries = [] }) {
+export function KeepsakeBookModal({
+  isOpen,
+  onClose,
+  entries = [],
+  filteredEntries = null,
+  isFiltered = false,
+  savedFilters = []
+}) {
   const { currentUser } = useAuth();
 
   const [coverStyleId, setCoverStyleId] = useState('linen');
-  const [filterScope, setFilterScope] = useState('all'); // 'all' | 'favorites' | 'year' | 'month'
+  const [filterScope, setFilterScope] = useState('all'); // 'all' | 'favorites' | 'year' | 'month' | 'filtered' | 'saved'
+  const [selectedSavedId, setSelectedSavedId] = useState('');
   const [bookTitle, setBookTitle] = useState(
     currentUser?.displayName
       ? `The Collected Memoirs of ${currentUser.displayName}`
@@ -38,6 +47,16 @@ export function KeepsakeBookModal({ isOpen, onClose, entries = [] }) {
 
   // Filter entries based on user selection
   const bookEntries = useMemo(() => {
+    if (filterScope === 'filtered' && Array.isArray(filteredEntries)) {
+      return [...filteredEntries].sort((a, b) => (a.entryDate || '').localeCompare(b.entryDate || ''));
+    }
+    if (filterScope === 'saved' && selectedSavedId) {
+      const sf = savedFilters.find(item => item.id === selectedSavedId);
+      if (sf) {
+        return applyCustomFilters(entries, sf.filters, 'timeline')
+          .sort((a, b) => (a.entryDate || '').localeCompare(b.entryDate || ''));
+      }
+    }
     const list = [...entries].sort((a, b) => (a.entryDate || '').localeCompare(b.entryDate || ''));
     if (filterScope === 'favorites') {
       return list.filter(e => e.isFavorite);
@@ -51,7 +70,7 @@ export function KeepsakeBookModal({ isOpen, onClose, entries = [] }) {
       return list.filter(e => e.entryDate && e.entryDate.startsWith(currentMonth));
     }
     return list;
-  }, [entries, filterScope]);
+  }, [entries, filteredEntries, filterScope, selectedSavedId, savedFilters]);
 
   // Statistics for frontispiece
   const stats = useMemo(() => {
@@ -215,13 +234,16 @@ export function KeepsakeBookModal({ isOpen, onClose, entries = [] }) {
           </div>
 
           {/* Scope Picker */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
             <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Include:</span>
             {[
               { id: 'all', label: `All (${entries.length})` },
               { id: 'favorites', label: `Favorites (${entries.filter(e => e.isFavorite).length})` },
               { id: 'year', label: 'This Year' },
-              { id: 'month', label: 'This Month' }
+              { id: 'month', label: 'This Month' },
+              ...(isFiltered && Array.isArray(filteredEntries)
+                ? [{ id: 'filtered', label: `Filtered View (${filteredEntries.length})` }]
+                : [])
             ].map(scope => (
               <button
                 key={scope.id}
@@ -241,6 +263,38 @@ export function KeepsakeBookModal({ isOpen, onClose, entries = [] }) {
                 {scope.label}
               </button>
             ))}
+
+            {savedFilters.length > 0 && (
+              <select
+                value={filterScope === 'saved' ? selectedSavedId : ''}
+                onChange={e => {
+                  const id = e.target.value;
+                  if (id) {
+                    setSelectedSavedId(id);
+                    setFilterScope('saved');
+                  } else {
+                    setSelectedSavedId('');
+                    setFilterScope('all');
+                  }
+                }}
+                aria-label="Export by Saved Custom Filter"
+                style={{
+                  padding: '0.24rem 0.6rem',
+                  fontSize: '0.8rem',
+                  borderRadius: 'var(--radius-pill)',
+                  borderColor: filterScope === 'saved' ? 'var(--accent-primary)' : 'var(--border-light)',
+                  backgroundColor: filterScope === 'saved' ? 'var(--accent-tint)' : 'var(--bg-card)',
+                  color: filterScope === 'saved' ? 'var(--accent-primary)' : 'var(--text-secondary)'
+                }}
+              >
+                <option value="">Custom Filter...</option>
+                {savedFilters.map(sf => (
+                  <option key={sf.id} value={sf.id}>
+                    {sf.icon || '✨'} {sf.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {/* Photo & Sketch Toggles */}

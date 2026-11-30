@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth, AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { VaultProvider, useVault } from './contexts/VaultContext';
@@ -24,10 +24,12 @@ import { formatMonthYear, calculateStreak } from './utils/date';
 import {
   DEFAULT_FILTERS,
   normalizeFilters,
+  normalizeSavedFiltersList,
   applyCustomFilters,
   isAnyFilterActive,
   loadSavedFilters,
-  persistSavedFilters
+  persistSavedFilters,
+  moveSavedFilterItem
 } from './utils/filters';
 
 // Realistic preview memories for instant visual design editing in Antigravity Studio
@@ -105,11 +107,23 @@ function DiaryContent() {
     setIsThemeStudioOpen(true);
   };
 
+  const pinnedAppliedRef = useRef(false);
+
   // Load saved custom filters per user (plus sync with backend preferences if present)
   useEffect(() => {
     const uid = currentUser?.id || null;
     const localList = loadSavedFilters(uid);
     setSavedFilters(localList);
+
+    if (!pinnedAppliedRef.current) {
+      const pinned = localList.find(sf => sf.pinned);
+      if (pinned) {
+        setFilters(normalizeFilters(pinned.filters));
+        setActiveSavedFilterId(pinned.id);
+      }
+      pinnedAppliedRef.current = true;
+    }
+
     if (currentUser) {
       api.getPreferences()
         .then(pref => {
@@ -117,15 +131,14 @@ function DiaryContent() {
             try {
               const parsed = JSON.parse(pref.customFilters);
               if (Array.isArray(parsed)) {
-                const normalized = parsed
-                  .filter(item => item && typeof item.id === 'string' && typeof item.name === 'string')
-                  .map(item => ({
-                    ...item,
-                    icon: item.icon || '✨',
-                    filters: normalizeFilters(item.filters || {})
-                  }));
+                const normalized = normalizeSavedFiltersList(parsed);
                 setSavedFilters(normalized);
                 persistSavedFilters(uid, normalized);
+                const pinned = normalized.find(sf => sf.pinned);
+                if (pinned && !isAnyFilterActive(filters)) {
+                  setFilters(normalizeFilters(pinned.filters));
+                  setActiveSavedFilterId(pinned.id);
+                }
               }
             } catch {
               // Ignore malformed backend customFilters JSON
@@ -279,11 +292,16 @@ function DiaryContent() {
     return calculateStreak(effectiveEntries);
   }, [effectiveEntries]);
 
-  // Group entries chronologically by month (or single sorted section when sorted by length)
+  // Group entries chronologically by month (or single sorted section for non-chronological sorts)
   const groupedEntries = useMemo(() => {
-    if (filters.sortBy === 'longest') {
+    const nonDateSortTitles = {
+      longest: 'Longest Memories First',
+      title: 'Sorted Alphabetically (A–Z)',
+      attachments: 'Most Media Attachments First'
+    };
+    if (nonDateSortTitles[filters.sortBy]) {
       return filteredEntries.length > 0
-        ? [{ monthKey: 'Longest Memories First', entries: filteredEntries }]
+        ? [{ monthKey: nonDateSortTitles[filters.sortBy], entries: filteredEntries }]
         : [];
     }
     const groups = [];
@@ -423,6 +441,18 @@ function DiaryContent() {
     }
   };
 
+  const handleReorderSavedFilter = (id, direction) => {
+    const reordered = moveSavedFilterItem(savedFilters, id, direction);
+    syncSavedFilters(reordered);
+  };
+
+  const handleTogglePinSavedFilter = (id) => {
+    const updated = savedFilters.map(sf =>
+      sf.id === id ? { ...sf, pinned: !sf.pinned } : { ...sf, pinned: false }
+    );
+    syncSavedFilters(updated);
+  };
+
   if (authLoading) {
     return (
       <div style={{
@@ -445,7 +475,10 @@ function DiaryContent() {
       <WallpaperLayer />
       <div style={{ position: 'relative', zIndex: 1, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
-          <ThemePreviewBanner onOpenStudio={() => openThemeStudio('gallery')} />
+          <ThemePreviewBanner
+            onOpenStudio={() => openThemeStudio('gallery')}
+            onOpenWallpaper={() => openThemeStudio('wallpaper')}
+          />
           <Header
             currentView={currentView}
             onViewChange={(view) => { setCurrentView(view); handleClearFilters(); }}
@@ -519,14 +552,29 @@ function DiaryContent() {
           /* Authenticated Diary View */
           <>
             {currentView === 'garden' ? (
-              /* Mood Garden View */
+              /* Mood Garden View (supports Custom Filters) */
               <div style={{ maxWidth: '880px', margin: '0 auto' }}>
+                <FilterBar
+                  filters={filters}
+                  onChangeFilters={handleChangeFilters}
+                  availableTags={availableTags}
+                  savedFilters={savedFilters}
+                  activeSavedFilterId={activeSavedFilterId}
+                  onApplySavedFilter={handleApplySavedFilter}
+                  onSaveCustomFilter={handleSaveCustomFilter}
+                  onDeleteSavedFilter={handleDeleteSavedFilter}
+                  onReorderSavedFilter={handleReorderSavedFilter}
+                  onTogglePinSavedFilter={handleTogglePinSavedFilter}
+                  onClear={handleClearFilters}
+                  filteredCount={filteredEntries.length}
+                  totalCount={effectiveEntries.length}
+                />
                 <MoodGarden
-                  entries={effectiveEntries}
+                  entries={filteredEntries}
                   onSelectEntry={(entry) => setSelectedEntry(entry)}
                 />
                 <MoodHeatmap
-                  entries={effectiveEntries}
+                  entries={filteredEntries}
                   onSelectDate={(d) => {
                     setFilters({ ...DEFAULT_FILTERS, dateFrom: d, dateTo: d });
                     setActiveSavedFilterId(null);
@@ -584,6 +632,8 @@ function DiaryContent() {
                   onApplySavedFilter={handleApplySavedFilter}
                   onSaveCustomFilter={handleSaveCustomFilter}
                   onDeleteSavedFilter={handleDeleteSavedFilter}
+                  onReorderSavedFilter={handleReorderSavedFilter}
+                  onTogglePinSavedFilter={handleTogglePinSavedFilter}
                   onClear={handleClearFilters}
                   filteredCount={filteredEntries.length}
                   totalCount={currentView === 'memorybox' ? favoriteCount : effectiveEntries.length}
@@ -689,6 +739,9 @@ function DiaryContent() {
         isOpen={isKeepsakeBookOpen}
         onClose={() => setIsKeepsakeBookOpen(false)}
         entries={effectiveEntries}
+        filteredEntries={filteredEntries}
+        isFiltered={isAnyFilterActive(filters)}
+        savedFilters={savedFilters}
       />
 
       <AuthModal

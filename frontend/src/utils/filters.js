@@ -2,8 +2,11 @@ import { isEntrySealed, getTodayString } from './date.js';
 
 export const DEFAULT_FILTERS = {
   search: '',
+  searchScope: 'all', // 'all' | 'title' | 'content' | 'tags'
   moods: [],
+  excludeMoods: [],
   tags: [],
+  excludeTags: [],
   tagMatchMode: 'any', // 'any' | 'all'
   dateFrom: '',
   dateTo: '',
@@ -11,11 +14,55 @@ export const DEFAULT_FILTERS = {
   favoriteOnly: false,
   capsuleStatus: 'all', // 'all' | 'sealed' | 'unsealed'
   hasWaxSeal: false,
+  waxSealTypes: [], // 'ruby' | 'sage' | 'midnight' | 'amber' | 'rose' | 'terracotta'
   minWords: 0,
-  sortBy: 'newest' // 'newest' | 'oldest' | 'longest'
+  maxWords: 0,
+  sortBy: 'newest' // 'newest' | 'oldest' | 'longest' | 'title' | 'attachments'
 };
 
 export const FILTER_ICONS = ['✨', '🌿', '📸', '🎙️', '💌', '🕯️', '🔖', '🌙', '⭐', '🎨'];
+
+export const WAX_SEAL_TYPES = [
+  { id: 'ruby', label: 'Ruby', color: '#B91C1C' },
+  { id: 'sage', label: 'Sage', color: '#2E5624' },
+  { id: 'midnight', label: 'Midnight', color: '#1E293B' },
+  { id: 'amber', label: 'Amber', color: '#B45309' },
+  { id: 'rose', label: 'Rose', color: '#BE185D' },
+  { id: 'terracotta', label: 'Terracotta', color: '#9A3412' }
+];
+
+export const SMART_FILTER_PRESETS = [
+  {
+    id: 'smart_recent_7',
+    name: 'Last 7 Days',
+    icon: '🌿',
+    getFilters: () => ({ ...DEFAULT_FILTERS, ...getDatePresetRange('last7') })
+  },
+  {
+    id: 'smart_starred_photos',
+    name: 'Starred Photos',
+    icon: '📸',
+    getFilters: () => ({ ...DEFAULT_FILTERS, favoriteOnly: true, mediaTypes: ['photo'] })
+  },
+  {
+    id: 'smart_voice_notes',
+    name: 'Voice Notes',
+    icon: '🎙️',
+    getFilters: () => ({ ...DEFAULT_FILTERS, mediaTypes: ['audio'] })
+  },
+  {
+    id: 'smart_deep_reflections',
+    name: 'Deep Reflections',
+    icon: '🕯️',
+    getFilters: () => ({ ...DEFAULT_FILTERS, minWords: 150, sortBy: 'longest' })
+  },
+  {
+    id: 'smart_time_capsules',
+    name: 'Time Capsules',
+    icon: '💌',
+    getFilters: () => ({ ...DEFAULT_FILTERS, capsuleStatus: 'sealed' })
+  }
+];
 
 /**
  * Strips internal metadata HTML comments (waxSeal, sealedUntil) before searching or counting words.
@@ -39,13 +86,23 @@ export function countEntryWords(entry) {
 }
 
 /**
+ * Extracts the wax seal type id from an entry (if present).
+ */
+export function getEntryWaxSealType(entry) {
+  if (!entry) return null;
+  if (entry.waxSeal) return String(entry.waxSeal).toLowerCase();
+  if (entry.content) {
+    const match = entry.content.match(/<!--waxSeal:(.*?)-->/);
+    if (match && match[1]) return match[1].trim().toLowerCase();
+  }
+  return null;
+}
+
+/**
  * Detects whether an entry has an artisanal wax seal (either structured field or embedded comment).
  */
 export function hasEntryWaxSeal(entry) {
-  if (!entry) return false;
-  if (entry.waxSeal) return true;
-  if (entry.content && /<!--waxSeal:(.*?)-->/.test(entry.content)) return true;
-  return false;
+  return Boolean(getEntryWaxSealType(entry));
 }
 
 /**
@@ -68,48 +125,160 @@ export function normalizeFilters(partial = {}) {
   return {
     ...DEFAULT_FILTERS,
     ...partial,
+    searchScope: ['all', 'title', 'content', 'tags'].includes(partial.searchScope) ? partial.searchScope : 'all',
     moods: Array.isArray(partial.moods) ? [...partial.moods] : [],
+    excludeMoods: Array.isArray(partial.excludeMoods) ? [...partial.excludeMoods] : [],
     tags: Array.isArray(partial.tags) ? [...partial.tags] : [],
-    mediaTypes: Array.isArray(partial.mediaTypes) ? [...partial.mediaTypes] : []
+    excludeTags: Array.isArray(partial.excludeTags) ? [...partial.excludeTags] : [],
+    mediaTypes: Array.isArray(partial.mediaTypes) ? [...partial.mediaTypes] : [],
+    waxSealTypes: Array.isArray(partial.waxSealTypes) ? [...partial.waxSealTypes] : [],
+    minWords: Number(partial.minWords) > 0 ? Number(partial.minWords) : 0,
+    maxWords: Number(partial.maxWords) > 0 ? Number(partial.maxWords) : 0,
+    sortBy: ['newest', 'oldest', 'longest', 'title', 'attachments'].includes(partial.sortBy)
+      ? partial.sortBy
+      : 'newest'
   };
 }
 
 /**
  * Returns true if any filter criterion differs from DEFAULT_FILTERS.
  */
-export function isAnyFilterActive(filters = DEFAULT_FILTERS) {
+export function isAnyFilterActive(rawFilters = DEFAULT_FILTERS) {
+  const filters = normalizeFilters(rawFilters);
   return Boolean(
     (filters.search && filters.search.trim()) ||
-    (filters.moods && filters.moods.length > 0) ||
-    (filters.tags && filters.tags.length > 0) ||
+    filters.moods.length > 0 ||
+    filters.excludeMoods.length > 0 ||
+    filters.tags.length > 0 ||
+    filters.excludeTags.length > 0 ||
     filters.dateFrom ||
     filters.dateTo ||
-    (filters.mediaTypes && filters.mediaTypes.length > 0) ||
+    filters.mediaTypes.length > 0 ||
     filters.favoriteOnly ||
     (filters.capsuleStatus && filters.capsuleStatus !== 'all') ||
     filters.hasWaxSeal ||
-    (filters.minWords && filters.minWords > 0) ||
+    filters.waxSealTypes.length > 0 ||
+    filters.minWords > 0 ||
+    filters.maxWords > 0 ||
     (filters.sortBy && filters.sortBy !== 'newest')
   );
 }
 
 /**
- * Counts how many custom/advanced filter groups are currently active
- * (excludes basic search/single-date/single-mood/single-tag when counting advanced extras,
- * or counts all active filter dimensions cleanly).
+ * Counts how many custom/advanced filter dimensions are currently active.
  */
-export function countActiveCustomCriteria(filters = DEFAULT_FILTERS) {
+export function countActiveCustomCriteria(rawFilters = DEFAULT_FILTERS) {
+  const filters = normalizeFilters(rawFilters);
   let count = 0;
   if (filters.dateFrom || filters.dateTo) count++;
-  if (filters.moods && filters.moods.length > 0) count++;
-  if (filters.tags && filters.tags.length > 0) count++;
-  if (filters.mediaTypes && filters.mediaTypes.length > 0) count++;
+  if (filters.moods.length > 0) count++;
+  if (filters.excludeMoods.length > 0) count++;
+  if (filters.tags.length > 0) count++;
+  if (filters.excludeTags.length > 0) count++;
+  if (filters.mediaTypes.length > 0) count++;
   if (filters.favoriteOnly) count++;
-  if (filters.capsuleStatus && filters.capsuleStatus !== 'all') count++;
-  if (filters.hasWaxSeal) count++;
-  if (filters.minWords && filters.minWords > 0) count++;
-  if (filters.sortBy && filters.sortBy !== 'newest') count++;
+  if (filters.capsuleStatus !== 'all') count++;
+  if (filters.hasWaxSeal || filters.waxSealTypes.length > 0) count++;
+  if (filters.minWords > 0 || filters.maxWords > 0) count++;
+  if (filters.sortBy !== 'newest') count++;
+  if (filters.searchScope !== 'all') count++;
   return count;
+}
+
+/**
+ * Builds removable summary chips describing active custom constraints.
+ */
+export function getActiveFilterSummaryChips(rawFilters = DEFAULT_FILTERS) {
+  const filters = normalizeFilters(rawFilters);
+  const chips = [];
+
+  if (filters.dateFrom || filters.dateTo) {
+    const label =
+      filters.dateFrom && filters.dateTo && filters.dateFrom === filters.dateTo
+        ? `Date: ${filters.dateFrom}`
+        : `Dates: ${filters.dateFrom || 'Any'} → ${filters.dateTo || 'Today'}`;
+    chips.push({ key: 'date', label, clearPatch: { dateFrom: '', dateTo: '' } });
+  }
+  if (filters.excludeMoods.length > 0) {
+    chips.push({
+      key: 'excludeMoods',
+      label: `Exclude mood: ${filters.excludeMoods.join(', ')}`,
+      clearPatch: { excludeMoods: [] }
+    });
+  }
+  if (filters.excludeTags.length > 0) {
+    chips.push({
+      key: 'excludeTags',
+      label: `Exclude tags: ${filters.excludeTags.map(t => `#${t}`).join(', ')}`,
+      clearPatch: { excludeTags: [] }
+    });
+  }
+  if (filters.mediaTypes.length > 0) {
+    chips.push({
+      key: 'mediaTypes',
+      label: `Media: ${filters.mediaTypes.join(', ')}`,
+      clearPatch: { mediaTypes: [] }
+    });
+  }
+  if (filters.favoriteOnly) {
+    chips.push({
+      key: 'favoriteOnly',
+      label: 'Favorites only',
+      clearPatch: { favoriteOnly: false }
+    });
+  }
+  if (filters.capsuleStatus !== 'all') {
+    chips.push({
+      key: 'capsuleStatus',
+      label: filters.capsuleStatus === 'sealed' ? 'Time Capsules' : 'Open Entries',
+      clearPatch: { capsuleStatus: 'all' }
+    });
+  }
+  if (filters.waxSealTypes.length > 0) {
+    chips.push({
+      key: 'waxSealTypes',
+      label: `Wax Seal: ${filters.waxSealTypes.join(', ')}`,
+      clearPatch: { waxSealTypes: [], hasWaxSeal: false }
+    });
+  } else if (filters.hasWaxSeal) {
+    chips.push({
+      key: 'hasWaxSeal',
+      label: 'Has Wax Seal',
+      clearPatch: { hasWaxSeal: false }
+    });
+  }
+  if (filters.minWords > 0 || filters.maxWords > 0) {
+    const parts = [];
+    if (filters.minWords > 0) parts.push(`${filters.minWords}+`);
+    if (filters.maxWords > 0) parts.push(`≤${filters.maxWords}`);
+    chips.push({
+      key: 'wordRange',
+      label: `Length: ${parts.join(' & ')} words`,
+      clearPatch: { minWords: 0, maxWords: 0 }
+    });
+  }
+  if (filters.searchScope !== 'all') {
+    chips.push({
+      key: 'searchScope',
+      label: `Search in: ${filters.searchScope}`,
+      clearPatch: { searchScope: 'all' }
+    });
+  }
+  if (filters.sortBy !== 'newest') {
+    const sortNames = {
+      oldest: 'Oldest first',
+      longest: 'Longest first',
+      title: 'Title A–Z',
+      attachments: 'Most media'
+    };
+    chips.push({
+      key: 'sortBy',
+      label: `Sort: ${sortNames[filters.sortBy] || filters.sortBy}`,
+      clearPatch: { sortBy: 'newest' }
+    });
+  }
+
+  return chips;
 }
 
 /**
@@ -177,20 +346,25 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
       return false;
     }
 
-    // Multi-mood filter
+    // Multi-mood include & exclude filter
+    const entryMood = (entry.mood || '').toLowerCase();
     if (filters.moods.length > 0) {
-      const entryMood = (entry.mood || '').toLowerCase();
       if (!filters.moods.some(m => m.toLowerCase() === entryMood)) {
         return false;
       }
     }
+    if (filters.excludeMoods.length > 0) {
+      if (entryMood && filters.excludeMoods.some(m => m.toLowerCase() === entryMood)) {
+        return false;
+      }
+    }
 
-    // Multi-tag filter (Any vs All)
+    // Multi-tag include & exclude filter
+    const entryTagNames = (entry.tags || [])
+      .map(t => (typeof t === 'string' ? t : t?.name || '').trim().toLowerCase())
+      .filter(Boolean);
+
     if (filters.tags.length > 0) {
-      const entryTagNames = (entry.tags || [])
-        .map(t => (typeof t === 'string' ? t : t?.name || '').trim().toLowerCase())
-        .filter(Boolean);
-
       if (filters.tagMatchMode === 'all') {
         const allMatch = filters.tags.every(t => entryTagNames.includes(t.toLowerCase()));
         if (!allMatch) return false;
@@ -198,6 +372,10 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
         const anyMatch = filters.tags.some(t => entryTagNames.includes(t.toLowerCase()));
         if (!anyMatch) return false;
       }
+    }
+    if (filters.excludeTags.length > 0) {
+      const hasExcluded = filters.excludeTags.some(t => entryTagNames.includes(t.toLowerCase()));
+      if (hasExcluded) return false;
     }
 
     // Media / Attachment type filter
@@ -220,19 +398,27 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
       return false;
     }
 
-    // Wax Seal filter
-    if (filters.hasWaxSeal && !hasEntryWaxSeal(entry)) {
+    // Wax Seal filter (any or specific type)
+    const sealType = getEntryWaxSealType(entry);
+    if (filters.waxSealTypes.length > 0) {
+      if (!sealType || !filters.waxSealTypes.some(s => s.toLowerCase() === sealType)) {
+        return false;
+      }
+    } else if (filters.hasWaxSeal && !sealType) {
       return false;
     }
 
-    // Minimum Word Count filter
-    if (filters.minWords > 0) {
+    // Word Count range filter
+    if (filters.minWords > 0 || filters.maxWords > 0) {
       if (sealed) return false;
-      if (countEntryWords(entry) < filters.minWords) return false;
+      const wc = countEntryWords(entry);
+      if (filters.minWords > 0 && wc < filters.minWords) return false;
+      if (filters.maxWords > 0 && wc > filters.maxWords) return false;
     }
 
-    // Client-side text search (title, tags, and unsealed visible content)
+    // Client-side text search (respecting searchScope & sealed secrecy)
     if (query) {
+      const scope = filters.searchScope || 'all';
       const titleMatch = Boolean(entry.title && entry.title.toLowerCase().includes(query));
       const cleanBody = sealed ? '' : stripEntryMetadataComments(entry.content || '');
       const contentMatch = Boolean(cleanBody && cleanBody.toLowerCase().includes(query));
@@ -240,9 +426,11 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
         const name = typeof t === 'string' ? t : t?.name || '';
         return name.toLowerCase().includes(query.replace(/^#/, ''));
       });
-      if (!titleMatch && !contentMatch && !tagMatch) {
-        return false;
-      }
+
+      if (scope === 'title' && !titleMatch) return false;
+      if (scope === 'content' && !contentMatch) return false;
+      if (scope === 'tags' && !tagMatch) return false;
+      if (scope === 'all' && !titleMatch && !contentMatch && !tagMatch) return false;
     }
 
     return true;
@@ -265,6 +453,22 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
     });
   }
 
+  if (filters.sortBy === 'title') {
+    return [...filtered].sort((a, b) => {
+      const ta = (a.title || 'zzz').toLowerCase();
+      const tb = (b.title || 'zzz').toLowerCase();
+      return ta.localeCompare(tb);
+    });
+  }
+
+  if (filters.sortBy === 'attachments') {
+    return [...filtered].sort((a, b) => {
+      const diff = (b.photos?.length || 0) - (a.photos?.length || 0);
+      if (diff !== 0) return diff;
+      return (b.entryDate || '').localeCompare(a.entryDate || '');
+    });
+  }
+
   // Default: 'newest'
   return [...filtered].sort((a, b) => {
     const dateCmp = (b.entryDate || '').localeCompare(a.entryDate || '');
@@ -279,19 +483,23 @@ export function getSavedFiltersStorageKey(userId) {
   return `${STORAGE_PREFIX}${userId || 'guest'}`;
 }
 
+export function normalizeSavedFiltersList(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(item => item && typeof item.id === 'string' && typeof item.name === 'string')
+    .map(item => ({
+      ...item,
+      icon: item.icon || '✨',
+      pinned: Boolean(item.pinned),
+      filters: normalizeFilters(item.filters || {})
+    }));
+}
+
 export function loadSavedFilters(userId) {
   try {
     const raw = localStorage.getItem(getSavedFiltersStorageKey(userId));
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(item => item && typeof item.id === 'string' && typeof item.name === 'string')
-      .map(item => ({
-        ...item,
-        icon: item.icon || '✨',
-        filters: normalizeFilters(item.filters || {})
-      }));
+    return normalizeSavedFiltersList(JSON.parse(raw));
   } catch {
     return [];
   }
@@ -304,4 +512,15 @@ export function persistSavedFilters(userId, savedFilters) {
   } catch {
     return false;
   }
+}
+
+export function moveSavedFilterItem(list, id, direction) {
+  const idx = list.findIndex(item => item.id === id);
+  if (idx === -1) return list;
+  const targetIdx = direction === 'left' ? idx - 1 : idx + 1;
+  if (targetIdx < 0 || targetIdx >= list.length) return list;
+  const copy = [...list];
+  const [removed] = copy.splice(idx, 1);
+  copy.splice(targetIdx, 0, removed);
+  return copy;
 }

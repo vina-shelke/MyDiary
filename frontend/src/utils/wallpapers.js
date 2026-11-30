@@ -2,12 +2,30 @@ export const DEFAULT_WALLPAPER = {
   type: 'none', // 'none' | 'preset' | 'custom'
   presetId: null,
   customUrl: '',
+  customLibraryId: null,
   opacity: 75, // 10 - 100
   blur: 0, // 0 - 20 px
   dim: 10, // 0 - 70 %
+  vignette: 0, // 0 - 80 %
+  tint: 0, // 0 - 60 % (theme wash)
   fit: 'cover', // 'cover' | 'contain' | 'tile'
-  glassCards: true
+  position: 'center', // 'center' | 'top' | 'bottom' | 'left' | 'right'
+  glassCards: true,
+  ambientMotion: false,
+  autoDayNight: false,
+  dayPresetId: 'morning-mist',
+  nightPresetId: 'starry-observatory',
+  showInFocusEditor: false,
+  shuffleMode: false
 };
+
+export const WALLPAPER_POSITIONS = [
+  { id: 'center', label: 'Center' },
+  { id: 'top', label: 'Top' },
+  { id: 'bottom', label: 'Bottom' },
+  { id: 'left', label: 'Left' },
+  { id: 'right', label: 'Right' }
+];
 
 export const WALLPAPER_CATEGORIES = [
   { id: 'all', label: 'All Wallpapers' },
@@ -406,46 +424,122 @@ export function normalizeWallpaper(raw) {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_WALLPAPER };
   }
+  const clamp = (val, min, max, fallback) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  };
   return {
     type: raw.type === 'preset' || raw.type === 'custom' ? raw.type : 'none',
     presetId: raw.presetId || null,
     customUrl: typeof raw.customUrl === 'string' ? raw.customUrl : '',
-    opacity: Number.isFinite(Number(raw.opacity)) ? Math.min(100, Math.max(10, Number(raw.opacity))) : DEFAULT_WALLPAPER.opacity,
-    blur: Number.isFinite(Number(raw.blur)) ? Math.min(20, Math.max(0, Number(raw.blur))) : DEFAULT_WALLPAPER.blur,
-    dim: Number.isFinite(Number(raw.dim)) ? Math.min(70, Math.max(0, Number(raw.dim))) : DEFAULT_WALLPAPER.dim,
+    customLibraryId: typeof raw.customLibraryId === 'string' ? raw.customLibraryId : null,
+    opacity: clamp(raw.opacity, 10, 100, DEFAULT_WALLPAPER.opacity),
+    blur: clamp(raw.blur, 0, 20, DEFAULT_WALLPAPER.blur),
+    dim: clamp(raw.dim, 0, 70, DEFAULT_WALLPAPER.dim),
+    vignette: clamp(raw.vignette, 0, 80, DEFAULT_WALLPAPER.vignette),
+    tint: clamp(raw.tint, 0, 60, DEFAULT_WALLPAPER.tint),
     fit: ['cover', 'contain', 'tile'].includes(raw.fit) ? raw.fit : 'cover',
-    glassCards: raw.glassCards !== undefined ? Boolean(raw.glassCards) : true
+    position: ['center', 'top', 'bottom', 'left', 'right'].includes(raw.position) ? raw.position : 'center',
+    glassCards: raw.glassCards !== undefined ? Boolean(raw.glassCards) : true,
+    ambientMotion: Boolean(raw.ambientMotion),
+    autoDayNight: Boolean(raw.autoDayNight),
+    dayPresetId: typeof raw.dayPresetId === 'string' && getWallpaperPresetById(raw.dayPresetId)
+      ? raw.dayPresetId
+      : DEFAULT_WALLPAPER.dayPresetId,
+    nightPresetId: typeof raw.nightPresetId === 'string' && getWallpaperPresetById(raw.nightPresetId)
+      ? raw.nightPresetId
+      : DEFAULT_WALLPAPER.nightPresetId,
+    showInFocusEditor: Boolean(raw.showInFocusEditor),
+    shuffleMode: Boolean(raw.shuffleMode)
   };
+}
+
+/**
+ * Returns the effective preset ID when autoDayNight is enabled, or null.
+ */
+export function getAdaptiveDayNightPresetId(wp, hour = new Date().getHours()) {
+  if (!wp?.autoDayNight) return null;
+  const isDaytime = hour >= 6 && hour < 19;
+  return isDaytime ? (wp.dayPresetId || 'morning-mist') : (wp.nightPresetId || 'starry-observatory');
+}
+
+/**
+ * Returns a human-readable label for the current wallpaper.
+ */
+export function getWallpaperDisplayName(rawWallpaper) {
+  const wp = normalizeWallpaper(rawWallpaper);
+  if (wp.autoDayNight) {
+    const activeId = getAdaptiveDayNightPresetId(wp);
+    const preset = getWallpaperPresetById(activeId);
+    return `Auto Day/Night (${preset?.name || 'Adaptive'})`;
+  }
+  if (wp.type === 'preset') {
+    return getWallpaperPresetById(wp.presetId)?.name || 'Preset Wallpaper';
+  }
+  if (wp.type === 'custom') {
+    return 'Custom Wallpaper';
+  }
+  return 'None (Theme Default)';
 }
 
 /**
  * Resolves CSS background properties for a normalized wallpaper object.
  */
-export function resolveWallpaperVisuals(rawWallpaper) {
+export function resolveWallpaperVisuals(rawWallpaper, options = {}) {
   const wp = normalizeWallpaper(rawWallpaper);
-  if (wp.type === 'none') {
-    return { active: false, imageStyle: null, scrimOpacity: 0 };
+  const { resolvedCustomUrl = '', hour = new Date().getHours() } = options;
+
+  const adaptivePresetId = getAdaptiveDayNightPresetId(wp, hour);
+  const effectiveType = adaptivePresetId ? 'preset' : wp.type;
+  const effectivePresetId = adaptivePresetId || wp.presetId;
+
+  if (effectiveType === 'none') {
+    return {
+      active: false,
+      imageStyle: null,
+      scrimOpacity: 0,
+      vignetteOpacity: 0,
+      tintOpacity: 0,
+      ambientMotion: false
+    };
   }
 
   let backgroundImage = null;
   let backgroundSize = 'cover';
-  let backgroundPosition = 'center';
+  let backgroundPosition = wp.position || 'center';
   let backgroundRepeat = 'no-repeat';
 
-  if (wp.type === 'preset') {
-    const preset = getWallpaperPresetById(wp.presetId);
+  if (effectiveType === 'preset') {
+    const preset = getWallpaperPresetById(effectivePresetId);
     if (!preset) {
-      return { active: false, imageStyle: null, scrimOpacity: 0 };
+      return {
+        active: false,
+        imageStyle: null,
+        scrimOpacity: 0,
+        vignetteOpacity: 0,
+        tintOpacity: 0,
+        ambientMotion: false
+      };
     }
     backgroundImage = preset.backgroundImage;
-    backgroundSize = wp.fit === 'tile' ? (preset.backgroundSize === 'cover' ? '360px 240px' : preset.backgroundSize) : (wp.fit === 'contain' ? 'contain' : preset.backgroundSize);
-    backgroundPosition = preset.backgroundPosition || 'center';
+    backgroundSize = wp.fit === 'tile'
+      ? (preset.backgroundSize === 'cover' ? '360px 240px' : preset.backgroundSize)
+      : (wp.fit === 'contain' ? 'contain' : preset.backgroundSize);
+    backgroundPosition = wp.fit === 'tile' ? 'top left' : (wp.position || preset.backgroundPosition || 'center');
     backgroundRepeat = wp.fit === 'tile' ? 'repeat' : (preset.backgroundRepeat || 'no-repeat');
-  } else if (wp.type === 'custom') {
-    if (!wp.customUrl || !wp.customUrl.trim()) {
-      return { active: false, imageStyle: null, scrimOpacity: 0 };
+  } else if (effectiveType === 'custom') {
+    const rawUrl = resolvedCustomUrl || wp.customUrl;
+    if (!rawUrl || !rawUrl.trim()) {
+      return {
+        active: false,
+        imageStyle: null,
+        scrimOpacity: 0,
+        vignetteOpacity: 0,
+        tintOpacity: 0,
+        ambientMotion: false
+      };
     }
-    const safeUrl = wp.customUrl.trim().replace(/"/g, '%22');
+    const safeUrl = rawUrl.trim().replace(/"/g, '%22');
     backgroundImage = `url("${safeUrl}")`;
     if (wp.fit === 'tile') {
       backgroundSize = 'auto';
@@ -454,17 +548,17 @@ export function resolveWallpaperVisuals(rawWallpaper) {
     } else if (wp.fit === 'contain') {
       backgroundSize = 'contain';
       backgroundRepeat = 'no-repeat';
-      backgroundPosition = 'center';
+      backgroundPosition = wp.position || 'center';
     } else {
       backgroundSize = 'cover';
       backgroundRepeat = 'no-repeat';
-      backgroundPosition = 'center';
+      backgroundPosition = wp.position || 'center';
     }
   }
 
   const blurPx = wp.blur || 0;
-  // Slightly scale up when blurred to prevent soft edge haloing
-  const edgeScale = blurPx > 0 ? 1 + (blurPx * 0.004) : 1;
+  // Slightly scale up when blurred or drifting to prevent soft edge haloing
+  const edgeScale = (blurPx > 0 ? 1 + (blurPx * 0.004) : 1) + (wp.ambientMotion ? 0.03 : 0);
 
   return {
     active: true,
@@ -477,7 +571,10 @@ export function resolveWallpaperVisuals(rawWallpaper) {
       filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
       transform: edgeScale > 1 ? `scale(${edgeScale.toFixed(3)})` : 'none'
     },
-    scrimOpacity: (wp.dim ?? 0) / 100
+    scrimOpacity: (wp.dim ?? 0) / 100,
+    vignetteOpacity: (wp.vignette ?? 0) / 100,
+    tintOpacity: (wp.tint ?? 0) / 100,
+    ambientMotion: Boolean(wp.ambientMotion)
   };
 }
 

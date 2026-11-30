@@ -5,6 +5,7 @@ import com.mydiary.exception.UnauthorizedException;
 import com.mydiary.service.AuthService;
 import com.mydiary.service.BackupService;
 import com.mydiary.service.DiaryEntryService;
+import com.mydiary.service.UserPreferenceService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ class MyDiaryApplicationTests {
 
     @Autowired
     private BackupService backupService;
+
+    @Autowired
+    private UserPreferenceService preferenceService;
 
     private String randomEmail() {
         return "user_" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -195,5 +199,33 @@ class MyDiaryApplicationTests {
         assertThat(restoredEntries.stream().map(EntryResponseDto::getTitle))
                 .containsExactlyInAnyOrder("Florence travel", "Kyoto gardens");
         assertThat(restoredEntries.stream().filter(EntryResponseDto::isFavorite)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Scenario 13: Save and backup/restore wallpaperConfig and customFilters preferences")
+    void testPreferencesWallpaperAndCustomFiltersBackup() throws IOException {
+        AuthResponse userA = authService.register(new RegisterRequest("Aria", randomEmail(), "password123"));
+        Long userAId = userA.getUser().getId();
+
+        PreferenceDto updateReq = new PreferenceDto();
+        updateReq.setTheme("starry-night");
+        updateReq.setWallpaperConfig("{\"type\":\"preset\",\"presetId\":\"starry-observatory\",\"opacity\":85}");
+        updateReq.setCustomFilters("[{\"id\":\"cf_1\",\"name\":\"Travel\",\"icon\":\"📸\",\"pinned\":true}]");
+
+        PreferenceDto saved = preferenceService.updatePreferences(userAId, updateReq);
+        assertThat(saved.getWallpaperConfig()).contains("starry-observatory");
+        assertThat(saved.getCustomFilters()).contains("Travel");
+
+        byte[] exportZip = backupService.exportBackup(userAId);
+        AuthResponse userB = authService.register(new RegisterRequest("AriaRestored", randomEmail(), "password123"));
+        Long userBId = userB.getUser().getId();
+
+        MockMultipartFile zipFile = new MockMultipartFile("file", "backup.zip", "application/zip", exportZip);
+        backupService.restoreBackup(userBId, zipFile);
+
+        PreferenceDto restoredPref = preferenceService.getPreferences(userBId);
+        assertThat(restoredPref.getTheme()).isEqualTo("starry-night");
+        assertThat(restoredPref.getWallpaperConfig()).contains("starry-observatory");
+        assertThat(restoredPref.getCustomFilters()).contains("Travel");
     }
 }

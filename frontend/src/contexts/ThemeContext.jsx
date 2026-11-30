@@ -2,7 +2,13 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from '
 import { api } from '../services/api';
 import { useAuth } from './AuthContext';
 import { getThemeById } from '../utils/themes';
-import { DEFAULT_WALLPAPER, normalizeWallpaper, resolveWallpaperVisuals } from '../utils/wallpapers';
+import {
+  DEFAULT_WALLPAPER,
+  WALLPAPER_PRESETS,
+  normalizeWallpaper,
+  resolveWallpaperVisuals
+} from '../utils/wallpapers';
+import { getLibraryWallpaper, listLibraryWallpapers } from '../utils/wallpaperLibrary';
 
 const ThemeContext = createContext(null);
 
@@ -31,6 +37,9 @@ export function ThemeProvider({ children }) {
   });
   const [previewWallpaper, setPreviewWallpaper] = useState(null);
   const [wallpaperStorageError, setWallpaperStorageError] = useState(null);
+  const [resolvedCustomUrlMap, setResolvedCustomUrlMap] = useState({});
+  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+  const [shuffledSelection, setShuffledSelection] = useState(null);
 
   // Accent color (keep accent color mode as it is!)
   const [accentColor, setAccentColorState] = useState(() => localStorage.getItem('mydiary_accent') || 'mauve');
@@ -54,9 +63,73 @@ export function ThemeProvider({ children }) {
   const effectiveThemeId = previewTheme || theme;
   const currentThemeObj = useMemo(() => getThemeById(effectiveThemeId), [effectiveThemeId]);
 
-  const effectiveWallpaper = useMemo(
-    () => normalizeWallpaper(previewWallpaper || wallpaper),
-    [previewWallpaper, wallpaper]
+  const effectiveWallpaper = useMemo(() => {
+    if (previewWallpaper) return normalizeWallpaper(previewWallpaper);
+    if (wallpaper.shuffleMode && !wallpaper.autoDayNight && shuffledSelection) {
+      return normalizeWallpaper({ ...wallpaper, ...shuffledSelection });
+    }
+    return normalizeWallpaper(wallpaper);
+  }, [previewWallpaper, shuffledSelection, wallpaper]);
+
+  // Shuffle wallpaper on initial load if shuffleMode is enabled (and not autoDayNight)
+  useEffect(() => {
+    let active = true;
+    if (!wallpaper.shuffleMode || wallpaper.autoDayNight) {
+      return;
+    }
+    (async () => {
+      try {
+        const lib = await listLibraryWallpapers();
+        const pool = [
+          ...WALLPAPER_PRESETS.map(p => ({ type: 'preset', presetId: p.id, customLibraryId: null, customUrl: '' })),
+          ...lib.map(item => ({ type: 'custom', presetId: null, customLibraryId: item.id, customUrl: '' }))
+        ];
+        if (active && pool.length > 0) {
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          setShuffledSelection(pick);
+        }
+      } catch {
+        if (active && WALLPAPER_PRESETS.length > 0) {
+          const pick = WALLPAPER_PRESETS[Math.floor(Math.random() * WALLPAPER_PRESETS.length)];
+          setShuffledSelection({ type: 'preset', presetId: pick.id, customLibraryId: null, customUrl: '' });
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [wallpaper.shuffleMode, wallpaper.autoDayNight]);
+
+  // Resolve IndexedDB custom wallpaper when customLibraryId is set
+  useEffect(() => {
+    let active = true;
+    const libId = effectiveWallpaper.type === 'custom' ? effectiveWallpaper.customLibraryId : null;
+    if (!libId || resolvedCustomUrlMap[libId]) {
+      return;
+    }
+    getLibraryWallpaper(libId)
+      .then(item => {
+        if (active && item?.dataUrl) {
+          setResolvedCustomUrlMap(prev => ({ ...prev, [libId]: item.dataUrl }));
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [effectiveWallpaper.type, effectiveWallpaper.customLibraryId, resolvedCustomUrlMap]);
+
+  const resolvedCustomUrl =
+    effectiveWallpaper.type === 'custom' && effectiveWallpaper.customLibraryId
+      ? (resolvedCustomUrlMap[effectiveWallpaper.customLibraryId] || '')
+      : '';
+
+  // Keep currentHour fresh when autoDayNight is active
+  useEffect(() => {
+    if (!effectiveWallpaper.autoDayNight) return;
+    const id = setInterval(() => setCurrentHour(new Date().getHours()), 60_000);
+    return () => clearInterval(id);
+  }, [effectiveWallpaper.autoDayNight]);
+
+  const activeWallpaperVisuals = useMemo(
+    () => resolveWallpaperVisuals(effectiveWallpaper, { resolvedCustomUrl, hour: currentHour }),
+    [effectiveWallpaper, resolvedCustomUrl, currentHour]
   );
 
   // Apply attributes to DOM root
@@ -74,8 +147,7 @@ export function ThemeProvider({ children }) {
   }, [effectiveThemeId, previewTheme, theme, currentThemeObj]);
 
   useEffect(() => {
-    const { active } = resolveWallpaperVisuals(effectiveWallpaper);
-    if (active) {
+    if (activeWallpaperVisuals.active) {
       document.documentElement.setAttribute('data-has-wallpaper', 'true');
       document.documentElement.setAttribute(
         'data-wallpaper-glass',
@@ -85,7 +157,7 @@ export function ThemeProvider({ children }) {
       document.documentElement.removeAttribute('data-has-wallpaper');
       document.documentElement.removeAttribute('data-wallpaper-glass');
     }
-  }, [effectiveWallpaper]);
+  }, [activeWallpaperVisuals.active, effectiveWallpaper.glassCards]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-accent', accentColor);
@@ -150,6 +222,9 @@ export function ThemeProvider({ children }) {
     }
     setWallpaperState(normalized);
     setPreviewWallpaper(null);
+    if (!normalized.shuffleMode) {
+      setShuffledSelection(null);
+    }
 
     if (currentUser) {
       const serialized = JSON.stringify(normalized);
@@ -256,6 +331,8 @@ export function ThemeProvider({ children }) {
       wallpaper,
       previewWallpaper,
       effectiveWallpaper,
+      resolvedCustomUrl,
+      activeWallpaperVisuals,
       wallpaperStorageError,
       accentColor,
       fontSize,

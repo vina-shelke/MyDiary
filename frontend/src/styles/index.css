@@ -779,10 +779,44 @@ input:focus, textarea:focus, select:focus {
 }
 
 .mydiary-wallpaper-image,
-.mydiary-wallpaper-scrim {
+.mydiary-wallpaper-tint,
+.mydiary-wallpaper-scrim,
+.mydiary-wallpaper-vignette {
   position: absolute;
   inset: 0;
   transition: opacity var(--transition-normal), filter var(--transition-normal);
+}
+
+@keyframes wallpaperGentleDrift {
+  0% { transform: scale(1.04) translate3d(0, 0, 0); }
+  50% { transform: scale(1.07) translate3d(-1.2%, -0.8%, 0); }
+  100% { transform: scale(1.04) translate3d(0, 0, 0); }
+}
+
+.mydiary-wallpaper-drift {
+  animation: wallpaperGentleDrift 32s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mydiary-wallpaper-drift {
+    animation: none !important;
+  }
+}
+
+.distraction-free-editor.focus-with-wallpaper {
+  background-color: var(--bg-primary);
+}
+
+.distraction-free-editor.focus-with-wallpaper .distraction-free-content {
+  position: relative;
+  z-index: 2;
+  background-color: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--radius-lg);
+  margin-top: 1.5rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--shadow-elevated);
 }
 
 [data-has-wallpaper="true"][data-wallpaper-glass="true"] header,

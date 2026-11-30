@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   IconSearch,
   IconClose,
@@ -17,8 +17,11 @@ import {
 import {
   DEFAULT_FILTERS,
   FILTER_ICONS,
+  WAX_SEAL_TYPES,
+  SMART_FILTER_PRESETS,
   isAnyFilterActive,
   countActiveCustomCriteria,
+  getActiveFilterSummaryChips,
   getDatePresetRange
 } from '../utils/filters';
 
@@ -47,17 +50,27 @@ const DATE_PRESETS = [
   { id: 'thisYear', label: 'This year' }
 ];
 
-const LENGTH_OPTIONS = [
-  { value: 0, label: 'Any length' },
-  { value: 50, label: '50+ words' },
-  { value: 150, label: '150+ words' },
-  { value: 300, label: '300+ words' }
+const LENGTH_PRESETS = [
+  { id: 'any', label: 'Any length', minWords: 0, maxWords: 0 },
+  { id: 'short', label: 'Short (<50w)', minWords: 0, maxWords: 50 },
+  { id: 'medium', label: '50+ words', minWords: 50, maxWords: 0 },
+  { id: 'long', label: '150+ words', minWords: 150, maxWords: 0 },
+  { id: 'deep', label: '300+ words', minWords: 300, maxWords: 0 }
 ];
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
-  { value: 'longest', label: 'Longest first' }
+  { value: 'longest', label: 'Longest first' },
+  { value: 'title', label: 'Title A–Z' },
+  { value: 'attachments', label: 'Most media' }
+];
+
+const SEARCH_SCOPES = [
+  { id: 'all', label: 'All fields' },
+  { id: 'title', label: 'Titles only' },
+  { id: 'content', label: 'Body only' },
+  { id: 'tags', label: 'Tags only' }
 ];
 
 export function FilterBar({
@@ -69,6 +82,8 @@ export function FilterBar({
   onApplySavedFilter,
   onSaveCustomFilter,
   onDeleteSavedFilter,
+  onReorderSavedFilter,
+  onTogglePinSavedFilter,
   onClear,
   filteredCount = 0,
   totalCount = 0
@@ -78,9 +93,38 @@ export function FilterBar({
   const [filterIcon, setFilterIcon] = useState('✨');
   const [editingSavedId, setEditingSavedId] = useState(null);
   const [saveFeedback, setSaveFeedback] = useState('');
+  const searchInputRef = useRef(null);
 
   const isFiltered = isAnyFilterActive(filters);
   const customCount = countActiveCustomCriteria(filters);
+  const summaryChips = getActiveFilterSummaryChips(filters);
+
+  // Keyboard shortcuts: '/' or Cmd/Ctrl+K focuses search; Cmd/Ctrl+Shift+F toggles Custom Filters
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const tagName = (e.target?.tagName || '').toLowerCase();
+      const isTyping = tagName === 'input' || tagName === 'textarea' || tagName === 'select' || e.target?.isContentEditable;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setIsPanelOpen(prev => !prev);
+        return;
+      }
+
+      if (!isTyping && e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const singleDateValue =
     filters.dateFrom && filters.dateFrom === filters.dateTo ? filters.dateFrom : '';
@@ -151,13 +195,13 @@ export function FilterBar({
     setSaveFeedback('');
   };
 
-  const chipStyle = (active) => ({
+  const chipStyle = (active, dangerTint = false) => ({
     padding: '0.25rem 0.65rem',
     borderRadius: 'var(--radius-sm)',
     border: '1px solid',
-    borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
-    backgroundColor: active ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-    color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+    borderColor: active ? (dangerTint ? '#B23B3B' : 'var(--accent-primary)') : 'var(--border-light)',
+    backgroundColor: active ? (dangerTint ? 'rgba(178, 59, 59, 0.1)' : 'var(--accent-tint)') : 'var(--bg-secondary)',
+    color: active ? (dangerTint ? '#B23B3B' : 'var(--accent-primary)') : 'var(--text-secondary)',
     fontWeight: active ? 600 : 400,
     fontSize: '0.78rem',
     flexShrink: 0,
@@ -205,8 +249,9 @@ export function FilterBar({
         }}>
           <IconSearch size={15} className="text-muted" />
           <input
+            ref={searchInputRef}
             type="text"
-            placeholder="Search memories by title, keyword, or #tag..."
+            placeholder="Search memories (press / or ⌘K)..."
             value={filters.search}
             onChange={e => updateField({ search: e.target.value })}
             style={{
@@ -300,6 +345,7 @@ export function FilterBar({
           onClick={() => setIsPanelOpen(prev => !prev)}
           aria-expanded={isPanelOpen}
           className={isPanelOpen ? 'btn-primary' : 'btn-secondary'}
+          title="Open Custom Filters builder (⌘⇧F)"
           style={{
             padding: '0.45rem 0.85rem',
             fontSize: '0.82rem',
@@ -407,24 +453,65 @@ export function FilterBar({
         )}
       </div>
 
-      {/* Saved Custom Filters Strip */}
-      {(savedFilters.length > 0 || (isFiltered && !isPanelOpen)) && (
+      {/* Active Custom Summary Chips (when panel is collapsed) */}
+      {!isPanelOpen && summaryChips.length > 0 && (
         <div
           className="touch-scroll-x"
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.4rem',
-            paddingTop: '0.5rem',
+            gap: '0.35rem',
+            paddingTop: '0.45rem',
             borderTop: '1px solid var(--border-light)',
-            fontSize: '0.78rem'
+            fontSize: '0.75rem'
           }}
         >
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500, marginRight: '0.15rem', flexShrink: 0 }}>
-            Saved Filters:
-          </span>
+          <span style={{ color: 'var(--text-muted)', fontWeight: 500, flexShrink: 0 }}>Active:</span>
+          {summaryChips.map(chip => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => updateField(chip.clearPatch)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                padding: '0.16rem 0.55rem',
+                borderRadius: 'var(--radius-pill)',
+                backgroundColor: 'var(--accent-tint)',
+                color: 'var(--accent-primary)',
+                border: '1px solid var(--accent-primary)',
+                fontSize: '0.74rem',
+                fontWeight: 500,
+                flexShrink: 0
+              }}
+              title="Click to remove this filter"
+            >
+              <span>{chip.label}</span>
+              <IconClose size={11} />
+            </button>
+          ))}
+        </div>
+      )}
 
-          {savedFilters.map(sf => {
+      {/* Saved Custom Filters Strip + Smart Quick Presets */}
+      <div
+        className="touch-scroll-x"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.4rem',
+          paddingTop: '0.5rem',
+          borderTop: '1px solid var(--border-light)',
+          fontSize: '0.78rem'
+        }}
+      >
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500, marginRight: '0.15rem', flexShrink: 0 }}>
+          {savedFilters.length > 0 ? 'Saved Filters:' : 'Quick Presets:'}
+        </span>
+
+        {savedFilters.length > 0 ? (
+          savedFilters.map((sf, idx) => {
             const isActive = activeSavedFilterId === sf.id;
             return (
               <div
@@ -437,8 +524,8 @@ export function FilterBar({
                   borderColor: isActive ? 'var(--accent-primary)' : 'var(--border-subtle)',
                   backgroundColor: isActive ? 'var(--accent-tint)' : 'var(--bg-secondary)',
                   color: isActive ? 'var(--accent-primary)' : 'var(--text-primary)',
-                  padding: '0.2rem 0.35rem 0.2rem 0.65rem',
-                  gap: '0.35rem',
+                  padding: '0.2rem 0.35rem 0.2rem 0.6rem',
+                  gap: '0.28rem',
                   flexShrink: 0,
                   transition: 'all var(--transition-fast)'
                 }}
@@ -449,7 +536,7 @@ export function FilterBar({
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '0.3rem',
+                    gap: '0.28rem',
                     fontSize: '0.78rem',
                     fontWeight: isActive ? 600 : 500,
                     padding: 0
@@ -459,6 +546,56 @@ export function FilterBar({
                   <span>{sf.icon || '✨'}</span>
                   <span>{sf.name}</span>
                 </button>
+
+                {onTogglePinSavedFilter && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTogglePinSavedFilter(sf.id);
+                    }}
+                    className="btn-ghost"
+                    style={{
+                      padding: '0.1rem 0.2rem',
+                      borderRadius: '50%',
+                      fontSize: '0.68rem',
+                      color: sf.pinned ? 'var(--accent-primary)' : 'var(--text-faint)'
+                    }}
+                    title={sf.pinned ? 'Unpin default startup filter' : 'Pin as default startup filter'}
+                    aria-label={sf.pinned ? `Unpin ${sf.name}` : `Pin ${sf.name}`}
+                  >
+                    📌
+                  </button>
+                )}
+
+                {onReorderSavedFilter && savedFilters.length > 1 && isActive && (
+                  <>
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onReorderSavedFilter(sf.id, 'left'); }}
+                        className="btn-ghost"
+                        style={{ padding: '0.08rem 0.2rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}
+                        title="Move left"
+                        aria-label={`Move ${sf.name} left`}
+                      >
+                        &lsaquo;
+                      </button>
+                    )}
+                    {idx < savedFilters.length - 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onReorderSavedFilter(sf.id, 'right'); }}
+                        className="btn-ghost"
+                        style={{ padding: '0.08rem 0.2rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}
+                        title="Move right"
+                        aria-label={`Move ${sf.name} right`}
+                      >
+                        &rsaquo;
+                      </button>
+                    )}
+                  </>
+                )}
 
                 <button
                   type="button"
@@ -487,27 +624,51 @@ export function FilterBar({
                 </button>
               </div>
             );
-          })}
-
-          {isFiltered && !activeSavedFilterId && !isPanelOpen && (
+          })
+        ) : (
+          SMART_FILTER_PRESETS.map(preset => (
             <button
+              key={preset.id}
               type="button"
-              onClick={() => setIsPanelOpen(true)}
+              onClick={() => onChangeFilters(preset.getFilters())}
               style={{
-                padding: '0.22rem 0.65rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                padding: '0.2rem 0.65rem',
                 borderRadius: 'var(--radius-pill)',
-                border: '1px dashed var(--accent-primary)',
-                color: 'var(--accent-primary)',
+                border: '1px solid var(--border-subtle)',
+                backgroundColor: 'var(--bg-secondary)',
+                color: 'var(--text-secondary)',
                 fontSize: '0.76rem',
-                fontWeight: 500,
                 flexShrink: 0
               }}
+              title={`Try "${preset.name}" preset`}
             >
-              + Save current as custom filter
+              <span>{preset.icon}</span>
+              <span>{preset.name}</span>
             </button>
-          )}
-        </div>
-      )}
+          ))
+        )}
+
+        {isFiltered && !activeSavedFilterId && !isPanelOpen && (
+          <button
+            type="button"
+            onClick={() => setIsPanelOpen(true)}
+            style={{
+              padding: '0.22rem 0.65rem',
+              borderRadius: 'var(--radius-pill)',
+              border: '1px dashed var(--accent-primary)',
+              color: 'var(--accent-primary)',
+              fontSize: '0.76rem',
+              fontWeight: 500,
+              flexShrink: 0
+            }}
+          >
+            + Save as custom filter
+          </button>
+        )}
+      </div>
 
       {/* Expandable Custom Filter Builder Panel */}
       {isPanelOpen && (
@@ -589,12 +750,25 @@ export function FilterBar({
                   );
                 })}
               </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.2rem' }}>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', alignSelf: 'center' }}>Search in:</span>
+                {SEARCH_SCOPES.map(sc => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => updateField({ searchScope: sc.id })}
+                    style={{ ...chipStyle(filters.searchScope === sc.id), fontSize: '0.71rem', padding: '0.16rem 0.48rem' }}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* 3. Keepsake Traits & Time Capsules */}
+            {/* 3. Keepsake Traits, Wax Seal Types & Time Capsules */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Memory Traits
+                Memory Traits &amp; Wax Seals
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                 <button
@@ -611,10 +785,26 @@ export function FilterBar({
                   style={chipStyle(filters.hasWaxSeal)}
                 >
                   <IconWaxSeal size={12} />
-                  <span>Has Wax Seal</span>
+                  <span>Any Wax Seal</span>
                 </button>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.15rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                {WAX_SEAL_TYPES.map(ws => {
+                  const active = filters.waxSealTypes.includes(ws.id);
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      onClick={() => toggleArrayItem('waxSealTypes', ws.id)}
+                      style={{ ...chipStyle(active), fontSize: '0.71rem', padding: '0.16rem 0.48rem' }}
+                    >
+                      <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: ws.color }} />
+                      <span>{ws.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.1rem' }}>
                 {[
                   { id: 'all', label: 'All Entries' },
                   { id: 'sealed', label: 'Time Capsules' },
@@ -639,16 +829,19 @@ export function FilterBar({
                 Entry Length &amp; Sort
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
-                {LENGTH_OPTIONS.map(opt => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => updateField({ minWords: opt.value })}
-                    style={{ ...chipStyle(filters.minWords === opt.value), fontSize: '0.74rem', padding: '0.2rem 0.52rem' }}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                {LENGTH_PRESETS.map(opt => {
+                  const active = filters.minWords === opt.minWords && filters.maxWords === opt.maxWords;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateField({ minWords: opt.minWords, maxWords: opt.maxWords })}
+                      style={{ ...chipStyle(active), fontSize: '0.73rem', padding: '0.18rem 0.5rem' }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.15rem' }}>
                 {SORT_OPTIONS.map(opt => (
@@ -656,7 +849,7 @@ export function FilterBar({
                     key={opt.value}
                     type="button"
                     onClick={() => updateField({ sortBy: opt.value })}
-                    style={{ ...chipStyle(filters.sortBy === opt.value), fontSize: '0.74rem', padding: '0.2rem 0.52rem' }}
+                    style={{ ...chipStyle(filters.sortBy === opt.value), fontSize: '0.73rem', padding: '0.18rem 0.5rem' }}
                   >
                     {opt.label}
                   </button>
@@ -665,18 +858,42 @@ export function FilterBar({
             </div>
           </div>
 
-          {/* Full Tag Multi-Select & Match Mode */}
+          {/* Exclude Moods (Negation) */}
+          <div style={{
+            paddingTop: '0.65rem',
+            borderTop: '1px solid var(--border-light)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.35rem'
+          }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '0.2rem' }}>
+              Exclude Moods:
+            </span>
+            {MOODS.map(m => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => toggleArrayItem('excludeMoods', m.id)}
+                style={{ ...chipStyle(filters.excludeMoods.includes(m.id), true), fontSize: '0.72rem', padding: '0.18rem 0.5rem' }}
+              >
+                &minus; {m.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Full Tag Multi-Select, Exclude Tags & Match Mode */}
           {availableTags.length > 0 && (
             <div style={{
               paddingTop: '0.65rem',
               borderTop: '1px solid var(--border-light)',
               display: 'flex',
               flexDirection: 'column',
-              gap: '0.45rem'
+              gap: '0.5rem'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Tags ({availableTags.length})
+                  Include Tags ({availableTags.length})
                 </label>
                 <div className="segmented-control" style={{ padding: '2px' }}>
                   <button
@@ -706,6 +923,21 @@ export function FilterBar({
                     style={chipStyle(filters.tags.includes(t))}
                   >
                     #{t}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginTop: '0.15rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.15rem' }}>
+                  Exclude Tags:
+                </span>
+                {availableTags.map(t => (
+                  <button
+                    key={`ex-${t}`}
+                    type="button"
+                    onClick={() => toggleArrayItem('excludeTags', t)}
+                    style={{ ...chipStyle(filters.excludeTags.includes(t), true), fontSize: '0.72rem', padding: '0.16rem 0.48rem' }}
+                  >
+                    &minus; #{t}
                   </button>
                 ))}
               </div>

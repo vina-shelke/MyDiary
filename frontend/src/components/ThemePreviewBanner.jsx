@@ -1,14 +1,44 @@
 import React from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { getThemeById } from '../utils/themes';
-import { IconPalette } from './Icons';
+import { getWallpaperDisplayName } from '../utils/wallpapers';
+import { IconPalette, IconWallpaper } from './Icons';
 
-export function ThemePreviewBanner({ onOpenStudio }) {
-  const { previewTheme, applyPreview, cancelPreview } = useTheme();
+export function ThemePreviewBanner({ onOpenStudio, onOpenWallpaper }) {
+  const {
+    previewTheme,
+    applyPreview,
+    cancelPreview,
+    previewWallpaper,
+    applyWallpaperPreview,
+    cancelWallpaperPreview
+  } = useTheme();
 
-  if (!previewTheme) return null;
+  if (!previewTheme && !previewWallpaper) return null;
 
-  const themeObj = getThemeById(previewTheme);
+  const isThemePreview = Boolean(previewTheme);
+  const themeObj = isThemePreview ? getThemeById(previewTheme) : null;
+  const wallpaperLabel = previewWallpaper ? getWallpaperDisplayName(previewWallpaper) : '';
+
+  const handleOpenStudio = () => {
+    if (isThemePreview && onOpenStudio) {
+      onOpenStudio();
+    } else if (!isThemePreview && onOpenWallpaper) {
+      onOpenWallpaper();
+    } else if (onOpenStudio) {
+      onOpenStudio();
+    }
+  };
+
+  const handleCancel = () => {
+    if (previewTheme) cancelPreview();
+    if (previewWallpaper) cancelWallpaperPreview();
+  };
+
+  const handleApply = () => {
+    if (previewTheme) applyPreview();
+    if (previewWallpaper) applyWallpaperPreview();
+  };
 
   return (
     <div style={{
@@ -20,55 +50,60 @@ export function ThemePreviewBanner({ onOpenStudio }) {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
+      flexWrap: 'wrap',
       gap: '1rem',
       boxShadow: 'var(--shadow-subtle)',
-      animation: 'slideDown 200ms ease'
+      animation: 'fadeIn 180ms ease'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
         <span style={{
-          fontSize: '0.75rem',
+          fontSize: '0.72rem',
           textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          fontWeight: 600,
-          backgroundColor: 'var(--accent-subtle)',
-          color: 'var(--accent-color)',
-          padding: '0.2rem 0.55rem',
+          letterSpacing: '0.06em',
+          fontWeight: 700,
+          backgroundColor: 'var(--accent-tint)',
+          color: 'var(--accent-primary)',
+          padding: '0.2rem 0.6rem',
           borderRadius: 'var(--radius-pill)'
         }}>
           Live Preview
         </span>
         <span style={{ fontSize: '0.88rem', color: 'var(--text-primary)', fontWeight: 500 }}>
-          Previewing theme: <strong>{themeObj.name}</strong>
+          {isThemePreview ? (
+            <>Previewing theme: <strong>{themeObj?.name}</strong></>
+          ) : (
+            <>Previewing wallpaper: <strong>{wallpaperLabel}</strong></>
+          )}
         </span>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-        {onOpenStudio && (
+        {(onOpenStudio || onOpenWallpaper) && (
           <button
             type="button"
-            onClick={onOpenStudio}
+            onClick={handleOpenStudio}
             className="btn-ghost"
             style={{ fontSize: '0.85rem', gap: '0.4rem' }}
           >
-            <IconPalette size={15} />
-            <span>Theme Studio</span>
+            {isThemePreview ? <IconPalette size={15} /> : <IconWallpaper size={15} />}
+            <span>{isThemePreview ? 'Theme Studio' : 'Wallpaper Studio'}</span>
           </button>
         )}
         <button
           type="button"
-          onClick={cancelPreview}
+          onClick={handleCancel}
           className="btn-secondary"
           style={{ padding: '0.45rem 1rem', fontSize: '0.85rem' }}
         >
-          Cancel
+          Revert
         </button>
         <button
           type="button"
-          onClick={applyPreview}
+          onClick={handleApply}
           className="btn-primary"
           style={{ padding: '0.45rem 1.15rem', fontSize: '0.85rem' }}
         >
-          Apply Theme
+          {isThemePreview ? 'Apply Theme' : 'Apply Wallpaper'}
         </button>
       </div>
     </div>
