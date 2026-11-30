@@ -11,27 +11,78 @@ import { EntryEditorModal } from './components/EntryEditorModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
 import { ThemePreviewBanner } from './components/ThemePreviewBanner';
+import { WallpaperLayer } from './components/WallpaperLayer';
 import { AuthModal } from './components/AuthModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { OnThisDayBanner } from './components/OnThisDayBanner';
 import { MoodGarden } from './components/MoodGarden';
 import { MoodHeatmap } from './components/MoodHeatmap';
 import { EmptyState } from './components/EmptyState';
+import { KeepsakeBookModal } from './components/KeepsakeBookModal';
 import { IconUser, IconBook, IconPlus, IconStar, IconFlower } from './components/Icons';
 import { formatMonthYear, calculateStreak } from './utils/date';
+import {
+  DEFAULT_FILTERS,
+  normalizeFilters,
+  applyCustomFilters,
+  isAnyFilterActive,
+  loadSavedFilters,
+  persistSavedFilters
+} from './utils/filters';
+
+// Realistic preview memories for instant visual design editing in Antigravity Studio
+const SAMPLE_PREVIEW_ENTRIES = [
+  {
+    id: 'sample-1',
+    title: 'Autumn Walk & Amber Leaves',
+    content: 'The air was crisp and scented with pine and woodsmoke. Walking under the golden maple trees reminded me to slow down and cherish these quiet afternoon moments.',
+    entryDate: new Date().toISOString().split('T')[0],
+    mood: 'peaceful',
+    isFavorite: true,
+    isEncrypted: true,
+    tags: [{ id: 101, name: 'solitude' }, { id: 102, name: 'nature' }],
+    photos: []
+  },
+  {
+    id: 'sample-2',
+    title: 'Morning Espresso & Planning Ahead',
+    content: 'Warm cup in hand, watching steam rise against the cool window pane. Setting intentions for the upcoming weeks and feeling grounded.',
+    entryDate: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+    mood: 'happy',
+    isFavorite: false,
+    isEncrypted: true,
+    tags: [{ id: 103, name: 'morning' }, { id: 104, name: 'coffee' }],
+    photos: []
+  },
+  {
+    id: 'sample-3',
+    title: 'Night Sky & Quiet Thoughts',
+    content: 'Under a canopy of stars. Looking back on this year, every quiet step has led toward greater clarity and peace.',
+    entryDate: new Date(Date.now() - 172800000).toISOString().split('T')[0],
+    mood: 'thoughtful',
+    isFavorite: true,
+    isEncrypted: true,
+    tags: [{ id: 105, name: 'reflection' }, { id: 106, name: 'gratitude' }],
+    photos: []
+  }
+];
 
 function DiaryContent() {
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { currentUser, isAuthenticated, loading: authLoading } = useAuth();
   const { isUnlocked, decryptEntryData, vaultStatus, migratePlaintextEntries } = useVault();
 
-  // Navigation: 'timeline' | 'memorybox'
+  // Visual Studio Preview Mode (auto-activated when loaded inside Visual Editor)
+  const [studioPreviewMode, setStudioPreviewMode] = useState(() => {
+    return typeof window !== 'undefined' && window.self !== window.top;
+  });
+
+  // Navigation: 'timeline' | 'memorybox' | 'garden'
   const [currentView, setCurrentView] = useState('timeline');
 
-  // Filter state
-  const [search, setSearch] = useState('');
-  const [mood, setMood] = useState('');
-  const [tag, setTag] = useState('');
-  const [date, setDate] = useState('');
+  // Custom Filter state
+  const [filters, setFilters] = useState(() => ({ ...DEFAULT_FILTERS }));
+  const [savedFilters, setSavedFilters] = useState(() => loadSavedFilters(null));
+  const [activeSavedFilterId, setActiveSavedFilterId] = useState(null);
 
   // Entries data (all raw entries loaded and decrypted in memory)
   const [allEntries, setAllEntries] = useState([]);
@@ -44,8 +95,106 @@ function DiaryContent() {
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState(false);
+  const [themeStudioTab, setThemeStudioTab] = useState('gallery');
+  const [isKeepsakeBookOpen, setIsKeepsakeBookOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  const openThemeStudio = (tab = 'gallery') => {
+    setThemeStudioTab(tab);
+    setIsThemeStudioOpen(true);
+  };
+
+  // Load saved custom filters per user (plus sync with backend preferences if present)
+  useEffect(() => {
+    const uid = currentUser?.id || null;
+    const localList = loadSavedFilters(uid);
+    setSavedFilters(localList);
+    if (currentUser) {
+      api.getPreferences()
+        .then(pref => {
+          if (pref?.customFilters) {
+            try {
+              const parsed = JSON.parse(pref.customFilters);
+              if (Array.isArray(parsed)) {
+                const normalized = parsed
+                  .filter(item => item && typeof item.id === 'string' && typeof item.name === 'string')
+                  .map(item => ({
+                    ...item,
+                    icon: item.icon || '✨',
+                    filters: normalizeFilters(item.filters || {})
+                  }));
+                setSavedFilters(normalized);
+                persistSavedFilters(uid, normalized);
+              }
+            } catch {
+              // Ignore malformed backend customFilters JSON
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, [currentUser?.id, currentUser]);
+
+  const effectiveAuth = isAuthenticated || studioPreviewMode;
+  const effectiveEntries = (allEntries && allEntries.length > 0)
+    ? allEntries
+    : (studioPreviewMode ? SAMPLE_PREVIEW_ENTRIES : []);
+
+  // Listen for direct screen & modal switching commands from Visual Studio
+  useEffect(() => {
+    const handleVisualNav = (e) => {
+      const data = e.detail || e.data;
+      if (!data) return;
+      const view = data.view || (data.type === 'NAVIGATE_VIEW' ? data.view : null);
+      if (!view) return;
+
+      // Close all modals first
+      setIsEditorOpen(false);
+      setIsSettingsOpen(false);
+      setIsThemeStudioOpen(false);
+      setIsKeepsakeBookOpen(false);
+      setIsAuthOpen(false);
+      setSelectedEntry(null);
+
+      if (view === 'welcome') {
+        setStudioPreviewMode(false);
+        return;
+      }
+
+      setStudioPreviewMode(true);
+
+      if (view === 'timeline') {
+        setCurrentView('timeline');
+      } else if (view === 'memorybox') {
+        setCurrentView('memorybox');
+      } else if (view === 'garden') {
+        setCurrentView('garden');
+      } else if (view === 'editor') {
+        setEditingEntry(null);
+        setIsEditorOpen(true);
+      } else if (view === 'theme-studio') {
+        openThemeStudio('gallery');
+      } else if (view === 'wallpaper') {
+        openThemeStudio('wallpaper');
+      } else if (view === 'settings') {
+        setIsSettingsOpen(true);
+      } else if (view === 'keepsake-book') {
+        setIsKeepsakeBookOpen(true);
+      } else if (view === 'auth') {
+        setIsAuthOpen(true);
+      } else if (view === 'detail') {
+        setSelectedEntry(effectiveEntries[0] || SAMPLE_PREVIEW_ENTRIES[0]);
+      }
+    };
+
+    window.addEventListener('antigravity:navigate', handleVisualNav);
+    window.addEventListener('message', handleVisualNav);
+    return () => {
+      window.removeEventListener('antigravity:navigate', handleVisualNav);
+      window.removeEventListener('message', handleVisualNav);
+    };
+  }, [effectiveEntries]);
 
   // Load entries from backend & decrypt them
   const loadEntries = useCallback(async () => {
@@ -101,49 +250,15 @@ function DiaryContent() {
     }
   }, [isAuthenticated, vaultStatus, isUnlocked, loadEntries]);
 
-  // Client-side filtering & search on decrypted entries
+  // Client-side filtering, sorting & custom filters on decrypted entries
   const filteredEntries = useMemo(() => {
-    return allEntries.filter(entry => {
-      // Memory Box filter
-      if (currentView === 'memorybox' && !entry.isFavorite) {
-        return false;
-      }
-
-      // Date filter
-      if (date && entry.entryDate !== date) {
-        return false;
-      }
-
-      // Mood filter
-      if (mood && entry.mood !== mood) {
-        return false;
-      }
-
-      // Tag filter
-      if (tag) {
-        const hasTag = (entry.tags || []).some(t => {
-          const name = typeof t === 'string' ? t : t.name;
-          return name && name.toLowerCase() === tag.toLowerCase();
-        });
-        if (!hasTag) return false;
-      }
-
-      // Client-side Text search across decrypted title and content
-      if (search.trim()) {
-        const query = search.trim().toLowerCase();
-        const titleMatch = entry.title && entry.title.toLowerCase().includes(query);
-        const contentMatch = entry.content && entry.content.toLowerCase().includes(query);
-        if (!titleMatch && !contentMatch) return false;
-      }
-
-      return true;
-    });
-  }, [allEntries, currentView, date, mood, tag, search]);
+    return applyCustomFilters(effectiveEntries, filters, currentView);
+  }, [effectiveEntries, filters, currentView]);
 
   // Available tags dynamically derived from decrypted entries
   const availableTags = useMemo(() => {
     const tagSet = new Set();
-    for (const e of allEntries) {
+    for (const e of effectiveEntries) {
       if (Array.isArray(e.tags)) {
         for (const t of e.tags) {
           const name = typeof t === 'string' ? t : t.name;
@@ -152,20 +267,25 @@ function DiaryContent() {
       }
     }
     return Array.from(tagSet).sort();
-  }, [allEntries]);
+  }, [effectiveEntries]);
 
   // Favorite count
   const favoriteCount = useMemo(() => {
-    return allEntries.filter(e => e.isFavorite).length;
-  }, [allEntries]);
+    return effectiveEntries.filter(e => e.isFavorite).length;
+  }, [effectiveEntries]);
 
   // Gentle consecutive writing streak
   const streak = useMemo(() => {
-    return calculateStreak(allEntries);
-  }, [allEntries]);
+    return calculateStreak(effectiveEntries);
+  }, [effectiveEntries]);
 
-  // Group entries chronologically by month for keepsake notebook timeline
+  // Group entries chronologically by month (or single sorted section when sorted by length)
   const groupedEntries = useMemo(() => {
+    if (filters.sortBy === 'longest') {
+      return filteredEntries.length > 0
+        ? [{ monthKey: 'Longest Memories First', entries: filteredEntries }]
+        : [];
+    }
     const groups = [];
     let currentGroup = null;
     for (const entry of filteredEntries) {
@@ -177,7 +297,7 @@ function DiaryContent() {
       currentGroup.entries.push(entry);
     }
     return groups;
-  }, [filteredEntries]);
+  }, [filteredEntries, filters.sortBy]);
 
   // Dynamic Mood Atmosphere: softly tints upper canvas based on latest mood
   useEffect(() => {
@@ -245,10 +365,62 @@ function DiaryContent() {
   };
 
   const handleClearFilters = () => {
-    setSearch('');
-    setMood('');
-    setTag('');
-    setDate('');
+    setFilters({ ...DEFAULT_FILTERS });
+    setActiveSavedFilterId(null);
+  };
+
+  const handleChangeFilters = (nextFilters) => {
+    setFilters(normalizeFilters(nextFilters));
+    setActiveSavedFilterId(null);
+  };
+
+  const syncSavedFilters = (nextSavedList) => {
+    setSavedFilters(nextSavedList);
+    persistSavedFilters(currentUser?.id || null, nextSavedList);
+    if (currentUser) {
+      api.updatePreferences({ customFilters: JSON.stringify(nextSavedList) }).catch(() => {});
+    }
+  };
+
+  const handleSaveCustomFilter = ({ id, name, icon, filters: filterConfig }) => {
+    const normalizedConfig = normalizeFilters(filterConfig);
+    if (id) {
+      const updated = savedFilters.map(sf =>
+        sf.id === id ? { ...sf, name, icon: icon || '✨', filters: normalizedConfig } : sf
+      );
+      syncSavedFilters(updated);
+      setActiveSavedFilterId(id);
+      setFilters(normalizedConfig);
+    } else {
+      const newId = `cf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const newItem = {
+        id: newId,
+        name,
+        icon: icon || '✨',
+        filters: normalizedConfig
+      };
+      syncSavedFilters([...savedFilters, newItem]);
+      setActiveSavedFilterId(newId);
+      setFilters(normalizedConfig);
+    }
+  };
+
+  const handleApplySavedFilter = (savedFilter, options = {}) => {
+    if (!savedFilter) return;
+    if (!options.forceApply && activeSavedFilterId === savedFilter.id) {
+      handleClearFilters();
+      return;
+    }
+    setFilters(normalizeFilters(savedFilter.filters));
+    setActiveSavedFilterId(savedFilter.id);
+  };
+
+  const handleDeleteSavedFilter = (id) => {
+    const updated = savedFilters.filter(sf => sf.id !== id);
+    syncSavedFilters(updated);
+    if (activeSavedFilterId === id) {
+      handleClearFilters();
+    }
   };
 
   if (authLoading) {
@@ -269,23 +441,28 @@ function DiaryContent() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
-        <ThemePreviewBanner onOpenStudio={() => setIsThemeStudioOpen(true)} />
-        <Header
-          currentView={currentView}
-          onViewChange={(view) => { setCurrentView(view); handleClearFilters(); }}
-          onNewEntry={handleNewEntry}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-          onOpenThemeStudio={() => setIsThemeStudioOpen(true)}
-          onOpenAuth={() => setIsAuthOpen(true)}
-          favoriteCount={favoriteCount}
-          streak={streak}
-        />
-      </div>
+    <>
+      <WallpaperLayer />
+      <div style={{ position: 'relative', zIndex: 1, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
+          <ThemePreviewBanner onOpenStudio={() => openThemeStudio('gallery')} />
+          <Header
+            currentView={currentView}
+            onViewChange={(view) => { setCurrentView(view); handleClearFilters(); }}
+            onNewEntry={handleNewEntry}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onOpenThemeStudio={() => openThemeStudio('gallery')}
+            onOpenWallpaper={() => openThemeStudio('wallpaper')}
+            onOpenKeepsakeBook={() => setIsKeepsakeBookOpen(true)}
+            onOpenAuth={() => setIsAuthOpen(true)}
+            favoriteCount={favoriteCount}
+            streak={streak}
+            isPreviewAuth={studioPreviewMode}
+          />
+        </div>
 
       <main className="container" style={{ flex: 1, paddingTop: '2.5rem', paddingBottom: '2.5rem' }}>
-        {!isAuthenticated ? (
+        {!effectiveAuth ? (
           /* Unauthenticated Landing / Welcome view */
           <div style={{
             maxWidth: '540px',
@@ -345,13 +522,14 @@ function DiaryContent() {
               /* Mood Garden View */
               <div style={{ maxWidth: '880px', margin: '0 auto' }}>
                 <MoodGarden
-                  entries={allEntries}
+                  entries={effectiveEntries}
                   onSelectEntry={(entry) => setSelectedEntry(entry)}
                 />
                 <MoodHeatmap
-                  entries={allEntries}
+                  entries={effectiveEntries}
                   onSelectDate={(d) => {
-                    setDate(d);
+                    setFilters({ ...DEFAULT_FILTERS, dateFrom: d, dateTo: d });
+                    setActiveSavedFilterId(null);
                     setCurrentView('timeline');
                   }}
                 />
@@ -360,7 +538,7 @@ function DiaryContent() {
               /* Timeline or Memory Box View */
               <>
                 {/* On This Day Throwback Banner */}
-                {currentView === 'timeline' && !search && !mood && !tag && !date && onThisDayMemory && (
+                {currentView === 'timeline' && !isAnyFilterActive(filters) && onThisDayMemory && (
                   <OnThisDayBanner
                     memory={onThisDayMemory}
                     onSelect={(m) => setSelectedEntry(m)}
@@ -396,18 +574,19 @@ function DiaryContent() {
                   )}
                 </div>
 
-                {/* Filter & Search Toolbar */}
+                {/* Filter & Custom Filters Toolbar */}
                 <FilterBar
-                  search={search}
-                  setSearch={setSearch}
-                  mood={mood}
-                  setMood={setMood}
-                  tag={tag}
-                  setTag={setTag}
-                  date={date}
-                  setDate={setDate}
+                  filters={filters}
+                  onChangeFilters={handleChangeFilters}
                   availableTags={availableTags}
+                  savedFilters={savedFilters}
+                  activeSavedFilterId={activeSavedFilterId}
+                  onApplySavedFilter={handleApplySavedFilter}
+                  onSaveCustomFilter={handleSaveCustomFilter}
+                  onDeleteSavedFilter={handleDeleteSavedFilter}
                   onClear={handleClearFilters}
+                  filteredCount={filteredEntries.length}
+                  totalCount={currentView === 'memorybox' ? favoriteCount : effectiveEntries.length}
                 />
 
                 {/* Entries Timeline List with Month Grouping & Vertical Track */}
@@ -450,7 +629,7 @@ function DiaryContent() {
                 ) : (
                   <EmptyState
                     type={
-                      (search || mood || tag || date) ? 'search' :
+                      isAnyFilterActive(filters) ? 'search' :
                       (currentView === 'memorybox') ? 'memorybox' : 'timeline'
                     }
                     onAction={handleNewEntry}
@@ -463,7 +642,7 @@ function DiaryContent() {
       </main>
 
       {/* Floating Action Button (Mobile) */}
-      {isAuthenticated && (
+      {effectiveAuth && (
         <button
           type="button"
           onClick={handleNewEntry}
@@ -495,13 +674,21 @@ function DiaryContent() {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        onOpenThemeStudio={() => setIsThemeStudioOpen(true)}
+        onOpenThemeStudio={() => openThemeStudio('gallery')}
+        onOpenWallpaper={() => openThemeStudio('wallpaper')}
         onDataChanged={loadEntries}
       />
 
       <ThemeStudioModal
         isOpen={isThemeStudioOpen}
+        initialTab={themeStudioTab}
         onClose={() => setIsThemeStudioOpen(false)}
+      />
+
+      <KeepsakeBookModal
+        isOpen={isKeepsakeBookOpen}
+        onClose={() => setIsKeepsakeBookOpen(false)}
+        entries={effectiveEntries}
       />
 
       <AuthModal
@@ -520,7 +707,7 @@ function DiaryContent() {
       />
 
       {/* Mobile Bottom Navigation Bar (< 640px) */}
-      {isAuthenticated && (
+      {effectiveAuth && (
         <nav className="mobile-bottom-nav" aria-label="Mobile Diary Navigation">
           <button
             type="button"
@@ -582,7 +769,8 @@ function DiaryContent() {
           </button>
         </nav>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

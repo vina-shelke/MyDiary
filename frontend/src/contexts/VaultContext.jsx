@@ -15,6 +15,13 @@ import {
   importVaultKey,
   generateMemorablePassphrase
 } from '../crypto/cryptoUtils';
+import {
+  isBiometricsAvailable,
+  hasRegisteredBiometrics,
+  registerBiometrics,
+  unlockWithBiometrics,
+  removeBiometrics
+} from '../utils/biometrics';
 
 const VaultContext = createContext(null);
 
@@ -248,6 +255,33 @@ export function VaultProvider({ children }) {
     return await autoUnlockVault(passphrase);
   };
 
+  // Biometric Quick Unlock (Touch ID / Face ID)
+  const unlockWithBiometric = async (userId) => {
+    const rawKeyHex = await unlockWithBiometrics(userId || currentUser?.id);
+    const unwrappedKey = await importVaultKey(rawKeyHex);
+    vaultKeyRef.current = unwrappedKey;
+    try {
+      const exported = await exportVaultKey(unwrappedKey);
+      sessionStorage.setItem(SESSION_VAULT_KEY, exported);
+    } catch (e) {
+      console.warn('Failed to save session key', e);
+    }
+    setVaultStatus('unlocked');
+    setHasKey(true);
+    resetInactivityTimer();
+    return true;
+  };
+
+  const enableBiometricUnlock = async (userId) => {
+    if (!vaultKeyRef.current) throw new Error('Vault must be unlocked first.');
+    const rawKeyHex = await exportVaultKey(vaultKeyRef.current);
+    return await registerBiometrics(userId || currentUser?.id, rawKeyHex);
+  };
+
+  const disableBiometricUnlock = (userId) => {
+    removeBiometrics(userId || currentUser?.id);
+  };
+
   // Rewrap vault key with a new recovery passphrase
   const rewrapVault = async (oldPassphrase, newPassphrase) => {
     if (!newPassphrase || newPassphrase.length < 8) {
@@ -297,7 +331,7 @@ export function VaultProvider({ children }) {
       throw new Error('Vault is locked. Cannot encrypt entry.');
     }
 
-    // Pack title, content, mood, tags, isFavorite, and sealedUntil into payload
+    // Pack title, content, mood, tags, isFavorite, sealedUntil, and waxSeal into payload
     const payload = {
       title: entryData.title || '',
       content: entryData.content || '',
@@ -305,7 +339,8 @@ export function VaultProvider({ children }) {
       tags: entryData.tags || [],
       isFavorite: !!entryData.isFavorite,
       entryDate: entryData.entryDate,
-      sealedUntil: entryData.sealedUntil || null
+      sealedUntil: entryData.sealedUntil || null,
+      waxSeal: entryData.waxSeal || null
     };
 
     const { ciphertext, nonce } = await encryptData(vaultKeyRef.current, payload);
@@ -346,6 +381,7 @@ export function VaultProvider({ children }) {
         tags: decrypted.tags || entry.tags || [],
         isFavorite: decrypted.isFavorite !== undefined ? decrypted.isFavorite : entry.isFavorite,
         sealedUntil: decrypted.sealedUntil || entry.sealedUntil || null,
+        waxSeal: decrypted.waxSeal || entry.waxSeal || null,
         isDecrypted: true
       };
     } catch (err) {
@@ -417,7 +453,8 @@ export function VaultProvider({ children }) {
             mood: entry.mood || null,
             tags: entry.tags || [],
             isFavorite: !!entry.isFavorite,
-            sealedUntil: entry.sealedUntil || null
+            sealedUntil: entry.sealedUntil || null,
+            waxSeal: entry.waxSeal || null
           });
 
           const updatePayload = {
@@ -461,7 +498,12 @@ export function VaultProvider({ children }) {
     decryptPhoto,
     encryptAttachment,
     decryptAttachment,
-    migratePlaintextEntries
+    migratePlaintextEntries,
+    unlockWithBiometric,
+    enableBiometricUnlock,
+    disableBiometricUnlock,
+    isBiometricsAvailable,
+    hasRegisteredBiometrics
   };
 
   return (

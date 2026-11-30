@@ -31,6 +31,9 @@ cleanup() {
   if [ -n "$FRONTEND_PID" ]; then
     kill "$FRONTEND_PID" 2>/dev/null || true
   fi
+  if [ -n "$STUDIO_PID" ]; then
+    kill "$STUDIO_PID" 2>/dev/null || true
+  fi
   exit 0
 }
 
@@ -63,11 +66,23 @@ else
   echo "[✓] Frontend started with PID $FRONTEND_PID"
 fi
 
+# 3. Start Visual UI Studio if not already running on port 5188
+if lsof -i :5188 >/dev/null 2>&1; then
+  echo "[✓] Visual Studio is already running on http://127.0.0.1:5188"
+else
+  echo "[i] Starting Visual Studio on http://127.0.0.1:5188..."
+  cd "$SCRIPT_DIR"
+  node tools/visual-editor/server.js --target http://127.0.0.1:5174 --port 5188 &
+  STUDIO_PID=$!
+  echo "[✓] Visual Studio started with PID $STUDIO_PID"
+fi
+
 echo ""
 echo "==========================================================="
-echo "  MyDiary is live!"
-echo "  URL:     http://localhost:5174"
-echo "  Backend: http://localhost:8080"
+echo "  All services are live!"
+echo "  Website:        http://127.0.0.1:5174"
+echo "  Visual Studio:  http://127.0.0.1:5188"
+echo "  Backend API:    http://127.0.0.1:8080"
 echo "  Press Ctrl+C to stop all servers."
 echo "==========================================================="
 

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo } from '
 import { api } from '../services/api';
 import { useAuth } from './AuthContext';
 import { getThemeById } from '../utils/themes';
+import { DEFAULT_WALLPAPER, normalizeWallpaper, resolveWallpaperVisuals } from '../utils/wallpapers';
 
 const ThemeContext = createContext(null);
 
@@ -18,6 +19,18 @@ export function ThemeProvider({ children }) {
 
   // Temporary preview theme (null when not previewing)
   const [previewTheme, setPreviewTheme] = useState(null);
+
+  // Wallpaper state
+  const [wallpaper, setWallpaperState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('mydiary_wallpaper');
+      return saved ? normalizeWallpaper(JSON.parse(saved)) : { ...DEFAULT_WALLPAPER };
+    } catch {
+      return { ...DEFAULT_WALLPAPER };
+    }
+  });
+  const [previewWallpaper, setPreviewWallpaper] = useState(null);
+  const [wallpaperStorageError, setWallpaperStorageError] = useState(null);
 
   // Accent color (keep accent color mode as it is!)
   const [accentColor, setAccentColorState] = useState(() => localStorage.getItem('mydiary_accent') || 'mauve');
@@ -41,6 +54,11 @@ export function ThemeProvider({ children }) {
   const effectiveThemeId = previewTheme || theme;
   const currentThemeObj = useMemo(() => getThemeById(effectiveThemeId), [effectiveThemeId]);
 
+  const effectiveWallpaper = useMemo(
+    () => normalizeWallpaper(previewWallpaper || wallpaper),
+    [previewWallpaper, wallpaper]
+  );
+
   // Apply attributes to DOM root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', effectiveThemeId);
@@ -53,7 +71,21 @@ export function ThemeProvider({ children }) {
     if (!previewTheme) {
       localStorage.setItem('mydiary_theme', theme);
     }
-  }, [effectiveThemeId, previewTheme, theme]);
+  }, [effectiveThemeId, previewTheme, theme, currentThemeObj]);
+
+  useEffect(() => {
+    const { active } = resolveWallpaperVisuals(effectiveWallpaper);
+    if (active) {
+      document.documentElement.setAttribute('data-has-wallpaper', 'true');
+      document.documentElement.setAttribute(
+        'data-wallpaper-glass',
+        effectiveWallpaper.glassCards ? 'true' : 'false'
+      );
+    } else {
+      document.documentElement.removeAttribute('data-has-wallpaper');
+      document.documentElement.removeAttribute('data-wallpaper-glass');
+    }
+  }, [effectiveWallpaper]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-accent', accentColor);
@@ -92,11 +124,47 @@ export function ThemeProvider({ children }) {
             if (pref.accentColor) setAccentColorState(pref.accentColor);
             if (pref.fontSize) setFontSizeState(pref.fontSize);
             if (pref.pageStyle) setPageStyleState(pref.pageStyle);
+            if (pref.wallpaperConfig) {
+              try {
+                const parsedWp = normalizeWallpaper(JSON.parse(pref.wallpaperConfig));
+                setWallpaperState(parsedWp);
+                localStorage.setItem('mydiary_wallpaper', JSON.stringify(parsedWp));
+              } catch {
+                // Ignore malformed backend wallpaper config
+              }
+            }
           }
         })
         .catch(err => console.error('Failed to load user preferences:', err.message));
     }
   }, [currentUser]);
+
+  const persistWallpaper = (nextWp) => {
+    const normalized = normalizeWallpaper(nextWp);
+    setWallpaperStorageError(null);
+    try {
+      localStorage.setItem('mydiary_wallpaper', JSON.stringify(normalized));
+    } catch {
+      setWallpaperStorageError('Browser storage limit reached for this wallpaper image. Try a smaller image.');
+      return false;
+    }
+    setWallpaperState(normalized);
+    setPreviewWallpaper(null);
+
+    if (currentUser) {
+      const serialized = JSON.stringify(normalized);
+      // Sync preset, URL, or reasonably sized wallpapers (< 500 KB) to backend preferences
+      const payloadWp = serialized.length <= 512_000 ? serialized : undefined;
+      api.updatePreferences({
+        theme,
+        accentColor,
+        fontSize,
+        pageStyle,
+        ...(payloadWp !== undefined ? { wallpaperConfig: payloadWp } : {})
+      }).catch(err => console.error('Failed to sync wallpaper to backend:', err.message));
+    }
+    return true;
+  };
 
   // Persist updates to backend if logged in
   const updatePreferences = async (updates) => {
@@ -140,6 +208,30 @@ export function ThemeProvider({ children }) {
     setPreviewTheme(null);
   };
 
+  const setWallpaper = (nextWp) => persistWallpaper(nextWp);
+
+  const updateWallpaper = (patch) => {
+    const merged = normalizeWallpaper({ ...wallpaper, ...patch });
+    return persistWallpaper(merged);
+  };
+
+  const resetWallpaper = () => persistWallpaper({ ...DEFAULT_WALLPAPER });
+
+  const startWallpaperPreview = (wp) => {
+    setPreviewWallpaper(normalizeWallpaper(wp));
+  };
+
+  const applyWallpaperPreview = () => {
+    if (previewWallpaper) {
+      persistWallpaper(previewWallpaper);
+      setPreviewWallpaper(null);
+    }
+  };
+
+  const cancelWallpaperPreview = () => {
+    setPreviewWallpaper(null);
+  };
+
   // Reset all personalization to original default
   const resetToDefault = () => {
     updatePreferences({
@@ -150,7 +242,9 @@ export function ThemeProvider({ children }) {
       fontFamily: 'cormorant',
       decorationsEnabled: true
     });
+    persistWallpaper({ ...DEFAULT_WALLPAPER });
     setPreviewTheme(null);
+    setPreviewWallpaper(null);
   };
 
   return (
@@ -159,6 +253,10 @@ export function ThemeProvider({ children }) {
       effectiveThemeId,
       currentThemeObj,
       previewTheme,
+      wallpaper,
+      previewWallpaper,
+      effectiveWallpaper,
+      wallpaperStorageError,
       accentColor,
       fontSize,
       pageStyle,
@@ -170,6 +268,12 @@ export function ThemeProvider({ children }) {
       setPageStyle: (p) => updatePreferences({ pageStyle: p }),
       setFontFamily: (f) => updatePreferences({ fontFamily: f }),
       setDecorationsEnabled: (d) => updatePreferences({ decorationsEnabled: d }),
+      setWallpaper,
+      updateWallpaper,
+      resetWallpaper,
+      startWallpaperPreview,
+      applyWallpaperPreview,
+      cancelWallpaperPreview,
       startPreview,
       applyPreview,
       cancelPreview,

@@ -1,15 +1,29 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useVault } from '../contexts/VaultContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { getWallpaperPresetById } from '../utils/wallpapers';
 import { api } from '../services/api';
 import {
   IconClose,
   IconDownload,
   IconUpload,
-  IconTrash
+  IconTrash,
+  IconFingerprint,
+  IconWallpaper,
+  IconPalette
 } from './Icons';
 
-export function SettingsModal({ isOpen, onClose, onDataChanged }) {
+export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudio, onOpenWallpaper }) {
   const { currentUser, deleteAccount } = useAuth();
+  const { wallpaper } = useTheme();
+  const {
+    isUnlocked,
+    isBiometricsAvailable,
+    hasRegisteredBiometrics,
+    enableBiometricUnlock,
+    disableBiometricUnlock
+  } = useVault();
 
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -17,6 +31,45 @@ export function SettingsModal({ isOpen, onClose, onDataChanged }) {
   const [deleteConfirmPassword, setDeleteConfirmPassword] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [bioSupported, setBioSupported] = useState(false);
+  const [bioActive, setBioActive] = useState(false);
+  const [bioStatusMsg, setBioStatusMsg] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      if (typeof isBiometricsAvailable === 'function') {
+        isBiometricsAvailable().then(avail => {
+          setBioSupported(!!avail);
+        });
+      }
+      if (currentUser?.id && typeof hasRegisteredBiometrics === 'function') {
+        setBioActive(hasRegisteredBiometrics(currentUser.id));
+      }
+      setBioStatusMsg('');
+    }
+  }, [isOpen, currentUser?.id, isBiometricsAvailable, hasRegisteredBiometrics]);
+
+  const handleToggleBiometrics = async () => {
+    if (!currentUser?.id) return;
+    setBioStatusMsg('');
+    try {
+      if (bioActive) {
+        disableBiometricUnlock(currentUser.id);
+        setBioActive(false);
+        setBioStatusMsg('Touch ID / Face ID quick unlock disabled.');
+      } else {
+        if (!isUnlocked) {
+          setBioStatusMsg('Please unlock your journal first before registering Touch ID / Face ID.');
+          return;
+        }
+        await enableBiometricUnlock(currentUser.id);
+        setBioActive(true);
+        setBioStatusMsg('Touch ID / Face ID successfully enabled for this device!');
+      }
+    } catch (err) {
+      setBioStatusMsg(`Biometrics setup notice: ${err.message}`);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -105,6 +158,49 @@ export function SettingsModal({ isOpen, onClose, onDataChanged }) {
           </button>
         </div>
 
+        {/* Section 0: Diary Wallpaper & Theme */}
+        <section style={{ marginBottom: '2rem', paddingBottom: '1.5rem', borderBottom: '1px solid var(--border-light)' }}>
+          <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <IconWallpaper size={18} /> Wallpaper &amp; Appearance
+          </h4>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: '1.6' }}>
+            {wallpaper?.type === 'preset'
+              ? `Current wallpaper: ${getWallpaperPresetById(wallpaper.presetId)?.name || 'Preset'} (${wallpaper.opacity}% opacity)`
+              : wallpaper?.type === 'custom'
+                ? `Current wallpaper: Custom image (${wallpaper.opacity}% opacity)`
+                : 'Personalize your journal background with scenic presets or upload your own photo.'}
+          </p>
+
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            {onOpenWallpaper && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenWallpaper();
+                }}
+                className="btn-secondary"
+                style={{ gap: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.85rem' }}
+              >
+                <IconWallpaper size={16} /> Choose Wallpaper
+              </button>
+            )}
+            {onOpenThemeStudio && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenThemeStudio();
+                }}
+                className="btn-secondary"
+                style={{ gap: '0.5rem', padding: '0.5rem 1rem', fontSize: '0.85rem' }}
+              >
+                <IconPalette size={16} /> Open Theme Studio
+              </button>
+            )}
+          </div>
+        </section>
+
         {/* Section 1: Backup & Restore */}
         <section style={{ marginBottom: '2rem' }}>
           <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
@@ -149,7 +245,48 @@ export function SettingsModal({ isOpen, onClose, onDataChanged }) {
           )}
         </section>
 
-        {/* Section 2: Account & Privacy */}
+        {/* Section 2: Biometric Quick-Unlock */}
+        <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+            <div>
+              <h4 style={{ fontSize: '1.15rem', marginBottom: '0.35rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <IconFingerprint size={18} /> Biometric Quick-Unlock
+              </h4>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, maxWidth: '380px', lineHeight: 1.5 }}>
+                {bioSupported
+                  ? 'Unlock your encrypted journal instantly with Touch ID, Face ID, or Windows Hello on this device.'
+                  : 'WebAuthn platform biometrics is not detected on this browser/hardware.'}
+              </p>
+            </div>
+            {bioSupported && (
+              <button
+                type="button"
+                onClick={handleToggleBiometrics}
+                className={bioActive ? 'btn-ghost' : 'btn-primary'}
+                style={{
+                  fontSize: '0.85rem',
+                  padding: '0.5rem 1rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: bioActive ? '1px solid var(--border-light)' : 'none'
+                }}
+              >
+                {bioActive ? 'Disable Biometrics' : 'Enable Touch ID / Face ID'}
+              </button>
+            )}
+          </div>
+          {bioStatusMsg && (
+            <p style={{
+              marginTop: '0.75rem',
+              fontSize: '0.825rem',
+              color: bioStatusMsg.includes('notice') ? '#B23B3B' : 'var(--accent-primary)',
+              fontWeight: 500
+            }}>
+              {bioStatusMsg}
+            </p>
+          )}
+        </section>
+
+        {/* Section 3: Account & Privacy */}
         {currentUser && (
           <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem' }}>
             <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)' }}>

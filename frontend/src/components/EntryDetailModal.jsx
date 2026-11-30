@@ -45,6 +45,10 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
   const diagramAttachments = allAttachments.filter(a => a.attachmentType === 'diagram');
   const sealed = isEntrySealed(entry);
 
+  const waxSealMatch = !entry.waxSeal && entry.content ? entry.content.match(/<!--waxSeal:(.*?)-->/) : null;
+  const effectiveWaxSeal = entry.waxSeal || (waxSealMatch ? waxSealMatch[1] : null);
+  const cleanContent = entry.content ? entry.content.replace(/<!--waxSeal:(.*?)-->\n?/, '').replace(/<!--sealedUntil:(.*?)-->\n?/, '') : '';
+
   return (
     <>
       <div className="modal-overlay modal-overlay-top" onClick={onClose}>
@@ -87,6 +91,15 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              {effectiveWaxSeal && (
+                <div
+                  className={`wax-seal wax-seal-${effectiveWaxSeal} wax-seal-sm`}
+                  title={`Artisanal Wax Seal (${effectiveWaxSeal})`}
+                  style={{ marginRight: '0.25rem', transform: 'rotate(-4deg)' }}
+                >
+                  <IconWaxSeal size={15} />
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => onToggleFavorite(entry.id)}
@@ -272,7 +285,7 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
             )}
 
             {/* Written Thoughts Body */}
-            {entry.content && (
+            {cleanContent && (
               <div style={{
                 fontSize: '1.05rem',
                 lineHeight: '1.8',
@@ -282,7 +295,7 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
                 fontFamily: 'var(--font-serif)',
                 marginBottom: '2rem'
               }}>
-                {entry.content}
+                {cleanContent}
               </div>
             )}
 

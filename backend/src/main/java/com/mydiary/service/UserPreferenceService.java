@@ -43,6 +43,8 @@ public class UserPreferenceService {
         if (request.getAccentColor() != null) pref.setAccentColor(request.getAccentColor());
         if (request.getFontSize() != null) pref.setFontSize(request.getFontSize());
         if (request.getPageStyle() != null) pref.setPageStyle(request.getPageStyle());
+        if (request.getWallpaperConfig() != null) pref.setWallpaperConfig(request.getWallpaperConfig());
+        if (request.getCustomFilters() != null) pref.setCustomFilters(request.getCustomFilters());
 
         UserPreference saved = userPreferenceRepository.save(pref);
         return AuthService.toPreferenceDto(saved);

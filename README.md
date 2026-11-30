@@ -75,6 +75,7 @@ The database `mydiary_db` is normalized with foreign keys and cascade rules:
 * Java 21 & Maven 3
 * Node.js 20+ & npm
 
+
 ### Database Initialization
 ```bash
 mysql -u root -e "CREATE DATABASE IF NOT EXISTS mydiary_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"

@@ -8,7 +8,9 @@ import {
   IconLogOut,
   IconUser,
   IconPalette,
-  IconFlower
+  IconWallpaper,
+  IconFlower,
+  IconBook
 } from './Icons';
 
 export function Header({
@@ -17,13 +19,17 @@ export function Header({
   onNewEntry,
   onOpenSettings,
   onOpenThemeStudio,
+  onOpenWallpaper,
+  onOpenKeepsakeBook,
   onOpenAuth,
   onOpenSetupVault,
   onOpenUnlockVault,
   favoriteCount = 0,
-  streak = 0
+  streak = 0,
+  isPreviewAuth = false
 }) {
   const { currentUser, isAuthenticated, logout } = useAuth();
+  const isAuthed = isAuthenticated || isPreviewAuth;
   const { vaultStatus, lockVault } = useVault();
 
   return (
@@ -61,7 +67,7 @@ export function Header({
         </div>
 
         {/* Sober Segmented Navigation Tabs (Desktop & Tablet) */}
-        {isAuthenticated && (
+        {isAuthed && (
           <nav className="segmented-control hide-on-mobile" aria-label="Diary navigation">
             <button
               type="button"
@@ -104,7 +110,7 @@ export function Header({
 
         {/* Right Actions */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          {isAuthenticated ? (
+          {isAuthed ? (
             <>
               {/* New Entry Button (Desktop & Tablet) */}
               <button
@@ -114,6 +120,26 @@ export function Header({
                 style={{ padding: '0.55rem 1.25rem', fontSize: '0.9rem' }}
               >
                 <IconPlus size={15} /> New Entry
+              </button>
+
+              {/* Keepsake Book Export */}
+              <button
+                type="button"
+                onClick={onOpenKeepsakeBook}
+                className="btn-ghost"
+                title="The Keepsake Press (Bound Book & PDF Export)"
+                aria-label="Keepsake Book Export"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  fontSize: '0.85rem',
+                  padding: '0.5rem 0.75rem',
+                  borderRadius: 'var(--radius-sm)'
+                }}
+              >
+                <IconBook size={18} />
+                <span className="hide-mobile show-lg">Book</span>
               </button>
 
               <button
@@ -134,6 +160,52 @@ export function Header({
                 <IconPalette size={18} />
                 <span className="hide-mobile show-lg">Themes</span>
               </button>
+
+              {onOpenWallpaper && (
+                <button
+                  type="button"
+                  onClick={onOpenWallpaper}
+                  className="btn-ghost"
+                  title="Diary Wallpapers & Custom Backgrounds"
+                  aria-label="Wallpaper"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    fontSize: '0.85rem',
+                    padding: '0.5rem 0.75rem',
+                    borderRadius: 'var(--radius-sm)'
+                  }}
+                >
+                  <IconWallpaper size={18} />
+                  <span className="hide-mobile show-lg">Wallpaper</span>
+                </button>
+              )}
+
+              {import.meta.env.DEV && (
+                <a
+                  href="http://127.0.0.1:5188"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-ghost"
+                  title="Open Antigravity Universal Visual Studio (Figma/Webflow Mode)"
+                  aria-label="Visual Studio"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    fontSize: '0.85rem',
+                    padding: '0.5rem 0.75rem',
+                    borderRadius: 'var(--radius-sm)',
+                    color: '#8b5cf6',
+                    fontWeight: 600,
+                    textDecoration: 'none'
+                  }}
+                >
+                  <span style={{ fontSize: '1rem', lineHeight: 1 }}>⇲</span>
+                  <span className="hide-mobile show-lg">Visual Studio</span>
+                </a>
+              )}
 
               <button
                 type="button"
@@ -157,7 +229,7 @@ export function Header({
                 borderLeft: '1px solid var(--border-light)'
               }}>
                 <span className="hide-mobile show-md" style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                  {currentUser.displayName}
+                  {currentUser?.displayName || 'Elena'}
                 </span>
                 <button
                   type="button"

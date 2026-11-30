@@ -26,8 +26,20 @@ import {
   IconMaximize,
   IconMinimize,
   IconWaxSeal,
-  IconShield
+  IconShield,
+  IconHeadphones,
+  IconVolume,
+  IconVolumeOff
 } from './Icons';
+
+const WAX_SEAL_OPTIONS = [
+  { id: 'ruby', label: 'Ruby Keepsake', color: '#B91C1C', text: '#FEF3C7', desc: 'Sacred or intimate memory' },
+  { id: 'sage', label: 'Emerald Sage', color: '#2E5624', text: '#ECFDF5', desc: 'Gratitude, nature & growth' },
+  { id: 'midnight', label: 'Midnight Blue', color: '#1E293B', text: '#E2E8F0', desc: 'Late night thoughts & dreams' },
+  { id: 'amber', label: 'Golden Amber', color: '#B45309', text: '#FFFBEB', desc: 'Milestone, achievement & joy' },
+  { id: 'rose', label: 'Dusty Rose', color: '#BE185D', text: '#FDF2F8', desc: 'Love, tenderness & soft moments' },
+  { id: 'terracotta', label: 'Terracotta', color: '#9A3412', text: '#FFF7ED', desc: 'Daily rhythm & grounded thought' }
+];
 
 const AVAILABLE_MOODS = [
   { id: 'happy', label: 'Happy', color: '#F59E0B' },
@@ -51,12 +63,14 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
   const [tagInput, setTagInput] = useState('');
 
   const [sealedUntil, setSealedUntil] = useState('');
+  const [waxSeal, setWaxSeal] = useState(entry?.waxSeal || null);
   const [isRuled, setIsRuled] = useState(pageStyle === 'lined');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentPrompt, setCurrentPrompt] = useState(null);
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [ambientSound, setAmbientSound] = useState('none');
   const [ambientVol, setAmbientVol] = useState(50);
+  const [isSoundMenuOpen, setIsSoundMenuOpen] = useState(false);
 
   // Existing attachments on entry
   const [existingAttachments, setExistingAttachments] = useState([]);
@@ -94,6 +108,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
         setTags(entry.tags || []);
         setExistingAttachments(entry.photos || []);
         setSealedUntil(entry.sealedUntil || '');
+        const waxSealMatch = !entry.waxSeal && entry.content ? entry.content.match(/<!--waxSeal:(.*?)-->/) : null;
+        setWaxSeal(entry.waxSeal || (waxSealMatch ? waxSealMatch[1] : null));
       } else {
         setEntryDate(getTodayString());
         setTitle('');
@@ -103,6 +119,7 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
         setTags([]);
         setExistingAttachments([]);
         setSealedUntil('');
+        setWaxSeal(null);
         if (!promptDismissed) {
           setCurrentPrompt(getDailyPrompt());
         }
@@ -366,7 +383,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
           mood: mood || null,
           tags,
           isFavorite,
-          sealedUntil: sealedUntil || null
+          sealedUntil: sealedUntil || null,
+          waxSeal: waxSeal || null
         });
 
         payload = {
@@ -382,6 +400,9 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
         };
       } else {
         let saveContent = content.trim();
+        if (waxSeal) {
+          saveContent = `<!--waxSeal:${waxSeal}-->\n` + saveContent;
+        }
         if (sealedUntil) {
           saveContent = `<!--sealedUntil:${sealedUntil}-->\n` + saveContent;
         }
@@ -507,7 +528,7 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.825rem' }}>
               <span style={{ color: 'var(--text-muted)' }}>Ambient:</span>
-              {['none', 'rain', 'cafe', 'fireplace'].map(s => (
+              {['none', 'rain', 'cafe', 'fireplace', 'vinyl', 'forest'].map(s => (
                 <button
                   key={s}
                   type="button"
@@ -866,6 +887,103 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
               <IconBook size={14} /> {isRuled ? 'Ruled Paper' : 'Blank Paper'}
             </button>
 
+            {/* Ambient Sound Sanctuary Quick Selector */}
+            <div style={{ position: 'relative', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setIsSoundMenuOpen(!isSoundMenuOpen)}
+                className="btn-ghost"
+                style={{
+                  fontSize: '0.825rem',
+                  gap: '0.4rem',
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid',
+                  borderColor: ambientSound !== 'none' ? 'var(--accent-primary)' : 'var(--border-light)',
+                  backgroundColor: ambientSound !== 'none' ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                  color: ambientSound !== 'none' ? 'var(--accent-primary)' : 'inherit',
+                  fontWeight: 500
+                }}
+                title="Writing Sound Sanctuary (Rain, Cafe, Fireplace, Vinyl, Forest)"
+              >
+                <IconHeadphones size={14} />
+                <span>Soundscape{ambientSound !== 'none' ? `: ${ambientSound}` : ''}</span>
+              </button>
+
+              {isSoundMenuOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    marginTop: '6px',
+                    zIndex: 200,
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border-light)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '0.75rem 1rem',
+                    boxShadow: 'var(--shadow-elevated)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.65rem',
+                    minWidth: '240px'
+                  }}
+                >
+                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Writing Sanctuary Sounds
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                    {[
+                      { id: 'none', label: 'Off' },
+                      { id: 'rain', label: '🌧️ Rain' },
+                      { id: 'cafe', label: '☕ Cafe' },
+                      { id: 'fireplace', label: '🔥 Fireplace' },
+                      { id: 'vinyl', label: '📻 Vinyl Tape' },
+                      { id: 'forest', label: '🌲 Forest Night' }
+                    ].map(snd => (
+                      <button
+                        key={snd.id}
+                        type="button"
+                        onClick={() => handleAmbientSoundChange(snd.id)}
+                        style={{
+                          padding: '0.3rem 0.5rem',
+                          fontSize: '0.78rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid',
+                          borderColor: ambientSound === snd.id ? 'var(--accent-primary)' : 'var(--border-light)',
+                          backgroundColor: ambientSound === snd.id ? 'var(--accent-tint)' : 'transparent',
+                          color: ambientSound === snd.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                          fontWeight: ambientSound === snd.id ? 600 : 400,
+                          textAlign: 'left',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {snd.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {ambientSound !== 'none' && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
+                      <IconVolume size={14} />
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={ambientVol}
+                        onChange={e => handleVolumeChange(Number(e.target.value))}
+                        style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
+                        title={`Volume: ${ambientVol}%`}
+                      />
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '28px' }}>
+                        {ambientVol}%
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setIsFullscreen(true)}
@@ -1088,6 +1206,74 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
               }}>
                 <span>{wordCount} words</span>
                 <span>{charCount} characters</span>
+              </div>
+            </div>
+
+            {/* Artisanal Wax Seal Palette */}
+            <div style={{
+              marginBottom: '1.25rem',
+              padding: '1rem 1.25rem',
+              backgroundColor: 'var(--bg-secondary)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <IconWaxSeal size={16} />
+                  <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Artisanal Wax Seal Stamp
+                  </span>
+                </div>
+                {waxSeal && (
+                  <button
+                    type="button"
+                    onClick={() => { setWaxSeal(null); setIsDirty(true); }}
+                    className="btn-ghost"
+                    style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '0.15rem 0.4rem' }}
+                  >
+                    Remove Seal
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.5rem' }}>
+                {WAX_SEAL_OPTIONS.map(seal => {
+                  const isSelected = waxSeal === seal.id;
+                  return (
+                    <button
+                      key={seal.id}
+                      type="button"
+                      onClick={() => {
+                        setWaxSeal(isSelected ? null : seal.id);
+                        setIsDirty(true);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.45rem 0.6rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1.5px solid',
+                        borderColor: isSelected ? 'var(--accent-primary)' : 'var(--border-light)',
+                        backgroundColor: isSelected ? 'var(--accent-tint)' : 'var(--bg-card)',
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <div
+                        className={`wax-seal wax-seal-${seal.id} wax-seal-sm`}
+                        style={{ width: '24px', height: '24px', flexShrink: 0 }}
+                      >
+                        <IconWaxSeal size={12} />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {seal.label}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

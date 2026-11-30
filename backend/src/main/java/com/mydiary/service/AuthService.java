@@ -143,12 +143,14 @@ public class AuthService {
     }
 
     public static PreferenceDto toPreferenceDto(UserPreference p) {
-        if (p == null) return new PreferenceDto("light", "mauve", "normal", "clean", null);
+        if (p == null) return new PreferenceDto("light", "mauve", "normal", "clean", null, null, null);
         return new PreferenceDto(
                 p.getTheme(),
                 p.getAccentColor(),
                 p.getFontSize(),
                 p.getPageStyle(),
+                p.getWallpaperConfig(),
+                p.getCustomFilters(),
                 p.getUpdatedAt()
         );
     }

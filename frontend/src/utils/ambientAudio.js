@@ -75,6 +75,10 @@ class AmbientAudioManager {
       this._startCafe();
     } else if (type === 'fireplace') {
       this._startFireplace();
+    } else if (type === 'vinyl') {
+      this._startVinyl();
+    } else if (type === 'forest') {
+      this._startForest();
     }
   }
 
@@ -209,6 +213,126 @@ class AmbientAudioManager {
         // Ignore node race conditions
       }
     }, 280);
+  }
+
+  _startVinyl() {
+    const buffer = this._createNoiseBuffer(6);
+    if (!buffer) return;
+
+    // Warm analog low-frequency tape warmth
+    const noiseSource = this.ctx.createBufferSource();
+    noiseSource.buffer = buffer;
+    noiseSource.loop = true;
+
+    const lowpass = this.ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.setValueAtTime(320, this.ctx.currentTime);
+
+    const warmGain = this.ctx.createGain();
+    warmGain.gain.setValueAtTime(0.45, this.ctx.currentTime);
+
+    noiseSource.connect(lowpass);
+    lowpass.connect(warmGain);
+    warmGain.connect(this.masterGain);
+
+    noiseSource.start();
+    this.activeNodes.push(noiseSource, lowpass, warmGain);
+
+    // Subtle high-frequency vinyl needle hiss
+    const hissSource = this.ctx.createBufferSource();
+    hissSource.buffer = buffer;
+    hissSource.loop = true;
+
+    const highpass = this.ctx.createBiquadFilter();
+    highpass.type = 'bandpass';
+    highpass.frequency.setValueAtTime(3500, this.ctx.currentTime);
+    highpass.Q.setValueAtTime(0.8, this.ctx.currentTime);
+
+    const hissGain = this.ctx.createGain();
+    hissGain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+
+    hissSource.connect(highpass);
+    highpass.connect(hissGain);
+    hissGain.connect(this.masterGain);
+
+    hissSource.start();
+    this.activeNodes.push(hissSource, highpass, hissGain);
+
+    // Occasional gentle vinyl crackle / pop
+    this.intervalId = setInterval(() => {
+      if (!this.isPlayingState || this.currentType !== 'vinyl') return;
+      if (Math.random() > 0.5) return;
+
+      try {
+        const now = this.ctx.currentTime;
+        const clickDuration = 0.003 + Math.random() * 0.005;
+        const clickOsc = this.ctx.createOscillator();
+        const clickGain = this.ctx.createGain();
+
+        clickOsc.type = 'sawtooth';
+        clickOsc.frequency.setValueAtTime(1200 + Math.random() * 2500, now);
+        clickGain.gain.setValueAtTime(0.02 * Math.random(), now);
+        clickGain.gain.exponentialRampToValueAtTime(0.0001, now + clickDuration);
+
+        clickOsc.connect(clickGain);
+        clickGain.connect(this.masterGain);
+
+        clickOsc.start(now);
+        clickOsc.stop(now + clickDuration);
+      } catch (e) {
+        // Ignore node race conditions
+      }
+    }, 220);
+  }
+
+  _startForest() {
+    const buffer = this._createNoiseBuffer(7);
+    if (!buffer) return;
+
+    // Night wind rustling gently through leaves
+    const windSource = this.ctx.createBufferSource();
+    windSource.buffer = buffer;
+    windSource.loop = true;
+
+    const windFilter = this.ctx.createBiquadFilter();
+    windFilter.type = 'lowpass';
+    windFilter.frequency.setValueAtTime(450, this.ctx.currentTime);
+
+    const windGain = this.ctx.createGain();
+    windGain.gain.setValueAtTime(0.55, this.ctx.currentTime);
+
+    windSource.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(this.masterGain);
+
+    windSource.start();
+    this.activeNodes.push(windSource, windFilter, windGain);
+
+    // Gentle night crickets in the distance
+    this.intervalId = setInterval(() => {
+      if (!this.isPlayingState || this.currentType !== 'forest') return;
+      if (Math.random() > 0.4) return;
+
+      try {
+        const now = this.ctx.currentTime;
+        const cricketOsc = this.ctx.createOscillator();
+        const cricketGain = this.ctx.createGain();
+
+        cricketOsc.type = 'sine';
+        cricketOsc.frequency.setValueAtTime(4600 + Math.random() * 400, now);
+
+        cricketGain.gain.setValueAtTime(0.008, now);
+        cricketGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+
+        cricketOsc.connect(cricketGain);
+        cricketGain.connect(this.masterGain);
+
+        cricketOsc.start(now);
+        cricketOsc.stop(now + 0.07);
+      } catch (e) {
+        // Ignore node race conditions
+      }
+    }, 380);
   }
 
   stop() {

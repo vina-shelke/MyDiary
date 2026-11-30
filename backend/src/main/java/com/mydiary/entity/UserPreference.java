@@ -27,6 +27,12 @@ public class UserPreference {
     @Column(name = "page_style", nullable = false)
     private String pageStyle = "clean";
 
+    @Column(name = "wallpaper_config", columnDefinition = "LONGTEXT")
+    private String wallpaperConfig;
+
+    @Column(name = "custom_filters", columnDefinition = "LONGTEXT")
+    private String customFilters;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -60,6 +66,12 @@ public class UserPreference {
 
     public String getPageStyle() { return pageStyle; }
     public void setPageStyle(String pageStyle) { this.pageStyle = pageStyle; }
+
+    public String getWallpaperConfig() { return wallpaperConfig; }
+    public void setWallpaperConfig(String wallpaperConfig) { this.wallpaperConfig = wallpaperConfig; }
+
+    public String getCustomFilters() { return customFilters; }
+    public void setCustomFilters(String customFilters) { this.customFilters = customFilters; }
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }

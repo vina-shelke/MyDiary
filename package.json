@@ -1,0 +1,10 @@
+{
+  "name": "mydiary",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "visual-editor": "node tools/visual-editor/server.js --target http://127.0.0.1:5174 --port 5188",
+    "dev": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build"
+  }
+}

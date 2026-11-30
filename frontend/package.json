@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "visual-editor": "node ../tools/visual-editor/server.js --target http://127.0.0.1:5174 --port 5188",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"

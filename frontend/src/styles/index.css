@@ -1,3 +1,4 @@
+@import './custom-visual-edits.css';
 @import './theme.css';
 @import './themes.css';
 
@@ -579,7 +580,7 @@ input:focus, textarea:focus, select:focus {
   z-index: 5;
 }
 
-/* Time Capsule Wax Seal Badge */
+/* Time Capsule & Keepsake Wax Seal Badges */
 .wax-seal {
   width: 50px;
   height: 50px;
@@ -592,7 +593,59 @@ input:focus, textarea:focus, select:focus {
   box-shadow: 0 4px 14px rgba(153, 27, 27, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.4);
   position: relative;
   flex-shrink: 0;
-  border: 2px solid rgba(254, 243, 199, 0.2);
+  border: 2px solid rgba(254, 243, 199, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wax-seal-ruby {
+  background: radial-gradient(circle at 35% 35%, #B91C1C, #881337 70%, #4C0519);
+  color: #FEF3C7;
+  box-shadow: 0 4px 14px rgba(136, 19, 55, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wax-seal-sage {
+  background: radial-gradient(circle at 35% 35%, #4D7C0F, #2E5624 70%, #143511);
+  color: #ECFDF5;
+  box-shadow: 0 4px 14px rgba(46, 86, 36, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wax-seal-midnight {
+  background: radial-gradient(circle at 35% 35%, #2563EB, #1E293B 70%, #0F172A);
+  color: #E2E8F0;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wax-seal-amber {
+  background: radial-gradient(circle at 35% 35%, #F59E0B, #B45309 70%, #78350F);
+  color: #FFFBEB;
+  box-shadow: 0 4px 14px rgba(180, 83, 9, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wax-seal-rose {
+  background: radial-gradient(circle at 35% 35%, #FB7185, #BE185D 70%, #701A75);
+  color: #FDF2F8;
+  box-shadow: 0 4px 14px rgba(190, 24, 93, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wax-seal-terracotta {
+  background: radial-gradient(circle at 35% 35%, #EA580C, #9A3412 70%, #60210A);
+  color: #FFF7ED;
+  box-shadow: 0 4px 14px rgba(154, 52, 18, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wax-seal-sm {
+  width: 32px;
+  height: 32px;
+}
+
+.wax-seal-md {
+  width: 42px;
+  height: 42px;
+}
+
+.wax-seal-lg {
+  width: 54px;
+  height: 54px;
 }
 
 /* Vertical Timeline Track */
@@ -701,4 +754,126 @@ input:focus, textarea:focus, select:focus {
 
 .ink-drop-anim {
   animation: inkDropPop 350ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Classical Literary Drop-Cap in Book Mode */
+.book-entry-content::first-letter {
+  font-size: 3.2rem;
+  float: left;
+  line-height: 0.8;
+  margin-right: 0.5rem;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  color: #1C1917;
+}
+
+/* ==========================================================================
+   Diary Wallpaper Layer & Frosted Glass Surfaces
+   ========================================================================== */
+.mydiary-wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mydiary-wallpaper-image,
+.mydiary-wallpaper-scrim {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--transition-normal), filter var(--transition-normal);
+}
+
+[data-has-wallpaper="true"][data-wallpaper-glass="true"] header,
+[data-has-wallpaper="true"][data-wallpaper-glass="true"] .filter-bar-card {
+  background-color: color-mix(in srgb, var(--bg-card) 84%, transparent) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-has-wallpaper="true"][data-wallpaper-glass="true"] .notebook-page:not(.modal-content) {
+  background-color: color-mix(in srgb, var(--paper) 86%, transparent) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+[data-has-wallpaper="true"][data-wallpaper-glass="true"] .timeline-month-header {
+  background-color: color-mix(in srgb, var(--bg-primary) 78%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: var(--radius-sm);
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+/* Print Styles for Keepsake Book & Memoir Engine */
+@media print {
+  .mydiary-wallpaper-layer {
+    display: none !important;
+  }
+
+  body, html {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    font-size: 11pt !important;
+    height: auto !important;
+  }
+
+  /* Hide app chrome, navigation, headers, and buttons */
+  header,
+  .no-print,
+  .bottom-nav-bar,
+  .fab-new-entry,
+  .segmented-control,
+  button,
+  .btn-primary,
+  .btn-ghost,
+  .btn-secondary {
+    display: none !important;
+  }
+
+  .modal-overlay {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    z-index: auto !important;
+  }
+
+  .modal-content {
+    max-width: 100% !important;
+    width: 100% !important;
+    height: auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .keepsake-book-wrapper {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    background: #FFFFFF !important;
+  }
+
+  .book-page {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .page-break,
+  .book-cover {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  @page {
+    margin: 1.5cm;
+    size: auto;
+  }
 }

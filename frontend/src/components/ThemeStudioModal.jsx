@@ -1,7 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { THEMES, THEME_CATEGORIES, FONT_FAMILIES, getThemeById } from '../utils/themes';
-import { IconClose, IconSearch, IconSun, IconMoon, IconCheck } from './Icons';
+import {
+  WALLPAPER_PRESETS,
+  WALLPAPER_CATEGORIES,
+  compressWallpaperImage
+} from '../utils/wallpapers';
+import {
+  IconClose,
+  IconSearch,
+  IconSun,
+  IconMoon,
+  IconCheck,
+  IconUpload,
+  IconLink,
+  IconWallpaper
+} from './Icons';
 
 const ACCENTS = [
   { id: 'mauve', label: 'Dusty Mauve', color: '#946F7A' },
@@ -24,11 +38,13 @@ const PAGE_STYLES = [
   { id: 'grid', label: 'Delicate Grid' }
 ];
 
-export function ThemeStudioModal({ isOpen, onClose }) {
+export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
   const {
     theme,
     currentThemeObj,
     previewTheme,
+    wallpaper,
+    wallpaperStorageError,
     accentColor,
     fontSize,
     pageStyle,
@@ -40,18 +56,34 @@ export function ThemeStudioModal({ isOpen, onClose }) {
     setPageStyle,
     setFontFamily,
     setDecorationsEnabled,
+    setWallpaper,
+    updateWallpaper,
+    resetWallpaper,
     startPreview,
     applyPreview,
     cancelPreview,
     resetToDefault
   } = useTheme();
 
-  // Navigation tab in modal: 'gallery' | 'customize'
-  const [activeTab, setActiveTab] = useState('gallery');
+  // Navigation tab in modal: 'gallery' | 'wallpaper' | 'customize'
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  // Sync activeTab when modal opens with a specific initialTab
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   // Filter & search states
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Wallpaper states
+  const [wallpaperCategory, setWallpaperCategory] = useState('all');
+  const [customUrlInput, setCustomUrlInput] = useState('');
+  const [wallpaperStatus, setWallpaperStatus] = useState('');
+  const [uploadingWallpaper, setUploadingWallpaper] = useState(false);
 
   if (!isOpen) return null;
 
@@ -66,6 +98,11 @@ export function ThemeStudioModal({ isOpen, onClose }) {
     return matchesCategory && matchesQuery;
   });
 
+  // Filter wallpaper presets
+  const filteredWallpapers = WALLPAPER_PRESETS.filter(wp => {
+    return wallpaperCategory === 'all' || wp.category === wallpaperCategory;
+  });
+
   const handleApplyTheme = (themeId) => {
     setTheme(themeId);
     onClose();
@@ -78,6 +115,67 @@ export function ThemeStudioModal({ isOpen, onClose }) {
   const handleLiveDemoInDiary = (themeId) => {
     startPreview(themeId);
     onClose();
+  };
+
+  const handleSelectPresetWallpaper = (preset) => {
+    setWallpaperStatus('');
+    setWallpaper({
+      ...wallpaper,
+      type: 'preset',
+      presetId: preset.id,
+      opacity: preset.defaultOpacity ?? 80,
+      fit: preset.backgroundRepeat === 'repeat' ? 'tile' : 'cover'
+    });
+  };
+
+  const handleWallpaperUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingWallpaper(true);
+    setWallpaperStatus('');
+    try {
+      const dataUrl = await compressWallpaperImage(file);
+      const ok = setWallpaper({
+        ...wallpaper,
+        type: 'custom',
+        presetId: null,
+        customUrl: dataUrl,
+        opacity: wallpaper.type === 'none' ? 80 : wallpaper.opacity,
+        fit: 'cover'
+      });
+      if (ok) {
+        setWallpaperStatus(`Applied custom wallpaper from "${file.name}".`);
+      }
+    } catch (err) {
+      setWallpaperStatus(err.message || 'Failed to load wallpaper image.');
+    } finally {
+      setUploadingWallpaper(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleApplyCustomUrl = (e) => {
+    e.preventDefault();
+    const trimmed = customUrlInput.trim();
+    if (!trimmed) {
+      setWallpaperStatus('Please enter an image URL first.');
+      return;
+    }
+    if (!/^https?:\/\/|^data:image\//i.test(trimmed)) {
+      setWallpaperStatus('Please enter a valid http(s):// image URL.');
+      return;
+    }
+    setWallpaperStatus('');
+    setWallpaper({
+      ...wallpaper,
+      type: 'custom',
+      presetId: null,
+      customUrl: trimmed,
+      opacity: wallpaper.type === 'none' ? 80 : wallpaper.opacity,
+      fit: 'cover'
+    });
+    setCustomUrlInput('');
+    setWallpaperStatus('Custom image URL wallpaper applied!');
   };
 
   const isDarkMode = currentThemeObj?.isDark || theme === 'dark-academia' || theme === 'dark';
@@ -112,27 +210,29 @@ export function ThemeStudioModal({ isOpen, onClose }) {
         }}>
           <div>
             <h2 style={{ fontSize: 'clamp(1.2rem, 3.5vw, 1.45rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-              MyDiary Theme Studio
+              MyDiary Theme &amp; Wallpaper Studio
             </h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
-              Transform your personal journal with 20 distinct aesthetic identities & custom styling
+              Transform your personal journal with 20 themes, scenic wallpapers &amp; custom styling
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            {/* Gallery vs Customization Tabs */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            {/* Gallery vs Wallpapers vs Customization Tabs */}
             <div style={{
               display: 'flex',
+              flexWrap: 'wrap',
               backgroundColor: 'var(--bg-card)',
               borderRadius: 'var(--radius-md)',
               padding: '0.25rem',
-              border: '1px solid var(--border-subtle)'
+              border: '1px solid var(--border-subtle)',
+              gap: '0.15rem'
             }}>
               <button
                 type="button"
                 onClick={() => setActiveTab('gallery')}
                 style={{
-                  padding: '0.4rem 0.95rem',
+                  padding: '0.4rem 0.9rem',
                   fontSize: '0.825rem',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: activeTab === 'gallery' ? 'var(--accent-primary)' : 'transparent',
@@ -147,9 +247,30 @@ export function ThemeStudioModal({ isOpen, onClose }) {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab('wallpaper')}
+                style={{
+                  padding: '0.4rem 0.9rem',
+                  fontSize: '0.825rem',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: activeTab === 'wallpaper' ? 'var(--accent-primary)' : 'transparent',
+                  color: activeTab === 'wallpaper' ? 'var(--accent-text)' : 'var(--text-secondary)',
+                  fontWeight: activeTab === 'wallpaper' ? 600 : 400,
+                  border: 'none',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <IconWallpaper size={14} />
+                <span>Wallpapers</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('customize')}
                 style={{
-                  padding: '0.4rem 0.95rem',
+                  padding: '0.4rem 0.9rem',
                   fontSize: '0.825rem',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: activeTab === 'customize' ? 'var(--accent-primary)' : 'transparent',
@@ -160,7 +281,7 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                   transition: 'all 0.15s ease'
                 }}
               >
-                Appearance & Personalization
+                Appearance
               </button>
             </div>
 
@@ -714,6 +835,440 @@ export function ThemeStudioModal({ isOpen, onClose }) {
                 >
                   Reset to Original Defaults
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 3: Diary Wallpapers */}
+        {activeTab === 'wallpaper' && (
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            {/* Category Toolbar & Custom Upload */}
+            <div style={{
+              padding: 'clamp(0.75rem, 2vw, 0.95rem) clamp(1rem, 3vw, 1.75rem)',
+              borderBottom: '1px solid var(--border-light)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+              backgroundColor: 'var(--bg-card)',
+              flexShrink: 0
+            }}>
+              <div style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0.65rem',
+                alignItems: 'center',
+                justifyContent: 'space-between'
+              }}>
+                {/* Category Pills */}
+                <div className="touch-scroll-x" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', maxWidth: '100%' }}>
+                  {WALLPAPER_CATEGORIES.map(cat => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setWallpaperCategory(cat.id)}
+                      style={{
+                        padding: '0.3rem 0.75rem',
+                        fontSize: '0.82rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid',
+                        borderColor: wallpaperCategory === cat.id ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                        backgroundColor: wallpaperCategory === cat.id ? 'var(--accent-tint)' : 'transparent',
+                        color: wallpaperCategory === cat.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        fontWeight: wallpaperCategory === cat.id ? 600 : 400,
+                        cursor: 'pointer',
+                        flexShrink: 0
+                      }}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Upload & Reset Actions */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <label
+                    className="btn-secondary"
+                    style={{ padding: '0.38rem 0.85rem', fontSize: '0.8rem', cursor: 'pointer', gap: '0.4rem' }}
+                  >
+                    <IconUpload size={14} />
+                    <span>{uploadingWallpaper ? 'Loading...' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={handleWallpaperUpload}
+                      disabled={uploadingWallpaper}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+
+                  {wallpaper.type !== 'none' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetWallpaper();
+                        setWallpaperStatus('Wallpaper cleared.');
+                      }}
+                      className="btn-ghost"
+                      style={{ padding: '0.38rem 0.75rem', fontSize: '0.8rem' }}
+                    >
+                      Remove Wallpaper
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Paste Custom Image URL */}
+              <form onSubmit={handleApplyCustomUrl} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  flex: '1 1 240px',
+                  backgroundColor: 'var(--bg-secondary)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.32rem 0.7rem',
+                  border: '1px solid var(--border-light)'
+                }}>
+                  <IconLink size={14} className="text-muted" />
+                  <input
+                    type="url"
+                    value={customUrlInput}
+                    onChange={e => setCustomUrlInput(e.target.value)}
+                    placeholder="Or paste an image URL (https://...) as custom wallpaper"
+                    style={{
+                      border: 'none',
+                      outline: 'none',
+                      padding: 0,
+                      fontSize: '0.82rem',
+                      backgroundColor: 'transparent',
+                      width: '100%',
+                      boxShadow: 'none'
+                    }}
+                  />
+                </div>
+                <button type="submit" className="btn-secondary" style={{ padding: '0.38rem 0.85rem', fontSize: '0.8rem' }}>
+                  Apply URL
+                </button>
+              </form>
+
+              {(wallpaperStatus || wallpaperStorageError) && (
+                <div style={{
+                  fontSize: '0.78rem',
+                  fontWeight: 500,
+                  color: (wallpaperStorageError || wallpaperStatus.includes('Please') || wallpaperStatus.includes('Failed'))
+                    ? '#B23B3B'
+                    : 'var(--accent-primary)'
+                }}>
+                  {wallpaperStorageError || wallpaperStatus}
+                </div>
+              )}
+            </div>
+
+            {/* Scrollable Body: Tuning Controls + Preset Grid */}
+            <div style={{
+              flex: 1,
+              minHeight: 0,
+              overflowY: 'auto',
+              padding: 'clamp(1rem, 2.5vw, 1.75rem)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1.35rem'
+            }}>
+              {/* Live Fine-Tuning Bar (active whenever a wallpaper is selected) */}
+              {wallpaper.type !== 'none' && (
+                <div style={{
+                  backgroundColor: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-light)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1rem 1.15rem',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                  gap: '1rem',
+                  alignItems: 'center'
+                }}>
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                      <span>Opacity</span>
+                      <span>{wallpaper.opacity}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="10"
+                      max="100"
+                      value={wallpaper.opacity}
+                      onChange={e => updateWallpaper({ opacity: Number(e.target.value) })}
+                      style={{ width: '100%', padding: 0, accentColor: 'var(--accent-primary)' }}
+                    />
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                      <span>Soft Blur</span>
+                      <span>{wallpaper.blur}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="20"
+                      value={wallpaper.blur}
+                      onChange={e => updateWallpaper({ blur: Number(e.target.value) })}
+                      style={{ width: '100%', padding: 0, accentColor: 'var(--accent-primary)' }}
+                    />
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                      <span>Contrast Dim</span>
+                      <span>{wallpaper.dim}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="70"
+                      value={wallpaper.dim}
+                      onChange={e => updateWallpaper({ dim: Number(e.target.value) })}
+                      style={{ width: '100%', padding: 0, accentColor: 'var(--accent-primary)' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      Display Fit
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.3rem' }}>
+                      {['cover', 'contain', 'tile'].map(fitMode => (
+                        <button
+                          key={fitMode}
+                          type="button"
+                          onClick={() => updateWallpaper({ fit: fitMode })}
+                          style={{
+                            flex: 1,
+                            padding: '0.24rem 0.45rem',
+                            fontSize: '0.74rem',
+                            textTransform: 'capitalize',
+                            borderRadius: 'var(--radius-xs)',
+                            border: '1px solid',
+                            borderColor: wallpaper.fit === fitMode ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                            backgroundColor: wallpaper.fit === fitMode ? 'var(--accent-tint)' : 'var(--bg-card)',
+                            color: wallpaper.fit === fitMode ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                            fontWeight: wallpaper.fit === fitMode ? 600 : 400
+                          }}
+                        >
+                          {fitMode}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 500,
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer'
+                  }}>
+                    <input
+                      type="checkbox"
+                      checked={wallpaper.glassCards}
+                      onChange={e => updateWallpaper({ glassCards: e.target.checked })}
+                      style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                    />
+                    <span>Frosted Glass Cards</span>
+                  </label>
+                </div>
+              )}
+
+              {/* Wallpapers Grid */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
+                gap: '1.1rem',
+                alignContent: 'start'
+              }}>
+                {/* Option 0: No Wallpaper (Theme Default) */}
+                {wallpaperCategory === 'all' && (
+                  <div
+                    onClick={() => resetWallpaper()}
+                    style={{
+                      border: '2px solid',
+                      borderColor: wallpaper.type === 'none' ? 'var(--accent-primary)' : 'var(--border-light)',
+                      borderRadius: 'var(--radius-lg)',
+                      overflow: 'hidden',
+                      backgroundColor: 'var(--bg-card)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      boxShadow: wallpaper.type === 'none' ? 'var(--shadow-elevated)' : 'var(--shadow-card)',
+                      transition: 'all var(--transition-normal)'
+                    }}
+                  >
+                    <div style={{
+                      height: '132px',
+                      backgroundColor: 'var(--bg-primary)',
+                      backgroundImage: 'var(--mood-atmosphere)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderBottom: '1px solid var(--border-light)',
+                      position: 'relative'
+                    }}>
+                      <span style={{
+                        fontSize: '0.8rem',
+                        fontWeight: 500,
+                        color: 'var(--text-muted)',
+                        padding: '0.3rem 0.7rem',
+                        borderRadius: 'var(--radius-pill)',
+                        backgroundColor: 'var(--bg-card)',
+                        border: '1px solid var(--border-light)'
+                      }}>
+                        Clean Theme Canvas
+                      </span>
+                    </div>
+                    <div style={{ padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                          None (Default)
+                        </span>
+                        {wallpaper.type === 'none' && (
+                          <span style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            backgroundColor: 'var(--accent-primary)',
+                            color: 'var(--accent-text)',
+                            padding: '0.12rem 0.5rem',
+                            borderRadius: '10px'
+                          }}>
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
+                        Use your active theme&apos;s clean background and mood atmosphere glow.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Custom Uploaded/URL Wallpaper Card (if currently active) */}
+                {wallpaper.type === 'custom' && wallpaper.customUrl && (
+                  <div
+                    style={{
+                      border: '2px solid var(--accent-primary)',
+                      borderRadius: 'var(--radius-lg)',
+                      overflow: 'hidden',
+                      backgroundColor: 'var(--bg-card)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      boxShadow: 'var(--shadow-elevated)'
+                    }}
+                  >
+                    <div style={{
+                      height: '132px',
+                      backgroundColor: 'var(--bg-secondary)',
+                      backgroundImage: `url("${wallpaper.customUrl}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      borderBottom: '1px solid var(--border-light)'
+                    }} />
+                    <div style={{ padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                          Custom Image
+                        </span>
+                        <span style={{
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          backgroundColor: 'var(--accent-primary)',
+                          color: 'var(--accent-text)',
+                          padding: '0.12rem 0.5rem',
+                          borderRadius: '10px'
+                        }}>
+                          Active
+                        </span>
+                      </div>
+                      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
+                        Your uploaded or linked personal wallpaper. Adjust opacity &amp; blur above.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Curated Scenic & Artistic Presets */}
+                {filteredWallpapers.map(preset => {
+                  const isActive = wallpaper.type === 'preset' && wallpaper.presetId === preset.id;
+                  return (
+                    <div
+                      key={preset.id}
+                      onClick={() => handleSelectPresetWallpaper(preset)}
+                      style={{
+                        border: '2px solid',
+                        borderColor: isActive ? 'var(--accent-primary)' : 'var(--border-light)',
+                        borderRadius: 'var(--radius-lg)',
+                        overflow: 'hidden',
+                        backgroundColor: 'var(--bg-card)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        boxShadow: isActive ? 'var(--shadow-elevated)' : 'var(--shadow-card)',
+                        transition: 'all var(--transition-normal)'
+                      }}
+                    >
+                      <div style={{
+                        height: '132px',
+                        backgroundColor: 'var(--bg-primary)',
+                        backgroundImage: preset.backgroundImage,
+                        backgroundSize: preset.backgroundSize,
+                        backgroundPosition: preset.backgroundPosition,
+                        backgroundRepeat: preset.backgroundRepeat,
+                        borderBottom: '1px solid var(--border-light)',
+                        position: 'relative'
+                      }}>
+                        <span style={{
+                          position: 'absolute',
+                          top: '0.55rem',
+                          right: '0.55rem',
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em',
+                          padding: '0.15rem 0.48rem',
+                          borderRadius: 'var(--radius-pill)',
+                          backgroundColor: 'rgba(0, 0, 0, 0.45)',
+                          color: '#FFFFFF',
+                          backdropFilter: 'blur(4px)'
+                        }}>
+                          {preset.tone}
+                        </span>
+                      </div>
+                      <div style={{ padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                          <span style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                            {preset.name}
+                          </span>
+                          {isActive && (
+                            <span style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              backgroundColor: 'var(--accent-primary)',
+                              color: 'var(--accent-text)',
+                              padding: '0.12rem 0.5rem',
+                              borderRadius: '10px',
+                              flexShrink: 0
+                            }}>
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
+                          {preset.description}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

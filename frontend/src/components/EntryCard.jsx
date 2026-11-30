@@ -37,6 +37,10 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
   const moodColor = entry.mood ? `var(--mood-${entry.mood})` : 'var(--accent-primary)';
   const moodEmoji = entry.mood ? (MOOD_EMOJIS[entry.mood] || '•') : null;
 
+  const waxSealMatch = !entry.waxSeal && entry.content ? entry.content.match(/<!--waxSeal:(.*?)-->/) : null;
+  const effectiveWaxSeal = entry.waxSeal || (waxSealMatch ? waxSealMatch[1] : null);
+  const cleanContent = entry.content ? entry.content.replace(/<!--waxSeal:(.*?)-->\n?/, '').replace(/<!--sealedUntil:(.*?)-->\n?/, '') : '';
+
   return (
     <div style={{
       position: 'relative',
@@ -187,23 +191,34 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleFavorite(entry.id);
-                }}
-                className="btn-ghost"
-                title={entry.isFavorite ? "Remove from Memory Box" : "Save to Memory Box"}
-                style={{
-                  padding: '0.25rem',
-                  borderRadius: 'var(--radius-pill)',
-                  color: entry.isFavorite ? 'var(--accent-primary)' : 'var(--text-faint)',
-                  transition: 'transform var(--transition-fast)'
-                }}
-              >
-                <IconStar size={17} filled={entry.isFavorite} />
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                {effectiveWaxSeal && (
+                  <div
+                    className={`wax-seal wax-seal-${effectiveWaxSeal} wax-seal-sm`}
+                    title={`Artisanal Wax Seal (${effectiveWaxSeal})`}
+                    style={{ transform: 'rotate(-5deg)', boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}
+                  >
+                    <IconWaxSeal size={15} />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleFavorite(entry.id);
+                  }}
+                  className="btn-ghost"
+                  title={entry.isFavorite ? "Remove from Memory Box" : "Save to Memory Box"}
+                  style={{
+                    padding: '0.25rem',
+                    borderRadius: 'var(--radius-pill)',
+                    color: entry.isFavorite ? 'var(--accent-primary)' : 'var(--text-faint)',
+                    transition: 'transform var(--transition-fast)'
+                  }}
+                >
+                  <IconStar size={17} filled={entry.isFavorite} />
+                </button>
+              </div>
             </div>
 
             {/* Entry Title: Handwritten font with gentle prompt fallback */}
@@ -259,7 +274,7 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                 overflow: 'hidden',
                 textOverflow: 'ellipsis'
               }}>
-                {entry.content || 'A quiet, unwritten reflection...'}
+                {cleanContent || 'A quiet, unwritten reflection...'}
               </p>
             )}
 

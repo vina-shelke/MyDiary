@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Antigravity Universal No-Code Visual UI Editor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: #0d0e12;
+      color: #e2e8f0;
+      overflow: hidden;
+      height: 100vh;
+      user-select: none;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+    /* Canvas Dot Grid Background */
+    .canvas-bg {
+      background-color: #0b0c10;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* Resize Handles */
+    .resize-handle {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      background-color: #ffffff;
+      border: 2px solid #8b5cf6;
+      border-radius: 2px;
+      z-index: 1000;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    .resize-handle.nw { top: -5px; left: -5px; cursor: nwse-resize; }
+    .resize-handle.n  { top: -5px; left: calc(50% - 4.5px); cursor: ns-resize; }
+    .resize-handle.ne { top: -5px; right: -5px; cursor: nesw-resize; }
+    .resize-handle.e  { top: calc(50% - 4.5px); right: -5px; cursor: ew-resize; }
+    .resize-handle.se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+    .resize-handle.s  { bottom: -5px; left: calc(50% - 4.5px); cursor: ns-resize; }
+    .resize-handle.sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+    .resize-handle.w  { top: calc(50% - 4.5px); left: -5px; cursor: ew-resize; }
+
+    /* Tab active styles */
+    .tab-btn.active {
+      color: #ffffff;
+      border-bottom: 2px solid #8b5cf6;
+      background-color: rgba(139, 92, 246, 0.08);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen">
+
+  <!-- ================= TOP MAIN HEADER TOOLBAR ================= -->
+  <header class="h-14 border-b border-zinc-800 bg-zinc-950 px-4 flex items-center justify-between flex-shrink-0 z-50">
+    <!-- Brand Logo & Project Target -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-purple-600 via-indigo-600 to-rose-500 flex items-center justify-center text-white font-extrabold text-sm shadow-md">
+          ⇲
+        </div>
+        <div>
+          <span class="font-bold text-sm tracking-tight text-white">Antigravity Visual Studio</span>
+          <span class="text-[10px] text-zinc-400 block -mt-0.5">Universal No-Code Web Editor</span>
+        </div>
+      </div>
+
+      <div class="h-5 w-px bg-zinc-800 mx-1"></div>
+
+      <!-- Target URL Indicator & Reload -->
+      <div class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-xs">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="text-zinc-400">Target:</span>
+        <span id="target-url-text" class="font-mono text-zinc-200 font-medium">http://127.0.0.1:5174</span>
+        <button onclick="reloadPreview()" class="text-zinc-500 hover:text-white ml-1" title="Reload Target Website">
+          ↻
+        </button>
+      </div>
+
+      <!-- Direct Screen & Modal Switcher Dropdown -->
+      <div class="flex items-center gap-1.5 bg-zinc-900 border border-purple-500/40 rounded-lg px-2.5 py-1 text-xs shadow-sm">
+        <span class="text-purple-400 font-semibold flex items-center gap-1">
+          <span>📐</span> Screen:
+        </span>
+        <select id="screen-selector" onchange="switchTargetScreen(this.value)" class="bg-zinc-800 border border-zinc-700 text-white rounded px-2 py-0.5 text-xs font-semibold focus:outline-none focus:border-purple-400 cursor-pointer">
+          <optgroup label="Main Views">
+            <option value="timeline" selected>📖 Timeline View</option>
+            <option value="memorybox">⭐ Memory Box (Favorites)</option>
+            <option value="garden">🌸 Garden Analytics</option>
+            <option value="welcome">🕊️ Welcome Sanctuary Page</option>
+          </optgroup>
+          <optgroup label="Modals & Popups">
+            <option value="editor">✍️ New Entry Editor Modal</option>
+            <option value="theme-studio">🎨 Theme Studio (20 Themes)</option>
+            <option value="settings">⚙️ Settings & Personalization</option>
+            <option value="keepsake-book">📚 Keepsake Bound Book</option>
+            <option value="auth">🔐 Sign In / Auth Dialog</option>
+            <option value="detail">📄 Entry Detail View</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+
+    <!-- Center: Visual Tools & Viewport Selector -->
+    <div class="flex items-center gap-3">
+      <!-- Visual Toolset (Pointer, Move, Resize, Add) -->
+      <div class="flex items-center bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 text-xs">
+        <button id="tool-select" onclick="setTool('select')" class="px-2.5 py-1 rounded-md font-medium bg-zinc-800 text-white shadow-sm flex items-center gap-1 transition" title="Select Tool (V) - Click any element to edit">
+          <span>👆</span> Select
+        </button>
+        <button id="tool-move" onclick="setTool('move')" class="px-2.5 py-1 rounded-md font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition" title="Move Tool (M) - Drag and drop to reorder elements">
+          <span>✋</span> Move
+        </button>
+        <button id="tool-resize" onclick="setTool('resize')" class="px-2.5 py-1 rounded-md font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition" title="Resize Tool (R) - Visual drag handles">
+          <span>⇲</span> Resize
+        </button>
+      </div>
+
+      <!-- Quick Canvas Actions: Duplicate, Delete, Undo, Redo -->
+      <div class="flex items-center bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 text-xs gap-0.5">
+        <button onclick="triggerDuplicate()" class="p-1.5 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white" title="Duplicate Selected Element (Cmd+D)">
+          📄
+        </button>
+        <button onclick="triggerDelete()" class="p-1.5 rounded hover:bg-zinc-800 text-zinc-300 hover:text-rose-400" title="Delete Selected Element (Del)">
+          🗑️
+        </button>
+        <div class="h-4 w-px bg-zinc-800 mx-0.5"></div>
+        <button onclick="undoChange()" class="p-1.5 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white" title="Undo (Cmd+Z)">
+          ↺
+        </button>
+        <button onclick="redoChange()" class="p-1.5 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white" title="Redo (Cmd+Y)">
+          ↻
+        </button>
+      </div>
+
+      <!-- Responsive Viewport Presets -->
+      <div class="flex items-center bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 text-xs">
+        <button id="vp-fluid" onclick="setViewport('fluid')" class="px-2.5 py-1 rounded-md font-semibold bg-purple-600 text-white shadow-sm flex items-center gap-1 transition" title="100% Full Screen View">
+          ↔️ Full View (100%)
+        </button>
+        <button id="vp-desktop" onclick="setViewport('desktop')" class="px-2.5 py-1 rounded-md font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition" title="Desktop width (1200px)">
+          🖥️ Desktop (1200px)
+        </button>
+        <button id="vp-tablet" onclick="setViewport('tablet')" class="px-2.5 py-1 rounded-md font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition" title="Tablet width (768px)">
+          📱 Tablet (768px)
+        </button>
+        <button id="vp-mobile" onclick="setViewport('mobile')" class="px-2.5 py-1 rounded-md font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition" title="Mobile width (390px)">
+          📱 Mobile (390px)
+        </button>
+        <div class="h-4 w-px bg-zinc-800 mx-0.5"></div>
+        <button id="btn-focus-mode" onclick="toggleFocusMode()" class="px-2 py-1 rounded-md font-medium text-zinc-400 hover:text-white transition flex items-center gap-1" title="Toggle Full Canvas Focus (Hide/Show Sidebars)">
+          ⛶ Maximize
+        </button>
+      </div>
+
+      <!-- Mode Switch: Design vs Live Test -->
+      <button id="mode-btn" onclick="toggleMode()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 flex items-center gap-1.5 transition">
+        <span id="mode-dot" class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+        <span id="mode-text">Design Mode</span>
+      </button>
+    </div>
+
+    <!-- Right: Draft Badge, Discard & Final Approval Buttons -->
+    <div class="flex items-center gap-2.5">
+      <!-- Draft Protection Status Indicator -->
+      <div class="flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 border border-amber-500/25 rounded-lg text-xs font-medium text-amber-300">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+        <span>Draft: <strong id="changes-count">0</strong> changes</span>
+      </div>
+
+      <!-- Reject and Discard Button -->
+      <button onclick="promptRejectDraft()" class="px-3 py-1.5 text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-zinc-900 border border-zinc-800 rounded-lg transition">
+        Reject & Discard
+      </button>
+
+      <!-- Prominent Final Approval Button -->
+      <button onclick="openApprovalModal()" class="px-4 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 rounded-lg shadow-lg shadow-emerald-950 flex items-center gap-1.5 transition transform active:scale-95">
+        <span>✓</span> APPROVE AND APPLY
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= WORKSPACE PANELS ================= -->
+  <div class="flex flex-1 overflow-hidden relative">
+
+    <!-- LEFT PANEL: LAYERS TREE & COMPONENT PALETTE -->
+    <aside class="w-72 border-r border-zinc-800 bg-zinc-950 flex flex-col flex-shrink-0 z-20">
+      <!-- Left Panel Navigation Tabs -->
+      <div class="flex border-b border-zinc-800 text-xs font-semibold">
+        <button id="tab-layers-btn" onclick="switchLeftTab('layers')" class="tab-btn active flex-1 py-2.5 text-center text-zinc-300 border-r border-zinc-800 hover:text-white transition">
+          Layers & DOM Tree
+        </button>
+        <button id="tab-components-btn" onclick="switchLeftTab('components')" class="tab-btn flex-1 py-2.5 text-center text-zinc-400 hover:text-white transition">
+          Add Components
+        </button>
+      </div>
+
+      <!-- TAB 1: LAYERS HIERARCHY TREE -->
+      <div id="tab-layers-content" class="flex-1 flex flex-col overflow-hidden">
+        <div class="p-2.5 border-b border-zinc-800 flex items-center justify-between text-xs text-zinc-400">
+          <span class="font-bold uppercase tracking-wider text-[10px]">Page Hierarchy</span>
+          <button onclick="refreshLayersTree()" class="text-zinc-500 hover:text-white" title="Refresh Live Tree">
+            ↻
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-2 space-y-0.5 text-xs font-mono" id="layers-tree-container">
+          <div class="p-4 text-center text-zinc-500">Loading website DOM tree...</div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPONENT PALETTE (DRAG & DROP NEW COMPONENTS) -->
+      <div id="tab-components-content" class="flex-1 flex flex-col overflow-y-auto p-3 space-y-3 hidden">
+        <div class="text-[11px] text-zinc-400 leading-relaxed">
+          Click or drag any component directly into the website canvas:
+        </div>
+
+        <!-- Component Cards -->
+        <div class="grid grid-cols-2 gap-2">
+          <div onclick="insertComponent('card')" class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg hover:border-purple-500 cursor-pointer text-center group transition">
+            <span class="text-xl block mb-1">🗂️</span>
+            <span class="text-xs font-bold text-zinc-300 group-hover:text-purple-400">Content Card</span>
+          </div>
+
+          <div onclick="insertComponent('metric')" class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg hover:border-purple-500 cursor-pointer text-center group transition">
+            <span class="text-xl block mb-1">📊</span>
+            <span class="text-xs font-bold text-zinc-300 group-hover:text-purple-400">KPI Metric</span>
+          </div>
+
+          <div onclick="insertComponent('button')" class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg hover:border-purple-500 cursor-pointer text-center group transition">
+            <span class="text-xl block mb-1">🔘</span>
+            <span class="text-xs font-bold text-zinc-300 group-hover:text-purple-400">CTA Button</span>
+          </div>
+
+          <div onclick="insertComponent('badge')" class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg hover:border-purple-500 cursor-pointer text-center group transition">
+            <span class="text-xl block mb-1">🏷️</span>
+            <span class="text-xs font-bold text-zinc-300 group-hover:text-purple-400">Pill Badge</span>
+          </div>
+
+          <div onclick="insertComponent('heading')" class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg hover:border-purple-500 cursor-pointer text-center group transition">
+            <span class="text-xl block mb-1">🔤</span>
+            <span class="text-xs font-bold text-zinc-300 group-hover:text-purple-400">Heading</span>
+          </div>
+
+          <div onclick="insertComponent('text')" class="p-3 bg-zinc-900 border border-zinc-800 rounded-lg hover:border-purple-500 cursor-pointer text-center group transition">
+            <span class="text-xl block mb-1">📝</span>
+            <span class="text-xs font-bold text-zinc-300 group-hover:text-purple-400">Paragraph</span>
+          </div>
+        </div>
+
+        <div onclick="insertComponent('divider')" class="p-2.5 bg-zinc-900 border border-zinc-800 rounded-lg hover:border-purple-500 cursor-pointer text-center group transition text-xs font-bold text-zinc-300">
+          ── Divider Line ──
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER: VISUAL CANVAS VIEWPORT -->
+    <main class="flex-1 canvas-bg overflow-hidden flex flex-col p-2 relative" id="canvas-container">
+
+      <!-- Responsive Device Wrapper Frame -->
+      <div id="device-frame" style="width: 100%; height: 100%; max-width: 100%; transition: all 0.25s ease;" class="bg-white rounded-xl shadow-xl border border-zinc-800 overflow-hidden relative flex flex-col flex-1 mx-auto">
+
+        <!-- Frame Top Bar With Dimensions -->
+        <div class="h-6 bg-zinc-900 border-b border-zinc-800 px-3 flex items-center justify-between text-xs font-mono text-zinc-400 select-none flex-shrink-0">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs text-zinc-300 font-semibold">Live Full Application Canvas</span>
+          </div>
+          <span id="canvas-dimensions-text">100% Responsive Full View</span>
+        </div>
+
+        <!-- The Target Web Application IFrame -->
+        <iframe id="preview-iframe" src="/preview/" class="w-full flex-1 border-0 bg-white" style="height: calc(100% - 24px);"></iframe>
+
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: VISUAL PROPERTY INSPECTOR (FIGMA / WEBFLOW STYLE) -->
+    <aside class="w-80 border-l border-zinc-800 bg-zinc-950 flex flex-col flex-shrink-0 z-20">
+
+      <!-- Inspector Tabs -->
+      <div class="flex border-b border-zinc-800 text-xs font-semibold">
+        <button id="insp-tab-styles" onclick="switchInspectorTab('styles')" class="tab-btn active flex-1 py-2.5 text-center text-zinc-300 hover:text-white transition">
+          Styles
+        </button>
+        <button id="insp-tab-typo" onclick="switchInspectorTab('typo')" class="tab-btn flex-1 py-2.5 text-center text-zinc-400 hover:text-white transition">
+          Typography
+        </button>
+        <button id="insp-tab-layout" onclick="switchInspectorTab('layout')" class="tab-btn flex-1 py-2.5 text-center text-zinc-400 hover:text-white transition">
+          Layout
+        </button>
+        <button id="insp-tab-history" onclick="switchInspectorTab('history')" class="tab-btn flex-1 py-2.5 text-center text-zinc-400 hover:text-white transition">
+          History
+        </button>
+      </div>
+
+      <!-- Selected Element Breadcrumb Bar -->
+      <div class="px-3 py-2 border-b border-zinc-800 bg-zinc-900/60 flex items-center justify-between text-xs">
+        <span id="selected-name-badge" class="font-bold text-purple-400 font-mono text-[11px] truncate max-w-[190px]">
+          No Element Selected
+        </span>
+        <button onclick="resetSelectedElement()" class="text-[10px] text-zinc-400 hover:text-amber-400" title="Reset this element's draft changes">
+          ↺ Reset
+        </button>
+      </div>
+
+      <!-- INSPECTOR BODY -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-5 text-xs text-zinc-300" id="inspector-content">
+
+        <!-- TAB 1: STYLES, DIMENSIONS & BOX MODEL -->
+        <div id="pane-styles" class="space-y-4">
+
+          <!-- Dimensions -->
+          <div class="space-y-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Dimensions</span>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Width</label>
+                <input type="text" id="prop-width" onchange="applyVisualProperty('width', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white focus:outline-none focus:border-purple-500" placeholder="auto">
+              </div>
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Height</label>
+                <input type="text" id="prop-height" onchange="applyVisualProperty('height', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white focus:outline-none focus:border-purple-500" placeholder="auto">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Max Width</label>
+                <input type="text" id="prop-max-width" onchange="applyVisualProperty('maxWidth', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white focus:outline-none focus:border-purple-500" placeholder="none">
+              </div>
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Display</label>
+                <select id="prop-display" onchange="applyVisualProperty('display', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs text-white">
+                  <option value="flex">flex</option>
+                  <option value="block">block</option>
+                  <option value="inline-flex">inline-flex</option>
+                  <option value="grid">grid</option>
+                  <option value="none">none (hidden)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual 4-Layer Box Model (Margins & Padding) -->
+          <div class="space-y-2 border-t border-zinc-800/80 pt-3">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Box Model (Margin & Padding)</span>
+
+            <div class="bg-zinc-900 border border-zinc-800 rounded-lg p-3 text-center">
+              <span class="text-[9px] uppercase tracking-wider text-amber-500 font-bold block mb-1">Margin</span>
+              <div class="grid grid-cols-3 gap-1 mb-2 items-center">
+                <div></div>
+                <input type="text" id="prop-margin-top" onchange="applyVisualProperty('marginTop', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-1 text-[11px] text-amber-300" placeholder="0">
+                <div></div>
+                <input type="text" id="prop-margin-left" onchange="applyVisualProperty('marginLeft', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-1 text-[11px] text-amber-300" placeholder="0">
+                <div class="p-2 bg-zinc-950 rounded border border-zinc-700/80">
+                  <span class="text-[9px] uppercase tracking-wider text-emerald-400 font-bold block mb-1">Padding</span>
+                  <div class="grid grid-cols-3 gap-1 items-center">
+                    <div></div>
+                    <input type="text" id="prop-padding-top" onchange="applyVisualProperty('paddingTop', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-0.5 text-[10px] text-emerald-300" placeholder="0">
+                    <div></div>
+                    <input type="text" id="prop-padding-left" onchange="applyVisualProperty('paddingLeft', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-0.5 text-[10px] text-emerald-300" placeholder="0">
+                    <div class="bg-zinc-900 text-zinc-500 text-[9px] py-1 rounded">ELEMENT</div>
+                    <input type="text" id="prop-padding-right" onchange="applyVisualProperty('paddingRight', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-0.5 text-[10px] text-emerald-300" placeholder="0">
+                    <div></div>
+                    <input type="text" id="prop-padding-bottom" onchange="applyVisualProperty('paddingBottom', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-0.5 text-[10px] text-emerald-300" placeholder="0">
+                    <div></div>
+                  </div>
+                </div>
+                <input type="text" id="prop-margin-right" onchange="applyVisualProperty('marginRight', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-1 text-[11px] text-amber-300" placeholder="0">
+                <div></div>
+                <input type="text" id="prop-margin-bottom" onchange="applyVisualProperty('marginBottom', this.value)" class="bg-zinc-800 border border-zinc-700 rounded text-center p-1 text-[11px] text-amber-300" placeholder="0">
+                <div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Surfaces & Colors -->
+          <div class="space-y-2 border-t border-zinc-800/80 pt-3">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Surfaces & Colors</span>
+
+            <!-- Background Color -->
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Background</label>
+              <div class="flex items-center gap-2">
+                <input type="color" id="prop-bg-picker" oninput="applyVisualProperty('backgroundColor', this.value); document.getElementById('prop-bg-input').value = this.value" class="w-7 h-7 rounded border-0 cursor-pointer p-0 bg-transparent">
+                <input type="text" id="prop-bg-input" onchange="applyVisualProperty('backgroundColor', this.value); document.getElementById('prop-bg-picker').value = this.value" class="flex-1 bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white" placeholder="#FFFFFF">
+              </div>
+              <div class="flex items-center gap-1.5 mt-2">
+                <button onclick="applyVisualProperty('backgroundColor', '#FAF7F2')" class="w-5 h-5 rounded-full border border-zinc-700 bg-[#FAF7F2]" title="Warm Ivory"></button>
+                <button onclick="applyVisualProperty('backgroundColor', '#FCFBF8')" class="w-5 h-5 rounded-full border border-zinc-700 bg-[#FCFBF8]" title="Pure Paper"></button>
+                <button onclick="applyVisualProperty('backgroundColor', '#946F7A')" class="w-5 h-5 rounded-full border border-zinc-700 bg-[#946F7A]" title="Mauve"></button>
+                <button onclick="applyVisualProperty('backgroundColor', '#637765')" class="w-5 h-5 rounded-full border border-zinc-700 bg-[#637765]" title="Sage"></button>
+                <button onclick="applyVisualProperty('backgroundColor', '#A3624E')" class="w-5 h-5 rounded-full border border-zinc-700 bg-[#A3624E]" title="Terracotta"></button>
+                <button onclick="applyVisualProperty('backgroundColor', '#1C1918')" class="w-5 h-5 rounded-full border border-zinc-700 bg-[#1C1918]" title="Dark Slate"></button>
+              </div>
+            </div>
+
+            <!-- Text Color -->
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Text Color</label>
+              <div class="flex items-center gap-2">
+                <input type="color" id="prop-color-picker" oninput="applyVisualProperty('color', this.value); document.getElementById('prop-color-input').value = this.value" class="w-7 h-7 rounded border-0 cursor-pointer p-0 bg-transparent">
+                <input type="text" id="prop-color-input" onchange="applyVisualProperty('color', this.value); document.getElementById('prop-color-picker').value = this.value" class="flex-1 bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white" placeholder="#2A2523">
+              </div>
+            </div>
+
+            <!-- Corners & Borders -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Border Radius</label>
+                <input type="text" id="prop-radius" onchange="applyVisualProperty('borderRadius', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white" placeholder="12px">
+              </div>
+              <div>
+                <label class="block text-[10px] text-zinc-400 mb-1">Border Color</label>
+                <input type="text" id="prop-border-color" onchange="applyVisualProperty('borderColor', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white" placeholder="#E8E2D9">
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- TAB 2: TYPOGRAPHY -->
+        <div id="pane-typo" class="space-y-4 hidden">
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">Font Family</label>
+            <select id="prop-font-family" onchange="applyVisualProperty('fontFamily', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs text-white">
+              <option value="'Caveat', cursive">Caveat (Handwritten Script)</option>
+              <option value="'Lora', Georgia, serif">Lora (Literary Journal Serif)</option>
+              <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans (Modern UI)</option>
+              <option value="monospace">JetBrains Mono (System Code)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Font Size</label>
+              <input type="text" id="prop-font-size" onchange="applyVisualProperty('fontSize', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white" placeholder="1rem / 16px">
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Font Weight</label>
+              <select id="prop-font-weight" onchange="applyVisualProperty('fontWeight', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs text-white">
+                <option value="400">400 (Regular)</option>
+                <option value="500">500 (Medium)</option>
+                <option value="600">600 (SemiBold)</option>
+                <option value="700">700 (Bold)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Line Height</label>
+              <input type="text" id="prop-line-height" onchange="applyVisualProperty('lineHeight', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white" placeholder="1.5">
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Text Alignment</label>
+              <select id="prop-text-align" onchange="applyVisualProperty('textAlign', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs text-white">
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: LAYOUT & FLEXBOX -->
+        <div id="pane-layout" class="space-y-4 hidden">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Flex Direction</label>
+              <select id="prop-flex-direction" onchange="applyVisualProperty('flexDirection', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs text-white">
+                <option value="row">Row (horizontal)</option>
+                <option value="column">Column (vertical)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Gap Spacing</label>
+              <input type="text" id="prop-gap" onchange="applyVisualProperty('gap', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs font-mono text-white" placeholder="16px">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Justify Content</label>
+              <select id="prop-justify" onchange="applyVisualProperty('justifyContent', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs text-white">
+                <option value="flex-start">Start</option>
+                <option value="center">Center</option>
+                <option value="flex-end">End</option>
+                <option value="space-between">Space Between</option>
+                <option value="space-around">Space Around</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Align Items</label>
+              <select id="prop-align" onchange="applyVisualProperty('alignItems', this.value)" class="w-full bg-zinc-900 border border-zinc-800 rounded p-1.5 text-xs text-white">
+                <option value="flex-start">Start</option>
+                <option value="center">Center</option>
+                <option value="flex-end">End</option>
+                <option value="stretch">Stretch</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: DRAFT CHANGE HISTORY -->
+        <div id="pane-history" class="space-y-2.5 hidden">
+          <div class="flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Session Changes:</span>
+            <span id="history-total-count" class="font-bold text-white">0</span>
+          </div>
+          <div id="history-list" class="space-y-1.5 text-xs font-mono">
+            <div class="text-zinc-500 italic p-3 text-center">No visual modifications in this draft yet.</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Studio Mode Note -->
+      <div class="p-3 border-t border-zinc-800 bg-zinc-900/40 text-[10px] text-zinc-500 leading-tight">
+        All changes are isolated in draft memory. No project files are changed until you click <strong>APPROVE AND APPLY</strong>.
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- ================= FINAL APPROVAL & DIFFERENCE MODAL ================= -->
+  <div id="approval-modal" style="display: none;" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-6">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden animate-fadeIn">
+      <!-- Modal Header -->
+      <div class="p-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <span>🛡️</span> Review Visual Changes Before Applying to Source
+          </h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Strict source code protection: inspect the exact CSS differences before committing.</p>
+        </div>
+        <button onclick="closeApprovalModal()" class="text-zinc-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <!-- Modal Tabs: Changes Summary vs Code Diff -->
+      <div class="flex border-b border-zinc-800 bg-zinc-950/60 text-xs font-semibold px-4">
+        <button id="modal-tab-summary-btn" onclick="switchModalTab('summary')" class="py-2.5 px-4 text-white border-b-2 border-emerald-500 font-bold">
+          1. Visual Changes Summary (<span id="modal-summary-count">0</span>)
+        </button>
+        <button id="modal-tab-diff-btn" onclick="switchModalTab('diff')" class="py-2.5 px-4 text-zinc-400 hover:text-white">
+          2. Generated CSS Diff Report
+        </button>
+      </div>
+
+      <!-- Modal Content Body -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <!-- 1. Summary View -->
+        <div id="modal-view-summary" class="space-y-3">
+          <div class="p-3 bg-emerald-500/10 border border-emerald-500/25 rounded-lg text-xs text-emerald-300 leading-relaxed">
+            <strong>Ready for approval:</strong> You have made <span id="summary-items-count">0</span> visual modifications. Review them below before applying to your project files.
+          </div>
+          <div id="modal-changes-list" class="space-y-2 text-xs">
+            <!-- Populated via script -->
+          </div>
+        </div>
+
+        <!-- 2. Code Diff View -->
+        <div id="modal-view-diff" class="space-y-3 hidden">
+          <div class="text-xs text-zinc-400 flex items-center justify-between">
+            <span>Target stylesheet: <code>frontend/src/styles/custom-visual-edits.css</code></span>
+            <span class="text-emerald-400 text-[11px] font-mono">Safe non-destructive override</span>
+          </div>
+          <pre id="modal-css-code" class="p-4 bg-zinc-950 rounded-lg border border-zinc-800 font-mono text-xs text-emerald-400 overflow-x-auto whitespace-pre-wrap select-text"></pre>
+        </div>
+      </div>
+
+      <!-- Modal Actions -->
+      <div class="p-4 border-t border-zinc-800 bg-zinc-950 flex items-center justify-between">
+        <button onclick="closeApprovalModal()" class="px-4 py-2 text-xs text-zinc-400 hover:text-white bg-zinc-800 hover:bg-zinc-700 rounded-lg transition">
+          Continue Editing (Keep in Draft)
+        </button>
+
+        <div class="flex gap-2">
+          <button onclick="executeRejectDraft()" class="px-4 py-2 text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/30 rounded-lg transition">
+            Discard All Changes
+          </button>
+          <button onclick="executeApproveAndApply()" id="confirm-apply-btn" class="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-lg shadow-emerald-950 flex items-center gap-1.5 transition">
+            <span>✓</span> CONFIRM & APPLY TO PROJECT
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT STUDIO ENGINE ================= -->
+  <script>
+    let currentMode = 'design'; // 'design' | 'live'
+    let currentTool = 'select'; // 'select' | 'move' | 'resize'
+    let activeSelector = null;
+    let selectedElementInfo = null;
+
+    // Draft State
+    let modifiedStyles = {}; // selector -> { prop: value }
+    let changeHistory = [];  // array of { id, selector, prop, oldVal, newVal, timestamp }
+    let redoHistory = [];
+
+    // Resize State
+    let isResizing = false;
+    let resizeHandle = null;
+    let rStartX = 0, rStartY = 0;
+    let rStartW = 0, rStartH = 0;
+
+    const iframe = document.getElementById('preview-iframe');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      fetch('/api/config')
+        .then(r => r.json())
+        .then(cfg => {
+          document.getElementById('target-url-text').textContent = cfg.targetUrl;
+        })
+        .catch(() => {});
+
+      // Load draft if previously saved
+      fetch('/api/load-draft')
+        .then(r => r.json())
+        .then(data => {
+          if (data && data.modifiedStyles) {
+            modifiedStyles = data.modifiedStyles;
+            changeHistory = data.history || [];
+            updateChangeCountBadge();
+          }
+        })
+        .catch(() => {});
+
+      // Window resize / scroll sync
+      window.addEventListener('resize', syncSelectionBoxBounds);
+      document.getElementById('canvas-container').addEventListener('scroll', syncSelectionBoxBounds);
+
+      // Drag resize listeners
+      window.addEventListener('mousemove', handleResizeMove);
+      window.addEventListener('mouseup', handleResizeEnd);
+
+      // Auto-handshake when iframe loads
+      if (iframe) {
+        iframe.addEventListener('load', () => {
+          setTimeout(() => {
+            const screenSel = document.getElementById('screen-selector');
+            if (screenSel) switchTargetScreen(screenSel.value);
+            sendToIframe({ type: 'GET_LAYERS_TREE' });
+            applyAllDraftStylesToIframe();
+          }, 350);
+        });
+      }
+    });
+
+    // Message Listener from Client Bridge (Target Iframe)
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (!msg || !msg.type) return;
+
+      switch (msg.type) {
+        case 'BRIDGE_READY':
+          console.log('[Studio] Connected to target application frame.');
+          // Re-apply draft styles to preview frame
+          applyAllDraftStylesToIframe();
+          break;
+
+        case 'ELEMENT_SELECTED':
+          handleElementSelected(msg);
+          break;
+
+        case 'BOUNDS_UPDATED':
+          updateSelectionBoxPosition(msg.rect);
+          break;
+
+        case 'LAYERS_TREE':
+          renderLayersTree(msg.tree);
+          break;
+
+        case 'ELEMENT_REORDERED':
+          recordChange(msg.sourceSelector, 'position', 'before', 'after');
+          break;
+      }
+    });
+
+    function setTool(tool) {
+      currentTool = tool;
+      ['select', 'move', 'resize'].forEach(t => {
+        const btn = document.getElementById(`tool-${t}`);
+        if (t === tool) {
+          btn.className = 'px-2.5 py-1 rounded-md font-medium bg-zinc-800 text-white shadow-sm flex items-center gap-1 transition';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-md font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition';
+        }
+      });
+
+      sendToIframe({ type: 'SET_MODE', mode: currentMode, tool: currentTool });
+    }
+
+    function toggleMode() {
+      currentMode = currentMode === 'design' ? 'live' : 'design';
+      const dot = document.getElementById('mode-dot');
+      const text = document.getElementById('mode-text');
+      const box = document.getElementById('selection-box');
+
+      if (currentMode === 'design') {
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-400 animate-pulse';
+        text.textContent = 'Design Mode';
+        if (activeSelector) box.style.display = 'block';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        text.textContent = 'Live Test Mode';
+        box.style.display = 'none';
+      }
+
+      sendToIframe({ type: 'SET_MODE', mode: currentMode, tool: currentTool });
+    }
+
+    let isFocusMode = false;
+    function toggleFocusMode() {
+      isFocusMode = !isFocusMode;
+      const leftPanel = document.querySelector('aside:first-of-type');
+      const rightPanel = document.querySelector('aside:last-of-type');
+      const focusBtn = document.getElementById('btn-focus-mode');
+
+      leftPanel.classList.toggle('hidden', isFocusMode);
+      rightPanel.classList.toggle('hidden', isFocusMode);
+      if (focusBtn) {
+        focusBtn.classList.toggle('bg-purple-600', isFocusMode);
+        focusBtn.classList.toggle('text-white', isFocusMode);
+        focusBtn.textContent = isFocusMode ? '⛶ Restore Panels' : '⛶ Maximize';
+      }
+    }
+
+    function setViewport(device) {
+      const frame = document.getElementById('device-frame');
+      const dimText = document.getElementById('canvas-dimensions-text');
+
+      ['fluid', 'desktop', 'tablet', 'mobile'].forEach(d => {
+        const btn = document.getElementById(`vp-${d}`);
+        if (btn) {
+          if (d === device) {
+            btn.className = 'px-2.5 py-1 rounded-md font-semibold bg-purple-600 text-white shadow-sm flex items-center gap-1 transition';
+          } else {
+            btn.className = 'px-2.5 py-1 rounded-md font-medium text-zinc-400 hover:text-white flex items-center gap-1 transition';
+          }
+        }
+      });
+
+      if (device === 'fluid') {
+        frame.style.width = '100%';
+        frame.style.height = '100%';
+        frame.style.maxWidth = '100%';
+        dimText.textContent = '100% Full Responsive View';
+      } else if (device === 'desktop') {
+        frame.style.width = '1200px';
+        frame.style.height = '100%';
+        frame.style.maxWidth = '100%';
+        dimText.textContent = '1200px (Desktop Full Width)';
+      } else if (device === 'tablet') {
+        frame.style.width = '768px';
+        frame.style.height = '100%';
+        frame.style.maxWidth = '768px';
+        dimText.textContent = '768px (Tablet View)';
+      } else if (device === 'mobile') {
+        frame.style.width = '390px';
+        frame.style.height = '100%';
+        frame.style.maxWidth = '390px';
+        dimText.textContent = '390px (Mobile iPhone/Android)';
+      }
+    }
+
+    function reloadPreview() {
+      iframe.src = '/preview/';
+    }
+
+    function switchTargetScreen(screenId) {
+      sendToIframe({ type: 'NAVIGATE_VIEW', view: screenId });
+    }
+
+    function sendToIframe(msg) {
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage(msg, '*');
+      }
+    }
+
+    function handleElementSelected(msg) {
+      activeSelector = msg.selector;
+      selectedElementInfo = msg;
+
+      // Header Tag badge
+      const tagText = document.getElementById('sel-tag-text');
+      if (tagText) tagText.textContent = `<${msg.tag}>`;
+      const dimText = document.getElementById('sel-dimensions-text');
+      if (dimText) dimText.textContent = `${Math.round(msg.rect.width)} × ${Math.round(msg.rect.height)}px`;
+      const nameBadge = document.getElementById('selected-name-badge');
+      if (nameBadge) nameBadge.textContent = msg.name || msg.selector;
+
+      // Populate Property Inspector
+      populateInspector(msg.styles);
+
+      // Highlight in Layers Tree
+      highlightLayerItem(msg.selector);
+    }
+
+    function updateSelectionBoxPosition(rect) {
+      const box = document.getElementById('selection-box');
+      if (!box) return;
+      if (!rect || currentMode !== 'design') {
+        box.style.display = 'none';
+        return;
+      }
+
+      const iframeRect = iframe.getBoundingClientRect();
+      const containerRect = document.getElementById('canvas-container').getBoundingClientRect();
+      const scrollLeft = document.getElementById('canvas-container').scrollLeft;
+      const scrollTop = document.getElementById('canvas-container').scrollTop;
+
+      const top = iframeRect.top + rect.top - containerRect.top + scrollTop;
+      const left = iframeRect.left + rect.left - containerRect.left + scrollLeft;
+
+      box.style.display = 'block';
+      box.style.top = `${top}px`;
+      box.style.left = `${left}px`;
+      box.style.width = `${rect.width}px`;
+      box.style.height = `${rect.height}px`;
+
+      document.getElementById('sel-dimensions-text').textContent = `${Math.round(rect.width)} × ${Math.round(rect.height)}px`;
+    }
+
+    function syncSelectionBoxBounds() {
+      if (!activeSelector) return;
+      sendToIframe({ type: 'SELECT_BY_SELECTOR', selector: activeSelector });
+    }
+
+    function populateInspector(styles) {
+      if (!styles) return;
+
+      // Sizing
+      document.getElementById('prop-width').value = styles.width || 'auto';
+      document.getElementById('prop-height').value = styles.height || 'auto';
+      document.getElementById('prop-max-width').value = styles.maxWidth || 'none';
+      document.getElementById('prop-display').value = styles.display.includes('flex') ? styles.display : (styles.display || 'block');
+
+      // Box Model: Margins
+      document.getElementById('prop-margin-top').value = styles.marginTop || 0;
+      document.getElementById('prop-margin-right').value = styles.marginRight || 0;
+      document.getElementById('prop-margin-bottom').value = styles.marginBottom || 0;
+      document.getElementById('prop-margin-left').value = styles.marginLeft || 0;
+
+      // Box Model: Padding
+      document.getElementById('prop-padding-top').value = styles.paddingTop || 0;
+      document.getElementById('prop-padding-right').value = styles.paddingRight || 0;
+      document.getElementById('prop-padding-bottom').value = styles.paddingBottom || 0;
+      document.getElementById('prop-padding-left').value = styles.paddingLeft || 0;
+
+      // Colors
+      const bg = styles.backgroundColor || '#ffffff';
+      const hexBg = rgbToHex(bg) || '#ffffff';
+      document.getElementById('prop-bg-picker').value = hexBg;
+      document.getElementById('prop-bg-input').value = bg;
+
+      const color = styles.color || '#000000';
+      const hexColor = rgbToHex(color) || '#000000';
+      document.getElementById('prop-color-picker').value = hexColor;
+      document.getElementById('prop-color-input').value = color;
+
+      document.getElementById('prop-radius').value = styles.borderRadius || '0px';
+      document.getElementById('prop-border-color').value = styles.borderColor || '#E8E2D9';
+
+      // Typography
+      document.getElementById('prop-font-size').value = styles.fontSize || '16px';
+      document.getElementById('prop-font-weight').value = styles.fontWeight || '400';
+      document.getElementById('prop-line-height').value = styles.lineHeight || '1.5';
+      document.getElementById('prop-text-align').value = styles.textAlign || 'left';
+
+      // Layout
+      document.getElementById('prop-flex-direction').value = styles.flexDirection || 'row';
+      document.getElementById('prop-gap').value = styles.gap || '0px';
+      document.getElementById('prop-justify').value = styles.justifyContent || 'flex-start';
+      document.getElementById('prop-align').value = styles.alignItems || 'stretch';
+    }
+
+    function applyVisualProperty(prop, value) {
+      if (!activeSelector) return;
+
+      let formatted = value;
+      if (['marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'width', 'height', 'maxWidth', 'borderRadius', 'fontSize', 'gap'].includes(prop)) {
+        if (/^\d+$/.test(value)) formatted = value + 'px';
+      }
+
+      // Record in modified styles dictionary
+      if (!modifiedStyles[activeSelector]) modifiedStyles[activeSelector] = {};
+      const oldVal = modifiedStyles[activeSelector][prop] || '';
+      modifiedStyles[activeSelector][prop] = formatted;
+
+      // Record history
+      recordChange(activeSelector, prop, oldVal, formatted);
+
+      // Send to Iframe Bridge
+      const patch = {};
+      patch[prop] = formatted;
+      sendToIframe({ type: 'UPDATE_STYLES', styles: patch });
+
+      // Save draft to server
+      saveDraftToServer();
+    }
+
+    function recordChange(selector, prop, oldVal, newVal) {
+      changeHistory.push({
+        id: 'chg-' + Date.now(),
+        selector,
+        prop,
+        oldVal,
+        newVal,
+        timestamp: new Date().toLocaleTimeString()
+      });
+      redoHistory = [];
+      updateChangeCountBadge();
+      renderHistoryList();
+    }
+
+    function updateChangeCountBadge() {
+      const count = Object.keys(modifiedStyles).length;
+      document.getElementById('changes-count').textContent = count;
+      document.getElementById('modal-summary-count').textContent = count;
+      document.getElementById('summary-items-count').textContent = count;
+      document.getElementById('history-total-count').textContent = changeHistory.length;
+    }
+
+    function undoChange() {
+      if (changeHistory.length === 0) return;
+      const last = changeHistory.pop();
+      redoHistory.push(last);
+
+      if (modifiedStyles[last.selector]) {
+        if (last.oldVal) {
+          modifiedStyles[last.selector][last.prop] = last.oldVal;
+          const patch = {};
+          patch[last.prop] = last.oldVal;
+          sendToIframe({ type: 'UPDATE_STYLES', styles: patch });
+        } else {
+          delete modifiedStyles[last.selector][last.prop];
+          if (Object.keys(modifiedStyles[last.selector]).length === 0) {
+            delete modifiedStyles[last.selector];
+          }
+        }
+      }
+      updateChangeCountBadge();
+      renderHistoryList();
+      saveDraftToServer();
+    }
+
+    function redoChange() {
+      if (redoHistory.length === 0) return;
+      const next = redoHistory.pop();
+      changeHistory.push(next);
+
+      if (!modifiedStyles[next.selector]) modifiedStyles[next.selector] = {};
+      modifiedStyles[next.selector][next.prop] = next.newVal;
+
+      const patch = {};
+      patch[next.prop] = next.newVal;
+      sendToIframe({ type: 'UPDATE_STYLES', styles: patch });
+
+      updateChangeCountBadge();
+      renderHistoryList();
+      saveDraftToServer();
+    }
+
+    function resetSelectedElement() {
+      if (!activeSelector) return;
+      delete modifiedStyles[activeSelector];
+      sendToIframe({ type: 'RESET_ELEMENT' });
+      updateChangeCountBadge();
+      renderHistoryList();
+      saveDraftToServer();
+    }
+
+    function resetAllChanges() {
+      modifiedStyles = {};
+      changeHistory = [];
+      redoHistory = [];
+      sendToIframe({ type: 'RESET_ALL' });
+      updateChangeCountBadge();
+      renderHistoryList();
+      saveDraftToServer();
+    }
+
+    function applyAllDraftStylesToIframe() {
+      for (const [selector, styles] of Object.entries(modifiedStyles)) {
+        sendToIframe({ type: 'SELECT_BY_SELECTOR', selector });
+        sendToIframe({ type: 'UPDATE_STYLES', styles });
+      }
+    }
+
+    function saveDraftToServer() {
+      fetch('/api/save-draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modifiedStyles, history: changeHistory })
+      }).catch(() => {});
+    }
+
+    // Component Palette Actions
+    function insertComponent(type) {
+      sendToIframe({ type: 'INSERT_COMPONENT', componentType: type });
+      recordChange(activeSelector || 'body', 'insert', '', type);
+    }
+
+    function triggerDuplicate() {
+      sendToIframe({ type: 'DUPLICATE_ELEMENT' });
+      recordChange(activeSelector || 'element', 'duplicate', '', 'copy');
+    }
+
+    function triggerDelete() {
+      sendToIframe({ type: 'DELETE_ELEMENT' });
+      recordChange(activeSelector || 'element', 'delete', 'present', 'removed');
+      document.getElementById('selection-box').style.display = 'none';
+      activeSelector = null;
+    }
+
+    // Drag Resize Engine
+    function initDragResize(e, handle) {
+      e.stopPropagation();
+      isResizing = true;
+      resizeHandle = handle;
+      rStartX = e.clientX;
+      rStartY = e.clientY;
+
+      const box = document.getElementById('selection-box');
+      rStartW = box.offsetWidth;
+      rStartH = box.offsetHeight;
+    }
+
+    function handleResizeMove(e) {
+      if (!isResizing || !activeSelector) return;
+
+      const dx = e.clientX - rStartX;
+      const dy = e.clientY - rStartY;
+
+      let newW = rStartW;
+      let newH = rStartH;
+
+      if (resizeHandle.includes('e')) newW = Math.max(40, rStartW + dx);
+      if (resizeHandle.includes('w')) newW = Math.max(40, rStartW - dx);
+      if (resizeHandle.includes('s')) newH = Math.max(20, rStartH + dy);
+      if (resizeHandle.includes('n')) newH = Math.max(20, rStartH - dy);
+
+      if (resizeHandle.includes('e') || resizeHandle.includes('w')) {
+        applyVisualProperty('width', `${Math.round(newW)}px`);
+        document.getElementById('prop-width').value = `${Math.round(newW)}px`;
+      }
+      if (resizeHandle.includes('s') || resizeHandle.includes('n')) {
+        applyVisualProperty('height', `${Math.round(newH)}px`);
+        document.getElementById('prop-height').value = `${Math.round(newH)}px`;
+      }
+    }
+
+    function handleResizeEnd() {
+      if (isResizing) {
+        isResizing = false;
+        resizeHandle = null;
+        syncSelectionBoxBounds();
+      }
+    }
+
+    // Layers Tree Rendering
+    function renderLayersTree(treeNode) {
+      const container = document.getElementById('layers-tree-container');
+      if (!treeNode) {
+        container.innerHTML = '<div class="text-zinc-500 italic p-2">No layers detected.</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      function walk(node, depth = 0) {
+        const item = document.createElement('div');
+        item.className = 'layer-row flex items-center justify-between p-1 rounded hover:bg-zinc-800/80 cursor-pointer text-zinc-400 hover:text-white transition group';
+        item.style.paddingLeft = `${depth * 12 + 6}px`;
+        item.setAttribute('data-selector', node.selector);
+
+        const label = document.createElement('div');
+        label.className = 'flex items-center gap-1.5 truncate flex-1';
+        label.innerHTML = `<span class="text-zinc-600 text-[10px]">${node.hasChildren ? '▾' : '•'}</span><span class="text-zinc-300 font-sans text-xs">${node.name}</span>`;
+        item.appendChild(label);
+
+        item.addEventListener('click', () => {
+          sendToIframe({ type: 'SELECT_BY_SELECTOR', selector: node.selector });
+        });
+
+        container.appendChild(item);
+
+        if (node.children) {
+          node.children.forEach(c => walk(c, depth + 1));
+        }
+      }
+
+      walk(treeNode);
+    }
+
+    function highlightLayerItem(selector) {
+      document.querySelectorAll('.layer-row').forEach(row => {
+        if (row.getAttribute('data-selector') === selector) {
+          row.classList.add('bg-purple-900/40', 'text-purple-300');
+        } else {
+          row.classList.remove('bg-purple-900/40', 'text-purple-300');
+        }
+      });
+    }
+
+    function refreshLayersTree() {
+      sendToIframe({ type: 'GET_LAYERS_TREE' });
+    }
+
+    // Tabs Switching
+    function switchLeftTab(tab) {
+      const isLayers = tab === 'layers';
+      document.getElementById('tab-layers-btn').className = `tab-btn flex-1 py-2.5 text-center text-zinc-300 border-r border-zinc-800 hover:text-white transition ${isLayers ? 'active' : ''}`;
+      document.getElementById('tab-components-btn').className = `tab-btn flex-1 py-2.5 text-center text-zinc-400 hover:text-white transition ${!isLayers ? 'active' : ''}`;
+      document.getElementById('tab-layers-content').classList.toggle('hidden', !isLayers);
+      document.getElementById('tab-components-content').classList.toggle('hidden', isLayers);
+    }
+
+    function switchInspectorTab(tab) {
+      ['styles', 'typo', 'layout', 'history'].forEach(t => {
+        const btn = document.getElementById(`insp-tab-${t}`);
+        const pane = document.getElementById(`pane-${t}`);
+        if (t === tab) {
+          btn.className = 'tab-btn active flex-1 py-2.5 text-center text-zinc-300 hover:text-white transition';
+          pane.classList.remove('hidden');
+        } else {
+          btn.className = 'tab-btn flex-1 py-2.5 text-center text-zinc-400 hover:text-white transition';
+          pane.classList.add('hidden');
+        }
+      });
+    }
+
+    function renderHistoryList() {
+      const list = document.getElementById('history-list');
+      if (changeHistory.length === 0) {
+        list.innerHTML = '<div class="text-zinc-500 italic p-3 text-center">No visual modifications in this draft yet.</div>';
+        return;
+      }
+      list.innerHTML = '';
+      changeHistory.slice(-15).reverse().forEach(chg => {
+        const item = document.createElement('div');
+        item.className = 'p-2 bg-zinc-900/80 rounded border border-zinc-800 text-[11px] flex items-center justify-between';
+        item.innerHTML = `
+          <div>
+            <span class="text-purple-400 font-bold">${chg.prop}:</span>
+            <span class="text-zinc-300">${chg.newVal}</span>
+            <span class="text-[9px] text-zinc-500 block truncate max-w-[160px]">${chg.selector}</span>
+          </div>
+          <span class="text-[9px] text-zinc-500">${chg.timestamp}</span>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    // ================= FINAL APPROVAL & REJECT SYSTEM =================
+    function openApprovalModal() {
+      const modal = document.getElementById('approval-modal');
+      const list = document.getElementById('modal-changes-list');
+      const pre = document.getElementById('modal-css-code');
+
+      const selectors = Object.keys(modifiedStyles);
+      if (selectors.length === 0) {
+        list.innerHTML = '<div class="text-zinc-400 italic p-4 text-center">No changes in draft. Make some visual edits on the canvas first!</div>';
+        pre.textContent = '/* No changes recorded in draft */';
+      } else {
+        list.innerHTML = '';
+        let cssOutput = '';
+
+        selectors.forEach(sel => {
+          const props = modifiedStyles[sel];
+          const card = document.createElement('div');
+          card.className = 'p-3 bg-zinc-950 rounded-lg border border-zinc-800 flex items-start justify-between gap-4';
+
+          let propDetails = '';
+          cssOutput += `${sel} {\n`;
+          for (const [p, val] of Object.entries(props)) {
+            const cssName = toKebab(p);
+            propDetails += `<span class="inline-block bg-zinc-900 px-2 py-0.5 rounded text-[11px] text-purple-300 font-mono mr-1 mb-1">${cssName}: ${val};</span>`;
+            cssOutput += `  ${cssName}: ${val} !important;\n`;
+          }
+          cssOutput += `}\n\n`;
+
+          card.innerHTML = `
+            <div class="flex-1">
+              <span class="font-mono text-zinc-200 font-bold text-xs block mb-1.5">${sel}</span>
+              <div>${propDetails}</div>
+            </div>
+            <span class="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Approved Candidate</span>
+          `;
+          list.appendChild(card);
+        });
+
+        pre.textContent = cssOutput.trim();
+      }
+
+      modal.style.display = 'flex';
+    }
+
+    function closeApprovalModal() {
+      document.getElementById('approval-modal').style.display = 'none';
+    }
+
+    function switchModalTab(tab) {
+      const isSummary = tab === 'summary';
+      document.getElementById('modal-tab-summary-btn').className = `py-2.5 px-4 font-bold transition ${isSummary ? 'text-white border-b-2 border-emerald-500' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('modal-tab-diff-btn').className = `py-2.5 px-4 font-bold transition ${!isSummary ? 'text-white border-b-2 border-emerald-500' : 'text-zinc-400 hover:text-white'}`;
+      document.getElementById('modal-view-summary').classList.toggle('hidden', !isSummary);
+      document.getElementById('modal-view-diff').classList.toggle('hidden', isSummary);
+    }
+
+    function executeApproveAndApply() {
+      const pre = document.getElementById('modal-css-code');
+      const generatedCss = pre.textContent;
+
+      if (!generatedCss || generatedCss.includes('No changes')) {
+        alert('No draft changes to apply.');
+        return;
+      }
+
+      const btn = document.getElementById('confirm-apply-btn');
+      btn.textContent = 'Writing to project files...';
+      btn.disabled = true;
+
+      fetch('/api/approve-and-apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          generatedCss,
+          summary: `Applied ${Object.keys(modifiedStyles).length} visual changes.`
+        })
+      })
+      .then(r => r.json())
+      .then(res => {
+        if (res.success) {
+          alert(`✓ SUCCESS! All approved visual changes have been saved to your project:\n${res.appliedFile}\n\nYour original project files remain pristine and functional.`);
+          closeApprovalModal();
+          modifiedStyles = {};
+          changeHistory = [];
+          updateChangeCountBadge();
+          reloadPreview();
+        } else {
+          alert('Error: ' + res.error);
+        }
+      })
+      .catch(err => {
+        alert('Failed to apply changes: ' + err.message);
+      })
+      .finally(() => {
+        btn.textContent = '✓ CONFIRM & APPLY TO PROJECT';
+        btn.disabled = false;
+      });
+    }
+
+    function promptRejectDraft() {
+      if (Object.keys(modifiedStyles).length === 0) {
+        alert('Draft is already clean. No changes to discard.');
+        return;
+      }
+
+      if (confirm('Discard all visual draft changes and restore original website? This will protect your source files and undo all unapproved canvas edits.')) {
+        executeRejectDraft();
+      }
+    }
+
+    function executeRejectDraft() {
+      fetch('/api/reject-draft', { method: 'POST' })
+        .then(() => {
+          resetAllChanges();
+          closeApprovalModal();
+          reloadPreview();
+        })
+        .catch(() => {});
+    }
+
+    // Utilities
+    function rgbToHex(rgb) {
+      if (!rgb || rgb === 'transparent') return '#ffffff';
+      const m = rgb.match(/\d+/g);
+      if (!m || m.length < 3) return '#ffffff';
+      return '#' + [m[0], m[1], m[2]].map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
+    }
+
+    function toKebab(str) {
+      return str.replace(/([a-z0-9]|(?=[A-Z]))([A-Z])/g, '$1-$2').toLowerCase();
+    }
+  </script>
+</body>
+</html>

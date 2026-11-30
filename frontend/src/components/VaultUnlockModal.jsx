@@ -1,22 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useVault } from '../contexts/VaultContext';
-import { IconX, IconLock, IconUnlock, IconEye, IconEyeOff } from './Icons';
+import { useAuth } from '../contexts/AuthContext';
+import { IconX, IconLock, IconUnlock, IconEye, IconEyeOff, IconFingerprint } from './Icons';
 
 export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
-  const { unlockVault } = useVault();
+  const { unlockVault, unlockWithBiometric, isBiometricsAvailable, hasRegisteredBiometrics } = useVault();
+  const { currentUser } = useAuth();
   const [passphrase, setPassphrase] = useState('');
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [hasBiometrics, setHasBiometrics] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       setPassphrase('');
       setError('');
+      if (currentUser?.id && hasRegisteredBiometrics(currentUser.id)) {
+        setHasBiometrics(true);
+      } else {
+        setHasBiometrics(false);
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, currentUser?.id, hasRegisteredBiometrics]);
 
   if (!isOpen) return null;
+
+  const handleBiometricUnlock = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      await unlockWithBiometric(currentUser?.id);
+      if (onUnlockSuccess) onUnlockSuccess();
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Biometric authentication was cancelled or failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleUnlock = async (e) => {
     e?.preventDefault();
@@ -92,6 +114,39 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
             fontSize: '0.85rem'
           }}>
             {error}
+          </div>
+        )}
+
+        {hasBiometrics && (
+          <div style={{ marginBottom: '1.5rem' }}>
+            <button
+              type="button"
+              onClick={handleBiometricUnlock}
+              disabled={loading}
+              className="btn-primary"
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.6rem',
+                padding: '0.75rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: '0.95rem',
+                fontWeight: 600,
+                boxShadow: 'var(--shadow-sm)'
+              }}
+            >
+              <IconFingerprint size={20} />
+              <span>{loading ? 'Authenticating...' : 'Unlock with Touch ID / Face ID'}</span>
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '1.25rem' }}>
+              <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light)' }}></div>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                or enter passphrase
+              </span>
+              <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light)' }}></div>
+            </div>
           </div>
         )}
 
