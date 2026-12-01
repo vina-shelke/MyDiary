@@ -8,6 +8,8 @@ import {
   formatRelativeCountdown
 } from '../utils/date';
 import { useTheme } from '../contexts/ThemeContext';
+import { parseEntryMetadata, getStickerById } from '../utils/entryMetadata';
+import { markdownToPlainPreview } from '../utils/markdown';
 import { AuthImage } from './AuthImage';
 import {
   IconStar,
@@ -37,9 +39,14 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
   const moodColor = entry.mood ? `var(--mood-${entry.mood})` : 'var(--accent-primary)';
   const moodEmoji = entry.mood ? (MOOD_EMOJIS[entry.mood] || '•') : null;
 
-  const waxSealMatch = !entry.waxSeal && entry.content ? entry.content.match(/<!--waxSeal:(.*?)-->/) : null;
-  const effectiveWaxSeal = entry.waxSeal || (waxSealMatch ? waxSealMatch[1] : null);
-  const cleanContent = entry.content ? entry.content.replace(/<!--waxSeal:(.*?)-->\n?/, '').replace(/<!--sealedUntil:(.*?)-->\n?/, '') : '';
+  const {
+    waxSeal: effectiveWaxSeal,
+    subMoods,
+    stickers,
+    isHidden,
+    cleanContent
+  } = parseEntryMetadata(entry);
+  const previewText = markdownToPlainPreview(cleanContent);
 
   return (
     <div style={{
@@ -176,6 +183,31 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                   </span>
                 )}
 
+                {stickers.length > 0 && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem', fontSize: '0.88rem' }} title="Margin stamps">
+                    {stickers.slice(0, 3).map(id => {
+                      const st = getStickerById(id);
+                      return st ? <span key={id} title={st.label}>{st.emoji}</span> : null;
+                    })}
+                  </span>
+                )}
+
+                {isHidden && (
+                  <span style={{
+                    fontSize: '0.66rem',
+                    fontWeight: 600,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                    padding: '0.08rem 0.38rem',
+                    borderRadius: 'var(--radius-xs)',
+                    backgroundColor: 'var(--bg-secondary)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-muted)'
+                  }}>
+                    Hidden
+                  </span>
+                )}
+
                 {entry.isEncrypted && (
                   <span
                     title={entry.isDecrypted ? "End-to-End Encrypted (Decrypted)" : "End-to-End Encrypted (Locked)"}
@@ -274,7 +306,7 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                 overflow: 'hidden',
                 textOverflow: 'ellipsis'
               }}>
-                {cleanContent || 'A quiet, unwritten reflection...'}
+                {previewText || 'A quiet, unwritten reflection...'}
               </p>
             )}
 
@@ -352,6 +384,12 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
               {entry.mood}
             </span>
           )}
+
+          {subMoods.slice(0, 2).map(sm => (
+            <span key={sm} className="badge-mood" style={{ fontSize: '0.72rem', opacity: 0.85 }}>
+              {sm}
+            </span>
+          ))}
 
           {entry.tags && entry.tags.map(tag => (
             <span key={typeof tag === 'string' ? tag : tag.name} className="badge-tag">

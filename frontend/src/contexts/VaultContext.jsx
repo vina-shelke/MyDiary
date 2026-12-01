@@ -25,7 +25,7 @@ import {
 
 const VaultContext = createContext(null);
 
-const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
+const AUTOLOCK_STORAGE_KEY = 'mydiary_autolock_minutes';
 
 export function VaultProvider({ children }) {
   const { currentUser, isAuthenticated } = useAuth();
@@ -34,6 +34,16 @@ export function VaultProvider({ children }) {
   const [vaultStatus, setVaultStatus] = useState('loading');
   const [vaultMetadata, setVaultMetadata] = useState(null);
   const [error, setError] = useState(null);
+  const [autoLockMinutes, setAutoLockMinutesState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(AUTOLOCK_STORAGE_KEY);
+      if (saved !== null) {
+        const n = Number(saved);
+        if ([0, 5, 15, 30].includes(n)) return n;
+      }
+    } catch {}
+    return 15;
+  });
 
   // Sensitive CryptoKey stored strictly in memory - NEVER in localStorage/sessionStorage/IndexedDB
   const vaultKeyRef = useRef(null);
@@ -57,13 +67,26 @@ export function VaultProvider({ children }) {
   const resetInactivityTimer = useCallback(() => {
     if (inactivityTimerRef.current) {
       clearTimeout(inactivityTimerRef.current);
+      inactivityTimerRef.current = null;
     }
-    if (vaultKeyRef.current) {
+    if (vaultKeyRef.current && autoLockMinutes > 0) {
       inactivityTimerRef.current = setTimeout(() => {
         lockVault();
-      }, INACTIVITY_TIMEOUT_MS);
+      }, autoLockMinutes * 60 * 1000);
     }
-  }, [lockVault]);
+  }, [lockVault, autoLockMinutes]);
+
+  const setAutoLockMinutes = useCallback((mins) => {
+    const val = [0, 5, 15, 30].includes(Number(mins)) ? Number(mins) : 15;
+    setAutoLockMinutesState(val);
+    try {
+      localStorage.setItem(AUTOLOCK_STORAGE_KEY, String(val));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    resetInactivityTimer();
+  }, [autoLockMinutes, resetInactivityTimer]);
 
   // Monitor user activity to reset inactivity timer
   useEffect(() => {
@@ -331,7 +354,7 @@ export function VaultProvider({ children }) {
       throw new Error('Vault is locked. Cannot encrypt entry.');
     }
 
-    // Pack title, content, mood, tags, isFavorite, sealedUntil, and waxSeal into payload
+    // Pack title, content, mood, tags, isFavorite, sealedUntil, waxSeal & rich metadata into payload
     const payload = {
       title: entryData.title || '',
       content: entryData.content || '',
@@ -340,7 +363,11 @@ export function VaultProvider({ children }) {
       isFavorite: !!entryData.isFavorite,
       entryDate: entryData.entryDate,
       sealedUntil: entryData.sealedUntil || null,
-      waxSeal: entryData.waxSeal || null
+      waxSeal: entryData.waxSeal || null,
+      subMoods: Array.isArray(entryData.subMoods) ? entryData.subMoods : [],
+      stickers: Array.isArray(entryData.stickers) ? entryData.stickers : [],
+      linkedEntryIds: Array.isArray(entryData.linkedEntryIds) ? entryData.linkedEntryIds : [],
+      isHidden: Boolean(entryData.isHidden)
     };
 
     const { ciphertext, nonce } = await encryptData(vaultKeyRef.current, payload);
@@ -382,6 +409,10 @@ export function VaultProvider({ children }) {
         isFavorite: decrypted.isFavorite !== undefined ? decrypted.isFavorite : entry.isFavorite,
         sealedUntil: decrypted.sealedUntil || entry.sealedUntil || null,
         waxSeal: decrypted.waxSeal || entry.waxSeal || null,
+        subMoods: Array.isArray(decrypted.subMoods) ? decrypted.subMoods : [],
+        stickers: Array.isArray(decrypted.stickers) ? decrypted.stickers : [],
+        linkedEntryIds: Array.isArray(decrypted.linkedEntryIds) ? decrypted.linkedEntryIds : [],
+        isHidden: Boolean(decrypted.isHidden),
         isDecrypted: true
       };
     } catch (err) {
@@ -480,10 +511,20 @@ export function VaultProvider({ children }) {
     return migratedCount;
   }, []);
 
+  const exportActiveVaultKeyForRecovery = useCallback(async () => {
+    if (!vaultKeyRef.current) {
+      throw new Error('Unlock your journal first to generate a recovery key.');
+    }
+    return await exportVaultKey(vaultKeyRef.current);
+  }, []);
+
   const value = {
     vaultStatus,
     vaultMetadata,
     error,
+    autoLockMinutes,
+    setAutoLockMinutes,
+    exportActiveVaultKeyForRecovery,
     isUnlocked: vaultStatus === 'unlocked' && hasKey,
     autoInitializeVault,
     autoUnlockVault,

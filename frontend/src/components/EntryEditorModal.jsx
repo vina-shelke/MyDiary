@@ -1,14 +1,33 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useVault } from '../contexts/VaultContext';
 import { AuthImage } from './AuthImage';
 import { AudioRecorder } from './AudioRecorder';
 import { DrawingStudioModal } from './DrawingStudioModal';
 import { WallpaperLayer } from './WallpaperLayer';
-import { getTodayString } from '../utils/date';
+import { getTodayString, formatEntryDate } from '../utils/date';
 import { getDailyPrompt, getRandomPrompt } from '../utils/prompts';
 import { ambientAudio } from '../utils/ambientAudio';
+import {
+  BASE_MOODS,
+  SUB_FEELING_SUGGESTIONS,
+  STICKERS,
+  parseEntryMetadata,
+  embedMetadataComments,
+  loadCustomMoods,
+  saveCustomMood
+} from '../utils/entryMetadata';
+import {
+  BUILTIN_TEMPLATES,
+  loadCustomTemplates,
+  saveCustomTemplate,
+  deleteCustomTemplate
+} from '../utils/templates';
+import { insertMarkdownSyntax } from '../utils/markdown';
+import { saveEntryDraft, loadEntryDraft, clearEntryDraft } from '../utils/drafts';
+import { enqueueOfflineEntry } from '../utils/offlineOutbox';
 import {
   IconClose,
   IconPhoto,
@@ -30,7 +49,10 @@ import {
   IconShield,
   IconHeadphones,
   IconVolume,
-  IconVolumeOff
+  IconVolumeOff,
+  IconClock,
+  IconLink,
+  IconLock
 } from './Icons';
 
 const WAX_SEAL_OPTIONS = [
@@ -42,16 +64,16 @@ const WAX_SEAL_OPTIONS = [
   { id: 'terracotta', label: 'Terracotta', color: '#9A3412', text: '#FFF7ED', desc: 'Daily rhythm & grounded thought' }
 ];
 
-const AVAILABLE_MOODS = [
-  { id: 'happy', label: 'Happy', color: '#F59E0B' },
-  { id: 'calm', label: 'Calm', color: '#06B6D4' },
-  { id: 'grateful', label: 'Grateful', color: '#EC4899' },
-  { id: 'sad', label: 'Reflective', color: '#6366F1' },
-  { id: 'anxious', label: 'Restless', color: '#8B5CF6' },
-  { id: 'hopeful', label: 'Hopeful', color: '#10B981' }
-];
-
-export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
+export function EntryEditorModal({
+  isOpen,
+  entry = null,
+  initialDate = '',
+  allEntries = [],
+  onClose,
+  onSaved,
+  onOfflineQueued
+}) {
+  const { currentUser } = useAuth();
   const { pageStyle, effectiveWallpaper, activeWallpaperVisuals } = useTheme();
   const { isUnlocked, encryptEntryData, encryptAttachment } = useVault();
 
@@ -59,19 +81,42 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [mood, setMood] = useState('');
+  const [subMoods, setSubMoods] = useState([]);
+  const [customMoods, setCustomMoods] = useState(() => loadCustomMoods(null));
+  const [customMoodLabel, setCustomMoodLabel] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
   const [tags, setTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
 
   const [sealedUntil, setSealedUntil] = useState('');
   const [waxSeal, setWaxSeal] = useState(entry?.waxSeal || null);
+  const [stickers, setStickers] = useState([]);
+  const [linkedEntryIds, setLinkedEntryIds] = useState([]);
+  const [isHidden, setIsHidden] = useState(false);
+
   const [isRuled, setIsRuled] = useState(pageStyle === 'lined');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentPrompt, setCurrentPrompt] = useState(null);
   const [promptDismissed, setPromptDismissed] = useState(false);
-  const [ambientSound, setAmbientSound] = useState('none');
+
+  // Dual-channel ambient soundscape mixer
+  const [ambientChannels, setAmbientChannels] = useState([]); // [{ type, volume }]
   const [ambientVol, setAmbientVol] = useState(50);
   const [isSoundMenuOpen, setIsSoundMenuOpen] = useState(false);
+
+  // Writing timer (minutes)
+  const [timerSecondsLeft, setTimerSecondsLeft] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerDoneBanner, setTimerDoneBanner] = useState(false);
+
+  // Templates & Draft Recovery & Dictation
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [customTemplates, setCustomTemplates] = useState(() => loadCustomTemplates(null));
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const [recoverableDraft, setRecoverableDraft] = useState(null);
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
+  const [isDictating, setIsDictating] = useState(false);
+  const [dictationNotice, setDictationNotice] = useState('');
 
   // Existing attachments on entry
   const [existingAttachments, setExistingAttachments] = useState([]);
@@ -91,8 +136,14 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
   const fullscreenTextareaRef = useRef(null);
+  const speechRecRef = useRef(null);
   const prevOpenRef = useRef(false);
   const prevEntryIdRef = useRef(null);
+
+  useEffect(() => {
+    setCustomMoods(loadCustomMoods(currentUser?.id || null));
+    setCustomTemplates(loadCustomTemplates(currentUser?.id || null));
+  }, [currentUser?.id]);
 
   // Initialize data strictly when opened or when switching entry, never during active typing
   useEffect(() => {
@@ -101,47 +152,120 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
 
     if (justOpened || entryChanged) {
       if (entry) {
+        const meta = parseEntryMetadata(entry);
         setEntryDate(entry.entryDate || getTodayString());
         setTitle(entry.title || '');
-        setContent(entry.content || '');
+        setContent(meta.cleanContent || '');
         setMood(entry.mood || '');
+        setSubMoods(meta.subMoods || []);
         setIsFavorite(entry.isFavorite || false);
         setTags(entry.tags || []);
         setExistingAttachments(entry.photos || []);
-        setSealedUntil(entry.sealedUntil || '');
-        const waxSealMatch = !entry.waxSeal && entry.content ? entry.content.match(/<!--waxSeal:(.*?)-->/) : null;
-        setWaxSeal(entry.waxSeal || (waxSealMatch ? waxSealMatch[1] : null));
+        setSealedUntil(meta.sealedUntil || '');
+        setWaxSeal(meta.waxSeal || null);
+        setStickers(meta.stickers || []);
+        setLinkedEntryIds(meta.linkedEntryIds || []);
+        setIsHidden(Boolean(meta.isHidden));
       } else {
-        setEntryDate(getTodayString());
+        setEntryDate(initialDate || getTodayString());
         setTitle('');
         setContent('');
         setMood('');
+        setSubMoods([]);
         setIsFavorite(false);
         setTags([]);
         setExistingAttachments([]);
         setSealedUntil('');
         setWaxSeal(null);
+        setStickers([]);
+        setLinkedEntryIds([]);
+        setIsHidden(false);
         if (!promptDismissed) {
           setCurrentPrompt(getDailyPrompt());
         }
       }
+      const existingDraft = loadEntryDraft(currentUser?.id || null, entry?.id || null);
+      setRecoverableDraft(existingDraft);
+      setDraftSavedAt(null);
       setPendingAttachments([]);
       setSaveStatus('idle');
       setErrorMessage(null);
       setIsDirty(false);
       setIsFullscreen(false);
+      setIsTemplatesOpen(false);
+      setDictationNotice('');
     }
 
     prevOpenRef.current = isOpen;
     prevEntryIdRef.current = entry?.id || null;
-  }, [isOpen, entry?.id]);
+  }, [isOpen, entry?.id, initialDate, currentUser?.id]);
 
-  // Clean up ObjectURLs and ambient audio on unmount or reset
+  // Auto-save draft while typing
+  useEffect(() => {
+    if (!isOpen || !isDirty) return;
+    const timer = setTimeout(() => {
+      const savedTs = saveEntryDraft(currentUser?.id || null, entry?.id || null, {
+        entryDate,
+        title,
+        content,
+        mood,
+        subMoods,
+        tags,
+        isFavorite,
+        sealedUntil,
+        waxSeal,
+        stickers,
+        linkedEntryIds,
+        isHidden
+      });
+      if (savedTs) setDraftSavedAt(savedTs);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [
+    isOpen,
+    isDirty,
+    currentUser?.id,
+    entry?.id,
+    entryDate,
+    title,
+    content,
+    mood,
+    subMoods,
+    tags,
+    isFavorite,
+    sealedUntil,
+    waxSeal,
+    stickers,
+    linkedEntryIds,
+    isHidden
+  ]);
+
+  // Writing countdown timer tick
+  useEffect(() => {
+    if (!timerRunning || timerSecondsLeft <= 0) return;
+    const id = setInterval(() => {
+      setTimerSecondsLeft(prev => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          setTimerDoneBanner(true);
+          ambientAudio.playTimerChime();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [timerRunning, timerSecondsLeft]);
+
+  // Clean up ObjectURLs, dictation, and ambient audio on unmount
   useEffect(() => {
     return () => {
       pendingAttachments.forEach(att => {
         if (att.previewUrl) URL.revokeObjectURL(att.previewUrl);
       });
+      if (speechRecRef.current) {
+        try { speechRecRef.current.stop(); } catch {}
+      }
       ambientAudio.stop();
     };
   }, []);
@@ -157,18 +281,150 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFullscreen]);
 
-  const handleAmbientSoundChange = (type) => {
-    setAmbientSound(type);
+  const handleToggleAmbientChannel = (type) => {
     if (type === 'none') {
       ambientAudio.stop();
+      setAmbientChannels([]);
+      return;
+    }
+    const next = ambientAudio.toggleChannel(type, 0.75);
+    setAmbientChannels(next);
+  };
+
+  const handleChannelVolumeChange = (type, newVol) => {
+    ambientAudio.setChannelVolume(type, newVol / 100);
+    setAmbientChannels(ambientAudio.getActiveChannels());
+  };
+
+  const handleAmbientSoundChange = (type) => {
+    if (type === 'none') {
+      ambientAudio.stop();
+      setAmbientChannels([]);
     } else {
       ambientAudio.play(type);
+      setAmbientChannels(ambientAudio.getActiveChannels());
     }
   };
 
   const handleVolumeChange = (newVol) => {
     setAmbientVol(newVol);
     ambientAudio.setVolume(newVol / 100);
+  };
+
+  const startTimerMinutes = (mins) => {
+    setTimerDoneBanner(false);
+    if (!mins) {
+      setTimerRunning(false);
+      setTimerSecondsLeft(0);
+    } else {
+      setTimerSecondsLeft(mins * 60);
+      setTimerRunning(true);
+    }
+  };
+
+  const handleRestoreDraft = () => {
+    if (!recoverableDraft) return;
+    setEntryDate(recoverableDraft.entryDate || getTodayString());
+    setTitle(recoverableDraft.title || '');
+    setContent(recoverableDraft.content || '');
+    setMood(recoverableDraft.mood || '');
+    setSubMoods(recoverableDraft.subMoods || []);
+    setTags(recoverableDraft.tags || []);
+    setIsFavorite(Boolean(recoverableDraft.isFavorite));
+    setSealedUntil(recoverableDraft.sealedUntil || '');
+    setWaxSeal(recoverableDraft.waxSeal || null);
+    setStickers(recoverableDraft.stickers || []);
+    setLinkedEntryIds(recoverableDraft.linkedEntryIds || []);
+    setIsHidden(Boolean(recoverableDraft.isHidden));
+    setRecoverableDraft(null);
+    setIsDirty(true);
+  };
+
+  const handleDismissDraft = () => {
+    clearEntryDraft(currentUser?.id || null, entry?.id || null);
+    setRecoverableDraft(null);
+  };
+
+  const handleApplyTemplate = (tpl) => {
+    if (!title.trim() && tpl.title) setTitle(tpl.title);
+    setContent(prev => (prev.trim() ? `${prev}\n\n${tpl.content}` : tpl.content));
+    if (!mood && tpl.mood) setMood(tpl.mood);
+    if (Array.isArray(tpl.tags) && tpl.tags.length > 0) {
+      setTags(prev => Array.from(new Set([...prev, ...tpl.tags])));
+    }
+    setIsDirty(true);
+    setIsTemplatesOpen(false);
+  };
+
+  const handleSaveCurrentAsTemplate = () => {
+    const name = newTemplateName.trim();
+    if (!name) return;
+    const updated = saveCustomTemplate(currentUser?.id || null, {
+      name,
+      title,
+      mood,
+      tags,
+      content
+    });
+    setCustomTemplates(updated);
+    setNewTemplateName('');
+  };
+
+  const handleFormatMarkdown = (syntaxType, targetRef = textareaRef) => {
+    const el = targetRef.current;
+    const start = el?.selectionStart ?? content.length;
+    const end = el?.selectionEnd ?? content.length;
+    const res = insertMarkdownSyntax(content, start, end, syntaxType);
+    setContent(res.text);
+    setIsDirty(true);
+    setTimeout(() => {
+      if (el) {
+        el.focus();
+        el.setSelectionRange(res.cursorStart, res.cursorEnd);
+      }
+    }, 0);
+  };
+
+  const handleToggleDictation = () => {
+    if (isDictating && speechRecRef.current) {
+      try { speechRecRef.current.stop(); } catch {}
+      setIsDictating(false);
+      return;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setDictationNotice('Voice dictation is not supported in this browser.');
+      return;
+    }
+    setDictationNotice('');
+    try {
+      const rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = 'en-US';
+      rec.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) {
+            transcript += event.results[i][0].transcript + ' ';
+          }
+        }
+        if (transcript.trim()) {
+          setContent(prev => (prev ? `${prev}${prev.endsWith(' ') || prev.endsWith('\n') ? '' : ' '}${transcript.trim()}` : transcript.trim()));
+          setIsDirty(true);
+        }
+      };
+      rec.onerror = () => {
+        setIsDictating(false);
+        setDictationNotice('Dictation stopped or microphone permission denied.');
+      };
+      rec.onend = () => setIsDictating(false);
+      rec.start();
+      speechRecRef.current = rec;
+      setIsDictating(true);
+    } catch {
+      setDictationNotice('Could not start microphone dictation.');
+    }
   };
 
   const handleUsePrompt = () => {
@@ -373,8 +629,8 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
     setSaveStatus('saving');
     setErrorMessage(null);
 
+    let preparedPayload = null;
     try {
-      let payload;
       if (isUnlocked) {
         // Client-side AES-256-GCM encryption before sending
         const enc = await encryptEntryData({
@@ -385,10 +641,14 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
           tags,
           isFavorite,
           sealedUntil: sealedUntil || null,
-          waxSeal: waxSeal || null
+          waxSeal: waxSeal || null,
+          subMoods,
+          stickers,
+          linkedEntryIds,
+          isHidden
         });
 
-        payload = {
+        preparedPayload = {
           entryDate,
           isFavorite,
           encryptedData: enc.encryptedData,
@@ -400,14 +660,15 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
           tags: []
         };
       } else {
-        let saveContent = content.trim();
-        if (waxSeal) {
-          saveContent = `<!--waxSeal:${waxSeal}-->\n` + saveContent;
-        }
-        if (sealedUntil) {
-          saveContent = `<!--sealedUntil:${sealedUntil}-->\n` + saveContent;
-        }
-        payload = {
+        const saveContent = embedMetadataComments(content.trim(), {
+          waxSeal,
+          sealedUntil,
+          subMoods,
+          stickers,
+          linkedEntryIds,
+          isHidden
+        });
+        preparedPayload = {
           entryDate,
           title: title.trim(),
           content: saveContent,
@@ -419,9 +680,9 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
 
       let savedEntry;
       if (entry?.id) {
-        savedEntry = await api.updateEntry(entry.id, payload);
+        savedEntry = await api.updateEntry(entry.id, preparedPayload);
       } else {
-        savedEntry = await api.createEntry(payload);
+        savedEntry = await api.createEntry(preparedPayload);
       }
 
       // Upload pending attachments (with client-side encryption if vault unlocked)
@@ -482,6 +743,7 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
         );
       }
 
+      clearEntryDraft(currentUser?.id || null, entry?.id || null);
       setSaveStatus('saved');
       setIsDirty(false);
       ambientAudio.stop();
@@ -489,6 +751,21 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
         onSaved();
       }, 550);
     } catch (err) {
+      if (err?.status === 0 && preparedPayload && pendingAttachments.length === 0) {
+        enqueueOfflineEntry(currentUser?.id || null, {
+          entryId: entry?.id || null,
+          payload: preparedPayload
+        });
+        clearEntryDraft(currentUser?.id || null, entry?.id || null);
+        setSaveStatus('saved');
+        setIsDirty(false);
+        ambientAudio.stop();
+        if (onOfflineQueued) onOfflineQueued();
+        setTimeout(() => {
+          onSaved();
+        }, 550);
+        return;
+      }
       setSaveStatus('error');
       setErrorMessage(err.message || 'Failed to save entry. Please verify your connection.');
     }
@@ -502,6 +779,15 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
 
   const showFocusWallpaper = Boolean(effectiveWallpaper?.showInFocusEditor && activeWallpaperVisuals?.active);
 
+  const formatTimer = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const allMoodOptions = [...BASE_MOODS, ...customMoods];
+  const isChannelActive = (type) => ambientChannels.some(c => c.type === type);
+
   if (isFullscreen) {
     return (
       <div className={`distraction-free-editor ${showFocusWallpaper ? 'focus-with-wallpaper' : ''}`}>
@@ -511,7 +797,9 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '1rem 2rem',
+          flexWrap: 'wrap',
+          gap: '0.65rem',
+          padding: '0.85rem 1.5rem',
           borderBottom: '1px solid var(--border-subtle)',
           backgroundColor: 'var(--bg-card)',
           position: 'sticky',
@@ -528,34 +816,37 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
             <IconMinimize size={16} /> Exit Focus Mode
           </button>
 
-          {/* Ambient procedural sound generator controls */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.825rem' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Ambient:</span>
-              {['none', 'rain', 'cafe', 'fireplace', 'vinyl', 'forest'].map(s => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => handleAmbientSoundChange(s)}
-                  style={{
-                    padding: '0.25rem 0.6rem',
-                    fontSize: '0.78rem',
-                    borderRadius: 'var(--radius-pill)',
-                    border: '1px solid',
-                    borderColor: ambientSound === s ? 'var(--accent-primary)' : 'var(--border-light)',
-                    backgroundColor: ambientSound === s ? 'var(--accent-tint)' : 'transparent',
-                    color: ambientSound === s ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    fontWeight: ambientSound === s ? 600 : 400,
-                    textTransform: 'capitalize',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {s === 'none' ? 'Off' : s}
-                </button>
-              ))}
+          {/* Ambient Dual-Channel Mixer + Timer controls */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', flexWrap: 'wrap' }}>
+              <span style={{ color: 'var(--text-muted)' }}>Mix (up to 2):</span>
+              {['none', 'rain', 'cafe', 'fireplace', 'vinyl', 'forest'].map(s => {
+                const active = s === 'none' ? ambientChannels.length === 0 : isChannelActive(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => handleToggleAmbientChannel(s)}
+                    style={{
+                      padding: '0.22rem 0.55rem',
+                      fontSize: '0.76rem',
+                      borderRadius: 'var(--radius-pill)',
+                      border: '1px solid',
+                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
+                      backgroundColor: active ? 'var(--accent-tint)' : 'transparent',
+                      color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                      fontWeight: active ? 600 : 400,
+                      textTransform: 'capitalize',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {s === 'none' ? 'Off' : s}
+                  </button>
+                );
+              })}
             </div>
 
-            {ambientSound !== 'none' && (
+            {ambientChannels.length > 0 && (
               <input
                 type="range"
                 min="0"
@@ -563,9 +854,38 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                 value={ambientVol}
                 onChange={e => handleVolumeChange(Number(e.target.value))}
                 style={{ width: '70px', accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
-                title={`Volume: ${ambientVol}%`}
+                title={`Master Volume: ${ambientVol}%`}
               />
             )}
+
+            {/* Writing Timer Pill */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+              <IconClock size={14} />
+              {timerRunning ? (
+                <button
+                  type="button"
+                  onClick={() => startTimerMinutes(0)}
+                  className="btn-ghost"
+                  style={{ padding: '0.2rem 0.5rem', fontSize: '0.78rem', color: 'var(--accent-primary)', fontWeight: 600 }}
+                  title="Click to stop timer"
+                >
+                  {formatTimer(timerSecondsLeft)} &times;
+                </button>
+              ) : (
+                [5, 10, 15].map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => startTimerMinutes(m)}
+                    className="btn-ghost"
+                    style={{ padding: '0.18rem 0.45rem', fontSize: '0.74rem', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-xs)' }}
+                    title={`Start ${m} minute calm writing timer`}
+                  >
+                    {m}m
+                  </button>
+                ))
+              )}
+            </div>
 
             {/* Ruled / Blank Paper toggle */}
             <button
@@ -891,7 +1211,51 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
               <IconBook size={14} /> {isRuled ? 'Ruled Paper' : 'Blank Paper'}
             </button>
 
-            {/* Ambient Sound Sanctuary Quick Selector */}
+            {/* Templates Picker Button */}
+            <button
+              type="button"
+              onClick={() => setIsTemplatesOpen(prev => !prev)}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.825rem',
+                gap: '0.4rem',
+                padding: '0.35rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid',
+                borderColor: isTemplatesOpen ? 'var(--accent-primary)' : 'var(--border-light)',
+                backgroundColor: isTemplatesOpen ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                color: isTemplatesOpen ? 'var(--accent-primary)' : 'inherit',
+                fontWeight: 500,
+                flexShrink: 0
+              }}
+              title="Insert structured journal templates"
+            >
+              <IconSparkles size={14} /> Templates
+            </button>
+
+            {/* Live Voice Dictation Button */}
+            <button
+              type="button"
+              onClick={handleToggleDictation}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.825rem',
+                gap: '0.4rem',
+                padding: '0.35rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid',
+                borderColor: isDictating ? '#DC2626' : 'var(--border-light)',
+                backgroundColor: isDictating ? 'rgba(220, 38, 38, 0.1)' : 'var(--bg-secondary)',
+                color: isDictating ? '#DC2626' : 'inherit',
+                fontWeight: 500,
+                flexShrink: 0
+              }}
+              title="Dictate entry text using your microphone"
+            >
+              <IconMicrophone size={14} /> {isDictating ? 'Listening...' : 'Dictate'}
+            </button>
+
+            {/* Dual-Channel Ambient Sound Sanctuary Mixer */}
             <div style={{ position: 'relative', flexShrink: 0 }}>
               <button
                 type="button"
@@ -903,15 +1267,20 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                   padding: '0.35rem 0.75rem',
                   borderRadius: 'var(--radius-sm)',
                   border: '1px solid',
-                  borderColor: ambientSound !== 'none' ? 'var(--accent-primary)' : 'var(--border-light)',
-                  backgroundColor: ambientSound !== 'none' ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                  color: ambientSound !== 'none' ? 'var(--accent-primary)' : 'inherit',
+                  borderColor: ambientChannels.length > 0 ? 'var(--accent-primary)' : 'var(--border-light)',
+                  backgroundColor: ambientChannels.length > 0 ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                  color: ambientChannels.length > 0 ? 'var(--accent-primary)' : 'inherit',
                   fontWeight: 500
                 }}
-                title="Writing Sound Sanctuary (Rain, Cafe, Fireplace, Vinyl, Forest)"
+                title="Mix up to 2 ambient soundscapes & set writing timer"
               >
                 <IconHeadphones size={14} />
-                <span>Soundscape{ambientSound !== 'none' ? `: ${ambientSound}` : ''}</span>
+                <span>
+                  Soundscape
+                  {ambientChannels.length > 0
+                    ? `: ${ambientChannels.map(c => c.type).join(' + ')}`
+                    : ''}
+                </span>
               </button>
 
               {isSoundMenuOpen && (
@@ -925,49 +1294,71 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                     backgroundColor: 'var(--bg-card)',
                     border: '1px solid var(--border-light)',
                     borderRadius: 'var(--radius-md)',
-                    padding: '0.75rem 1rem',
+                    padding: '0.85rem 1rem',
                     boxShadow: 'var(--shadow-elevated)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '0.65rem',
-                    minWidth: '240px'
+                    minWidth: '275px'
                   }}
                 >
                   <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Writing Sanctuary Sounds
+                    Soundscape Mixer (Mix up to 2)
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
                     {[
-                      { id: 'none', label: 'Off' },
+                      { id: 'none', label: 'Mute All' },
                       { id: 'rain', label: '🌧️ Rain' },
                       { id: 'cafe', label: '☕ Cafe' },
                       { id: 'fireplace', label: '🔥 Fireplace' },
                       { id: 'vinyl', label: '📻 Vinyl Tape' },
                       { id: 'forest', label: '🌲 Forest Night' }
-                    ].map(snd => (
-                      <button
-                        key={snd.id}
-                        type="button"
-                        onClick={() => handleAmbientSoundChange(snd.id)}
-                        style={{
-                          padding: '0.3rem 0.5rem',
-                          fontSize: '0.78rem',
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid',
-                          borderColor: ambientSound === snd.id ? 'var(--accent-primary)' : 'var(--border-light)',
-                          backgroundColor: ambientSound === snd.id ? 'var(--accent-tint)' : 'transparent',
-                          color: ambientSound === snd.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                          fontWeight: ambientSound === snd.id ? 600 : 400,
-                          textAlign: 'left',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {snd.label}
-                      </button>
-                    ))}
+                    ].map(snd => {
+                      const active = snd.id === 'none' ? ambientChannels.length === 0 : isChannelActive(snd.id);
+                      return (
+                        <button
+                          key={snd.id}
+                          type="button"
+                          onClick={() => handleToggleAmbientChannel(snd.id)}
+                          style={{
+                            padding: '0.3rem 0.5rem',
+                            fontSize: '0.78rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid',
+                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
+                            backgroundColor: active ? 'var(--accent-tint)' : 'transparent',
+                            color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                            fontWeight: active ? 600 : 400,
+                            textAlign: 'left',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {snd.label}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {ambientSound !== 'none' && (
+                  {ambientChannels.map(ch => (
+                    <div key={ch.type} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem' }}>
+                      <span style={{ textTransform: 'capitalize', minWidth: '62px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                        {ch.type}
+                      </span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={Math.round(ch.volume * 100)}
+                        onChange={e => handleChannelVolumeChange(ch.type, Number(e.target.value))}
+                        style={{ flex: 1, padding: 0, accentColor: 'var(--accent-primary)' }}
+                      />
+                      <span style={{ minWidth: '30px', color: 'var(--text-muted)' }}>
+                        {Math.round(ch.volume * 100)}%
+                      </span>
+                    </div>
+                  ))}
+
+                  {ambientChannels.length > 0 && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
                       <IconVolume size={14} />
                       <input
@@ -976,14 +1367,45 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                         max="100"
                         value={ambientVol}
                         onChange={e => handleVolumeChange(Number(e.target.value))}
-                        style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
-                        title={`Volume: ${ambientVol}%`}
+                        style={{ flex: 1, padding: 0, accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
+                        title={`Master Volume: ${ambientVol}%`}
                       />
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '28px' }}>
                         {ambientVol}%
                       </span>
                     </div>
                   )}
+
+                  {/* Writing Session Timer */}
+                  <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.55rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <IconClock size={13} /> Timer:
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.25rem' }}>
+                      {timerRunning ? (
+                        <button
+                          type="button"
+                          onClick={() => startTimerMinutes(0)}
+                          className="btn-ghost"
+                          style={{ padding: '0.18rem 0.5rem', fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 600 }}
+                        >
+                          {formatTimer(timerSecondsLeft)} Stop
+                        </button>
+                      ) : (
+                        [5, 10, 15].map(m => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => startTimerMinutes(m)}
+                            className="btn-secondary"
+                            style={{ padding: '0.15rem 0.45rem', fontSize: '0.74rem' }}
+                          >
+                            {m}m
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -1019,6 +1441,80 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
             />
           </div>
 
+          {/* Templates Drawer */}
+          {isTemplatesOpen && (
+            <div style={{
+              padding: '0.85rem clamp(1rem, 3vw, 1.75rem)',
+              backgroundColor: 'var(--bg-secondary)',
+              borderBottom: '1px solid var(--border-light)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.65rem',
+              flexShrink: 0
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  Choose an Entry Template
+                </span>
+                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="Save current as template..."
+                    value={newTemplateName}
+                    onChange={e => setNewTemplateName(e.target.value)}
+                    style={{ padding: '0.25rem 0.55rem', fontSize: '0.78rem', width: '175px' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentAsTemplate}
+                    className="btn-secondary"
+                    style={{ padding: '0.25rem 0.6rem', fontSize: '0.76rem' }}
+                  >
+                    Save Template
+                  </button>
+                </div>
+              </div>
+              <div className="touch-scroll-x" style={{ display: 'flex', gap: '0.5rem', paddingBottom: '0.2rem' }}>
+                {[...customTemplates, ...BUILTIN_TEMPLATES].map(tpl => (
+                  <div
+                    key={tpl.id}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-card)',
+                      flexShrink: 0
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleApplyTemplate(tpl)}
+                      style={{ fontSize: '0.78rem', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                      title={tpl.description}
+                    >
+                      <span>{tpl.icon || '📝'}</span>
+                      <span>{tpl.name}</span>
+                    </button>
+                    {String(tpl.id).startsWith('tpl_') && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomTemplates(deleteCustomTemplate(currentUser?.id || null, tpl.id))}
+                        className="btn-ghost"
+                        style={{ padding: '0.1rem', color: 'var(--text-muted)' }}
+                        title="Delete custom template"
+                      >
+                        <IconClose size={11} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Scrollable Form Body */}
           <form onSubmit={handleSubmit} style={{
             display: 'flex',
@@ -1027,6 +1523,69 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
             overflowY: 'auto',
             padding: 'clamp(1rem, 2.5vw, 1.75rem)'
           }}>
+            {recoverableDraft && (
+              <div style={{
+                padding: '0.65rem 1rem',
+                backgroundColor: 'var(--accent-tint)',
+                border: '1px solid var(--accent-primary)',
+                borderRadius: 'var(--radius-sm)',
+                marginBottom: '1rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                fontSize: '0.82rem'
+              }}>
+                <span style={{ color: 'var(--text-primary)' }}>
+                  An auto-saved draft from {new Date(recoverableDraft.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} was found.
+                </span>
+                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <button type="button" onClick={handleRestoreDraft} className="btn-primary" style={{ padding: '0.25rem 0.7rem', fontSize: '0.78rem' }}>
+                    Restore Draft
+                  </button>
+                  <button type="button" onClick={handleDismissDraft} className="btn-ghost" style={{ padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}>
+                    Discard
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {timerDoneBanner && (
+              <div style={{
+                padding: '0.6rem 1rem',
+                backgroundColor: 'var(--bg-secondary)',
+                border: '1px solid var(--accent-primary)',
+                borderRadius: 'var(--radius-sm)',
+                marginBottom: '1rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '0.82rem',
+                color: 'var(--accent-primary)',
+                fontWeight: 500
+              }}>
+                <span>Your calm writing session timer has finished.</span>
+                <button type="button" onClick={() => setTimerDoneBanner(false)} className="btn-ghost" style={{ padding: '0.15rem' }}>
+                  <IconClose size={13} />
+                </button>
+              </div>
+            )}
+
+            {dictationNotice && (
+              <div style={{
+                padding: '0.55rem 0.9rem',
+                backgroundColor: 'var(--bg-secondary)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-sm)',
+                marginBottom: '1rem',
+                fontSize: '0.8rem',
+                color: 'var(--text-muted)'
+              }}>
+                {dictationNotice}
+              </div>
+            )}
+
             {errorMessage && (
               <div style={{
                 padding: '0.75rem 1.25rem',
@@ -1084,10 +1643,10 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                   </button>
                 </div>
 
-                {/* Inline Mood Selector */}
+                {/* Inline Mood & Custom Mood Selector */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginRight: '0.15rem' }}>Mood:</span>
-                  {AVAILABLE_MOODS.map(m => (
+                  {allMoodOptions.map(m => (
                     <button
                       key={m.id}
                       type="button"
@@ -1118,6 +1677,28 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                       <span>{m.label}</span>
                     </button>
                   ))}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <input
+                      type="text"
+                      placeholder="+ custom mood"
+                      value={customMoodLabel}
+                      onChange={e => setCustomMoodLabel(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && customMoodLabel.trim()) {
+                          e.preventDefault();
+                          const next = saveCustomMood(currentUser?.id || null, { label: customMoodLabel.trim() });
+                          setCustomMoods(next);
+                          const created = next[next.length - 1];
+                          if (created) {
+                            setMood(created.id);
+                            setIsDirty(true);
+                          }
+                          setCustomMoodLabel('');
+                        }
+                      }}
+                      style={{ width: '98px', padding: '0.18rem 0.45rem', fontSize: '0.74rem', borderRadius: 'var(--radius-pill)' }}
+                    />
+                  </div>
                 </div>
 
                 {/* Memory Box favorite star */}
@@ -1162,6 +1743,91 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                   lineHeight: 1.3
                 }}
               />
+            </div>
+
+            {/* Secondary Sub-Feelings Row */}
+            <div className="touch-scroll-x" style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              marginBottom: '0.85rem',
+              fontSize: '0.75rem'
+            }}>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 500, flexShrink: 0 }}>Sub-feelings:</span>
+              {SUB_FEELING_SUGGESTIONS.map(sf => {
+                const active = subMoods.includes(sf);
+                return (
+                  <button
+                    key={sf}
+                    type="button"
+                    onClick={() => {
+                      setSubMoods(prev => (active ? prev.filter(x => x !== sf) : [...prev, sf]));
+                      setIsDirty(true);
+                    }}
+                    style={{
+                      padding: '0.16rem 0.5rem',
+                      borderRadius: 'var(--radius-pill)',
+                      border: '1px solid',
+                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
+                      backgroundColor: active ? 'var(--accent-tint)' : 'transparent',
+                      color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                      fontSize: '0.74rem',
+                      textTransform: 'capitalize',
+                      flexShrink: 0
+                    }}
+                  >
+                    {sf}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Markdown Formatting Toolbar */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.35rem',
+              marginBottom: '0.45rem',
+              padding: '0.3rem 0.5rem',
+              backgroundColor: 'var(--bg-secondary)',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
+                {[
+                  { id: 'bold', label: 'B', title: 'Bold (**text**)', style: { fontWeight: 700 } },
+                  { id: 'italic', label: 'I', title: 'Italic (*text*)', style: { fontStyle: 'italic' } },
+                  { id: 'heading', label: 'H3', title: 'Section Heading (### )' },
+                  { id: 'quote', label: '“Quote”', title: 'Blockquote (> )' },
+                  { id: 'checklist', label: '☑ Task', title: 'Checklist (- [ ] )' },
+                  { id: 'divider', label: '—', title: 'Horizontal Divider (---)' }
+                ].map(fmt => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => handleFormatMarkdown(fmt.id, textareaRef)}
+                    className="btn-ghost"
+                    title={fmt.title}
+                    style={{
+                      padding: '0.18rem 0.5rem',
+                      fontSize: '0.76rem',
+                      borderRadius: 'var(--radius-xs)',
+                      border: '1px solid var(--border-light)',
+                      backgroundColor: 'var(--bg-card)',
+                      ...fmt.style
+                    }}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+              {draftSavedAt && (
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  Draft auto-saved
+                </span>
+              )}
             </div>
 
             {/* Written Thoughts Area with Paper Styling - Starts directly below Title */}
@@ -1389,6 +2055,198 @@ export function EntryEditorModal({ isOpen, entry = null, onClose, onSaved }) {
                   }}
                 />
               </div>
+            </div>
+
+            {/* Margin Stickers & Keepsake Stamps */}
+            <div style={{
+              marginBottom: '1.25rem',
+              padding: '0.95rem 1.15rem',
+              backgroundColor: 'var(--bg-secondary)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <IconSparkles size={15} />
+                  <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Margin Stickers &amp; Stamps
+                  </span>
+                </div>
+                {stickers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setStickers([]); setIsDirty(true); }}
+                    className="btn-ghost"
+                    style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0.15rem 0.45rem' }}
+                  >
+                    Clear ({stickers.length})
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                {STICKERS.map(st => {
+                  const selected = stickers.includes(st.id);
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setStickers(prev =>
+                          prev.includes(st.id)
+                            ? prev.filter(id => id !== st.id)
+                            : [...prev, st.id]
+                        );
+                        setIsDirty(true);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.32rem',
+                        padding: '0.3rem 0.62rem',
+                        borderRadius: 'var(--radius-pill)',
+                        border: '1px solid',
+                        borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                        backgroundColor: selected ? 'var(--accent-tint)' : 'var(--bg-card)',
+                        color: selected ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        fontSize: '0.78rem',
+                        fontWeight: selected ? 600 : 500,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span>{st.emoji}</span>
+                      <span>{st.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Linked Memories Thread */}
+            {Array.isArray(allEntries) && allEntries.some(e => e.id !== entry?.id) && (
+              <div style={{
+                marginBottom: '1.25rem',
+                padding: '0.95rem 1.15rem',
+                backgroundColor: 'var(--bg-secondary)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-light)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.55rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <IconLink size={15} />
+                    <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Linked Memories
+                    </span>
+                  </div>
+                  {linkedEntryIds.length > 0 && (
+                    <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
+                      {linkedEntryIds.length} linked
+                    </span>
+                  )}
+                </div>
+
+                {linkedEntryIds.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                    {linkedEntryIds.map(lid => {
+                      const target = allEntries.find(e => String(e.id) === String(lid));
+                      if (!target) return null;
+                      return (
+                        <button
+                          key={lid}
+                          type="button"
+                          onClick={() => {
+                            setLinkedEntryIds(prev => prev.filter(id => String(id) !== String(lid)));
+                            setIsDirty(true);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.24rem 0.6rem',
+                            borderRadius: 'var(--radius-pill)',
+                            border: '1px solid var(--accent-primary)',
+                            backgroundColor: 'var(--accent-tint)',
+                            color: 'var(--accent-primary)',
+                            fontSize: '0.76rem',
+                            fontWeight: 600,
+                            cursor: 'pointer'
+                          }}
+                          title="Click to unlink memory"
+                        >
+                          <span>🔗 {target.title || 'Untitled Memory'} ({target.entryDate})</span>
+                          <IconClose size={11} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <select
+                  value=""
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (!val) return;
+                    const normalized = /^\d+$/.test(val) ? Number(val) : val;
+                    if (!linkedEntryIds.some(id => String(id) === String(val))) {
+                      setLinkedEntryIds(prev => [...prev, normalized]);
+                      setIsDirty(true);
+                    }
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '0.42rem 0.65rem',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-subtle)',
+                    backgroundColor: 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.82rem'
+                  }}
+                >
+                  <option value="">+ Connect a previous memory thread...</option>
+                  {allEntries
+                    .filter(e => e.id !== entry?.id && !linkedEntryIds.some(id => String(id) === String(e.id)))
+                    .slice(0, 40)
+                    .map(e => (
+                      <option key={e.id} value={e.id}>
+                        {e.entryDate} — {e.title || 'Untitled Memory'}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
+            {/* Extra-Private Vault Hidden Toggle */}
+            <div style={{
+              marginBottom: '1.5rem',
+              padding: '0.9rem 1.15rem',
+              backgroundColor: isHidden ? 'rgba(139, 92, 246, 0.08)' : 'var(--bg-secondary)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid',
+              borderColor: isHidden ? 'rgba(139, 92, 246, 0.35)' : 'var(--border-light)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '1rem',
+              flexWrap: 'wrap'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <IconLock size={16} />
+                <div>
+                  <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Extra-Private (Hide from Default Timeline)
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    Hidden entries stay encrypted and only appear when revealed under Custom Filters.
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setIsHidden(prev => !prev); setIsDirty(true); }}
+                className={isHidden ? 'btn-primary' : 'btn-secondary'}
+                style={{ fontSize: '0.78rem', padding: '0.35rem 0.85rem' }}
+              >
+                {isHidden ? 'Hidden Enabled' : 'Standard Visibility'}
+              </button>
             </div>
 
             {/* Multi-Modal Attached Memories Section */}

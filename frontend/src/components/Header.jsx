@@ -10,7 +10,12 @@ import {
   IconPalette,
   IconWallpaper,
   IconFlower,
-  IconBook
+  IconBook,
+  IconCalendar,
+  IconBarChart,
+  IconGrid,
+  IconEyeOff,
+  IconRefresh
 } from './Icons';
 
 export function Header({
@@ -21,12 +26,18 @@ export function Header({
   onOpenThemeStudio,
   onOpenWallpaper,
   onOpenKeepsakeBook,
+  onOpenInsights,
+  onOpenGallery,
+  onActivatePrivacyCurtain,
   onOpenAuth,
   onOpenSetupVault,
   onOpenUnlockVault,
   favoriteCount = 0,
   streak = 0,
-  isPreviewAuth = false
+  isPreviewAuth = false,
+  isOnline = true,
+  outboxCount = 0,
+  onSyncOutbox
 }) {
   const { currentUser, isAuthenticated, logout } = useAuth();
   const isAuthed = isAuthenticated || isPreviewAuth;
@@ -105,6 +116,14 @@ export function Header({
               <IconFlower size={13} />
               <span>Garden</span>
             </button>
+            <button
+              type="button"
+              onClick={() => onViewChange('calendar')}
+              className={`segmented-item ${currentView === 'calendar' ? 'active' : ''}`}
+            >
+              <IconCalendar size={13} />
+              <span>Calendar</span>
+            </button>
           </nav>
         )}
 
@@ -112,6 +131,29 @@ export function Header({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
           {isAuthed ? (
             <>
+              {(!isOnline || outboxCount > 0) && (
+                <button
+                  type="button"
+                  onClick={() => onSyncOutbox && onSyncOutbox()}
+                  className="btn-ghost"
+                  title={isOnline ? `Sync ${outboxCount} queued offline entries` : `Offline mode (${outboxCount} queued)`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    fontSize: '0.78rem',
+                    padding: '0.38rem 0.6rem',
+                    borderRadius: 'var(--radius-pill)',
+                    backgroundColor: !isOnline ? 'rgba(245, 158, 11, 0.14)' : 'var(--accent-tint)',
+                    color: !isOnline ? '#B45309' : 'var(--accent-primary)',
+                    fontWeight: 600
+                  }}
+                >
+                  <IconRefresh size={14} />
+                  <span>{!isOnline ? `Offline${outboxCount ? ` (${outboxCount})` : ''}` : `Sync (${outboxCount})`}</span>
+                </button>
+              )}
+
               {/* New Entry Button (Desktop & Tablet) */}
               <button
                 type="button"
@@ -121,6 +163,64 @@ export function Header({
               >
                 <IconPlus size={15} /> New Entry
               </button>
+
+              {onOpenInsights && (
+                <button
+                  type="button"
+                  onClick={onOpenInsights}
+                  className="btn-ghost"
+                  title="Journal Insights & Keepsake Wrapped"
+                  aria-label="Journal Insights"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    fontSize: '0.85rem',
+                    padding: '0.5rem 0.65rem',
+                    borderRadius: 'var(--radius-sm)'
+                  }}
+                >
+                  <IconBarChart size={18} />
+                  <span className="hide-mobile show-lg">Insights</span>
+                </button>
+              )}
+
+              {onOpenGallery && (
+                <button
+                  type="button"
+                  onClick={onOpenGallery}
+                  className="btn-ghost"
+                  title="Polaroid & Sketch Gallery"
+                  aria-label="Media Gallery"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    fontSize: '0.85rem',
+                    padding: '0.5rem 0.65rem',
+                    borderRadius: 'var(--radius-sm)'
+                  }}
+                >
+                  <IconGrid size={18} />
+                  <span className="hide-mobile show-lg">Gallery</span>
+                </button>
+              )}
+
+              {onActivatePrivacyCurtain && (
+                <button
+                  type="button"
+                  onClick={onActivatePrivacyCurtain}
+                  className="btn-ghost"
+                  title="Privacy Curtain (Cmd/Ctrl+Shift+H)"
+                  aria-label="Privacy Curtain"
+                  style={{
+                    padding: '0.5rem',
+                    borderRadius: 'var(--radius-sm)'
+                  }}
+                >
+                  <IconEyeOff size={18} />
+                </button>
+              )}
 
               {/* Keepsake Book Export */}
               <button

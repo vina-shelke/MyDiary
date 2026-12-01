@@ -19,8 +19,16 @@ import { MoodGarden } from './components/MoodGarden';
 import { MoodHeatmap } from './components/MoodHeatmap';
 import { EmptyState } from './components/EmptyState';
 import { KeepsakeBookModal } from './components/KeepsakeBookModal';
-import { IconUser, IconBook, IconPlus, IconStar, IconFlower } from './components/Icons';
+import { CalendarView } from './components/CalendarView';
+import { JournalInsightsModal } from './components/JournalInsightsModal';
+import { MediaGalleryModal } from './components/MediaGalleryModal';
+import { RecoveryKitModal } from './components/RecoveryKitModal';
+import { IconUser, IconBook, IconPlus, IconStar, IconFlower, IconCalendar, IconEyeOff, IconLock } from './components/Icons';
 import { formatMonthYear, calculateStreak } from './utils/date';
+import { toggleChecklistAtLine } from './utils/markdown';
+import { parseEntryMetadata, embedMetadataComments } from './utils/entryMetadata';
+import { listOfflineOutbox, flushOfflineOutbox } from './utils/offlineOutbox';
+import { loadReminderSettings, showDiaryNotification } from './utils/reminders';
 import {
   DEFAULT_FILTERS,
   normalizeFilters,
@@ -71,14 +79,21 @@ const SAMPLE_PREVIEW_ENTRIES = [
 
 function DiaryContent() {
   const { currentUser, isAuthenticated, loading: authLoading } = useAuth();
-  const { isUnlocked, decryptEntryData, vaultStatus, migratePlaintextEntries } = useVault();
+  const {
+    isUnlocked,
+    decryptEntryData,
+    encryptEntryData,
+    vaultStatus,
+    migratePlaintextEntries,
+    lockVault
+  } = useVault();
 
   // Visual Studio Preview Mode (auto-activated when loaded inside Visual Editor)
   const [studioPreviewMode, setStudioPreviewMode] = useState(() => {
     return typeof window !== 'undefined' && window.self !== window.top;
   });
 
-  // Navigation: 'timeline' | 'memorybox' | 'garden'
+  // Navigation: 'timeline' | 'memorybox' | 'garden' | 'calendar'
   const [currentView, setCurrentView] = useState('timeline');
 
   // Custom Filter state
@@ -89,18 +104,36 @@ function DiaryContent() {
   // Entries data (all raw entries loaded and decrypted in memory)
   const [allEntries, setAllEntries] = useState([]);
   const [loadingEntries, setLoadingEntries] = useState(false);
-  const [onThisDayMemory, setOnThisDayMemory] = useState(null);
+  const [onThisDayMemories, setOnThisDayMemories] = useState([]);
 
-  // Modals
+  // Modals & Overlays
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [editingEntry, setEditingEntry] = useState(null);
+  const [editorInitialDate, setEditorInitialDate] = useState('');
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState(false);
   const [themeStudioTab, setThemeStudioTab] = useState('gallery');
   const [isKeepsakeBookOpen, setIsKeepsakeBookOpen] = useState(false);
+  const [isInsightsOpen, setIsInsightsOpen] = useState(false);
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
+  const [isRecoveryKitOpen, setIsRecoveryKitOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [isPrivacyCurtainOpen, setIsPrivacyCurtainOpen] = useState(false);
+  const [blurOnTabHide, setBlurOnTabHide] = useState(() => {
+    try {
+      return localStorage.getItem('mydiary_blur_on_hide') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [outboxCount, setOutboxCount] = useState(0);
+  const [inAppReminderToast, setInAppReminderToast] = useState(null);
+  const lastReminderDayRef = useRef('');
 
   const openThemeStudio = (tab = 'gallery') => {
     setThemeStudioTab(tab);
@@ -167,6 +200,9 @@ function DiaryContent() {
       setIsSettingsOpen(false);
       setIsThemeStudioOpen(false);
       setIsKeepsakeBookOpen(false);
+      setIsInsightsOpen(false);
+      setIsGalleryOpen(false);
+      setIsRecoveryKitOpen(false);
       setIsAuthOpen(false);
       setSelectedEntry(null);
 
@@ -183,8 +219,11 @@ function DiaryContent() {
         setCurrentView('memorybox');
       } else if (view === 'garden') {
         setCurrentView('garden');
+      } else if (view === 'calendar') {
+        setCurrentView('calendar');
       } else if (view === 'editor') {
         setEditingEntry(null);
+        setEditorInitialDate('');
         setIsEditorOpen(true);
       } else if (view === 'theme-studio') {
         openThemeStudio('gallery');
@@ -194,6 +233,10 @@ function DiaryContent() {
         setIsSettingsOpen(true);
       } else if (view === 'keepsake-book') {
         setIsKeepsakeBookOpen(true);
+      } else if (view === 'insights') {
+        setIsInsightsOpen(true);
+      } else if (view === 'gallery') {
+        setIsGalleryOpen(true);
       } else if (view === 'auth') {
         setIsAuthOpen(true);
       } else if (view === 'detail') {
@@ -238,13 +281,13 @@ function DiaryContent() {
         }
       }
 
-      // Check on-this-day throwback from decrypted entries
+      // Check on-this-day throwbacks (multi-year) from decrypted entries
       const todayStr = new Date().toISOString().split('T')[0];
       const todayMMDD = todayStr.slice(5);
-      const throwback = decryptedList.find(e => {
+      const throwbacks = decryptedList.filter(e => {
         return e.entryDate && e.entryDate.slice(5) === todayMMDD && e.entryDate !== todayStr;
       });
-      setOnThisDayMemory(throwback || null);
+      setOnThisDayMemories(throwbacks);
 
     } catch (err) {
       console.error('Failed to load/decrypt entries:', err.message);
@@ -259,9 +302,104 @@ function DiaryContent() {
       loadEntries();
     } else {
       setAllEntries([]);
-      setOnThisDayMemory(null);
+      setOnThisDayMemories([]);
     }
   }, [isAuthenticated, vaultStatus, isUnlocked, loadEntries]);
+
+  // Refresh offline outbox count
+  const refreshOutboxCount = useCallback(() => {
+    const items = listOfflineOutbox(currentUser?.id || null);
+    setOutboxCount(items.length);
+  }, [currentUser?.id]);
+
+  const handleSyncOutbox = useCallback(async () => {
+    if (!currentUser?.id) return;
+    try {
+      const result = await flushOfflineOutbox(currentUser.id, api);
+      refreshOutboxCount();
+      if (result.synced > 0) {
+        await loadEntries();
+      }
+    } catch {
+      // Remain queued on failure
+    }
+  }, [currentUser?.id, refreshOutboxCount, loadEntries]);
+
+  useEffect(() => {
+    refreshOutboxCount();
+  }, [refreshOutboxCount]);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      handleSyncOutbox();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [handleSyncOutbox]);
+
+  // Privacy Curtain hotkey (Cmd/Ctrl+Shift+H) & optional auto-hide on tab switch
+  useEffect(() => {
+    if (!effectiveAuth) return;
+    const handleKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setIsPrivacyCurtainOpen(prev => !prev);
+      }
+    };
+    const handleVisibility = () => {
+      if (blurOnTabHide && document.hidden) {
+        setIsPrivacyCurtainOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [effectiveAuth, blurOnTabHide]);
+
+  const handleToggleBlurOnTabHide = () => {
+    setBlurOnTabHide(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('mydiary_blur_on_hide', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  // Daily reflection reminder check while app tab is open
+  useEffect(() => {
+    if (!effectiveAuth) return;
+    const checkReminder = () => {
+      const settings = loadReminderSettings();
+      if (!settings?.enabled || !settings?.time) return;
+      const now = new Date();
+      const todayKey = now.toISOString().split('T')[0];
+      if (lastReminderDayRef.current === todayKey) return;
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      if (`${hh}:${mm}` === settings.time) {
+        lastReminderDayRef.current = todayKey;
+        const body = settings.message || 'Take a quiet moment to capture today’s memory.';
+        showDiaryNotification('MyDiary Reflection', body);
+        setInAppReminderToast({ title: 'Evening Reflection', body });
+      }
+    };
+    const id = window.setInterval(checkReminder, 30000);
+    return () => window.clearInterval(id);
+  }, [effectiveAuth]);
 
   // Client-side filtering, sorting & custom filters on decrypted entries
   const filteredEntries = useMemo(() => {
@@ -367,13 +505,109 @@ function DiaryContent() {
   // Open editor for new entry
   const handleNewEntry = () => {
     setEditingEntry(null);
+    setEditorInitialDate('');
+    setIsEditorOpen(true);
+  };
+
+  // Open editor prefilled for a specific calendar date
+  const handleNewEntryForDate = (dateStr) => {
+    setEditingEntry(null);
+    setEditorInitialDate(dateStr || '');
     setIsEditorOpen(true);
   };
 
   // Open editor for existing entry
   const handleEditEntry = (entry) => {
     setEditingEntry(entry);
+    setEditorInitialDate('');
     setIsEditorOpen(true);
+  };
+
+  // Open a random non-hidden memory (Serendipity button)
+  const handleRandomMemory = () => {
+    const visible = effectiveEntries.filter(e => !parseEntryMetadata(e).isHidden);
+    const pool = visible.length > 0 ? visible : effectiveEntries;
+    if (pool.length === 0) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick) setSelectedEntry(pick);
+  };
+
+  // Toggle interactive checklist item from EntryDetailModal and persist
+  const handleToggleChecklistLine = async (targetEntry, lineIndex) => {
+    if (!targetEntry?.id || String(targetEntry.id).startsWith('sample-')) return;
+    const meta = parseEntryMetadata(targetEntry);
+    const updatedClean = toggleChecklistAtLine(meta.cleanContent || '', lineIndex);
+    const tagNames = Array.isArray(targetEntry.tags)
+      ? targetEntry.tags.map(t => (typeof t === 'string' ? t : t.name)).filter(Boolean)
+      : [];
+
+    const optimistic = {
+      ...targetEntry,
+      content: updatedClean,
+      waxSeal: meta.waxSeal,
+      sealedUntil: meta.sealedUntil,
+      subMoods: meta.subMoods,
+      stickers: meta.stickers,
+      linkedEntryIds: meta.linkedEntryIds,
+      isHidden: meta.isHidden
+    };
+    setAllEntries(prev => prev.map(e => (e.id === targetEntry.id ? optimistic : e)));
+    if (selectedEntry?.id === targetEntry.id) setSelectedEntry(optimistic);
+
+    try {
+      let preparedPayload;
+      if (isUnlocked) {
+        const enc = await encryptEntryData({
+          entryDate: targetEntry.entryDate,
+          title: targetEntry.title || '',
+          content: updatedClean,
+          mood: targetEntry.mood || null,
+          tags: tagNames,
+          isFavorite: !!targetEntry.isFavorite,
+          sealedUntil: meta.sealedUntil || null,
+          waxSeal: meta.waxSeal || null,
+          subMoods: meta.subMoods || [],
+          stickers: meta.stickers || [],
+          linkedEntryIds: meta.linkedEntryIds || [],
+          isHidden: !!meta.isHidden
+        });
+        preparedPayload = {
+          entryDate: targetEntry.entryDate,
+          isFavorite: !!targetEntry.isFavorite,
+          encryptedData: enc.encryptedData,
+          nonce: enc.nonce,
+          encryptionVersion: enc.encryptionVersion,
+          title: '',
+          content: '',
+          mood: null,
+          tags: []
+        };
+      } else {
+        const saveContent = embedMetadataComments(updatedClean, {
+          waxSeal: meta.waxSeal,
+          sealedUntil: meta.sealedUntil,
+          subMoods: meta.subMoods,
+          stickers: meta.stickers,
+          linkedEntryIds: meta.linkedEntryIds,
+          isHidden: meta.isHidden
+        });
+        preparedPayload = {
+          entryDate: targetEntry.entryDate,
+          title: targetEntry.title || '',
+          content: saveContent,
+          mood: targetEntry.mood || null,
+          isFavorite: !!targetEntry.isFavorite,
+          tags: tagNames
+        };
+      }
+      const updated = await api.updateEntry(targetEntry.id, preparedPayload);
+      const decrypted = await decryptEntryData(updated);
+      setAllEntries(prev => prev.map(e => (e.id === targetEntry.id ? decrypted : e)));
+      if (selectedEntry?.id === targetEntry.id) setSelectedEntry(decrypted);
+    } catch (err) {
+      console.error('Failed to update checklist:', err.message);
+      loadEntries();
+    }
   };
 
   // On entry saved
@@ -487,10 +721,16 @@ function DiaryContent() {
             onOpenThemeStudio={() => openThemeStudio('gallery')}
             onOpenWallpaper={() => openThemeStudio('wallpaper')}
             onOpenKeepsakeBook={() => setIsKeepsakeBookOpen(true)}
+            onOpenInsights={() => setIsInsightsOpen(true)}
+            onOpenGallery={() => setIsGalleryOpen(true)}
+            onActivatePrivacyCurtain={() => setIsPrivacyCurtainOpen(true)}
             onOpenAuth={() => setIsAuthOpen(true)}
             favoriteCount={favoriteCount}
             streak={streak}
             isPreviewAuth={studioPreviewMode}
+            isOnline={isOnline}
+            outboxCount={outboxCount}
+            onSyncOutbox={handleSyncOutbox}
           />
         </div>
 
@@ -582,14 +822,24 @@ function DiaryContent() {
                   }}
                 />
               </div>
+            ) : currentView === 'calendar' ? (
+              /* Monthly Calendar View */
+              <div style={{ maxWidth: '920px', margin: '0 auto' }}>
+                <CalendarView
+                  entries={effectiveEntries}
+                  onSelectEntry={(entry) => setSelectedEntry(entry)}
+                  onNewEntryForDate={handleNewEntryForDate}
+                />
+              </div>
             ) : (
               /* Timeline or Memory Box View */
               <>
-                {/* On This Day Throwback Banner */}
-                {currentView === 'timeline' && !isAnyFilterActive(filters) && onThisDayMemory && (
+                {/* On This Day Multi-Year Throwback Banner */}
+                {currentView === 'timeline' && !isAnyFilterActive(filters) && onThisDayMemories.length > 0 && (
                   <OnThisDayBanner
-                    memory={onThisDayMemory}
+                    memories={onThisDayMemories}
                     onSelect={(m) => setSelectedEntry(m)}
+                    onRandomMemory={handleRandomMemory}
                   />
                 )}
 
@@ -598,6 +848,8 @@ function DiaryContent() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'baseline',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
                   marginBottom: '1.25rem'
                 }}>
                   <div>
@@ -611,15 +863,34 @@ function DiaryContent() {
                     </p>
                   </div>
 
-                  {filteredEntries.length > 0 && (
-                    <span className="badge-tag" style={{
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      padding: '0.25rem 0.75rem'
-                    }}>
-                      {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    {effectiveEntries.length > 1 && currentView === 'timeline' && (
+                      <button
+                        type="button"
+                        onClick={handleRandomMemory}
+                        className="btn-secondary"
+                        style={{
+                          fontSize: '0.78rem',
+                          padding: '0.28rem 0.7rem',
+                          borderRadius: 'var(--radius-pill)',
+                          gap: '0.35rem'
+                        }}
+                        title="Open a random past memory"
+                      >
+                        <span>🎲</span> Random Memory
+                      </button>
+                    )}
+
+                    {filteredEntries.length > 0 && (
+                      <span className="badge-tag" style={{
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        padding: '0.25rem 0.75rem'
+                      }}>
+                        {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Filter & Custom Filters Toolbar */}
@@ -708,13 +979,19 @@ function DiaryContent() {
       <EntryEditorModal
         isOpen={isEditorOpen}
         entry={editingEntry}
+        initialDate={editorInitialDate}
+        allEntries={effectiveEntries}
         onClose={() => setIsEditorOpen(false)}
         onSaved={handleEntrySaved}
+        onOfflineQueued={refreshOutboxCount}
       />
 
       <EntryDetailModal
         isOpen={!!selectedEntry}
         entry={selectedEntry}
+        allEntries={effectiveEntries}
+        onSelectEntry={(e) => setSelectedEntry(e)}
+        onToggleChecklistLine={handleToggleChecklistLine}
         onClose={() => setSelectedEntry(null)}
         onEdit={handleEditEntry}
         onDelete={(id) => setConfirmDeleteId(id)}
@@ -726,6 +1003,9 @@ function DiaryContent() {
         onClose={() => setIsSettingsOpen(false)}
         onOpenThemeStudio={() => openThemeStudio('gallery')}
         onOpenWallpaper={() => openThemeStudio('wallpaper')}
+        onOpenRecoveryKit={() => setIsRecoveryKitOpen(true)}
+        blurOnTabHide={blurOnTabHide}
+        onToggleBlurOnTabHide={handleToggleBlurOnTabHide}
         onDataChanged={loadEntries}
       />
 
@@ -744,6 +1024,25 @@ function DiaryContent() {
         savedFilters={savedFilters}
       />
 
+      <JournalInsightsModal
+        isOpen={isInsightsOpen}
+        onClose={() => setIsInsightsOpen(false)}
+        entries={effectiveEntries}
+        onSelectEntry={(e) => setSelectedEntry(e)}
+      />
+
+      <MediaGalleryModal
+        isOpen={isGalleryOpen}
+        onClose={() => setIsGalleryOpen(false)}
+        entries={effectiveEntries}
+        onSelectEntry={(e) => setSelectedEntry(e)}
+      />
+
+      <RecoveryKitModal
+        isOpen={isRecoveryKitOpen}
+        onClose={() => setIsRecoveryKitOpen(false)}
+      />
+
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
@@ -758,6 +1057,124 @@ function DiaryContent() {
         onConfirm={handleDeleteConfirm}
         onCancel={() => setConfirmDeleteId(null)}
       />
+
+      {/* Quick Privacy Curtain Overlay */}
+      {isPrivacyCurtainOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2500,
+            backgroundColor: 'rgba(18, 16, 14, 0.78)',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1.5rem'
+          }}
+        >
+          <div style={{
+            maxWidth: '420px',
+            width: '100%',
+            textAlign: 'center',
+            backgroundColor: 'var(--bg-card)',
+            color: 'var(--text-primary)',
+            padding: '2.25rem 1.75rem',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-light)',
+            boxShadow: '0 24px 64px rgba(0, 0, 0, 0.35)'
+          }}>
+            <div style={{
+              width: '52px',
+              height: '52px',
+              margin: '0 auto 1rem',
+              borderRadius: '50%',
+              backgroundColor: 'var(--accent-tint)',
+              color: 'var(--accent-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <IconEyeOff size={24} />
+            </div>
+            <h3 style={{ margin: '0 0 0.45rem', fontFamily: 'var(--font-serif)', fontSize: '1.35rem' }}>
+              Sanctuary Privacy Curtain
+            </h3>
+            <p style={{ margin: '0 0 1.4rem', fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              Your journal pages are veiled from shoulder-surfing. Press <code>Cmd/Ctrl+Shift+H</code> or click below to resume.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setIsPrivacyCurtainOpen(false)}
+                className="btn-primary"
+                style={{ padding: '0.55rem 1.25rem', fontSize: '0.88rem' }}
+              >
+                Resume Journal
+              </button>
+              {isUnlocked && lockVault && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    lockVault();
+                    setIsPrivacyCurtainOpen(false);
+                  }}
+                  className="btn-secondary"
+                  style={{ padding: '0.55rem 1rem', fontSize: '0.88rem', gap: '0.35rem' }}
+                >
+                  <IconLock size={14} /> Lock Vault Key
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-App Evening Reflection Reminder Toast */}
+      {inAppReminderToast && (
+        <div style={{
+          position: 'fixed',
+          bottom: '1.25rem',
+          right: '1.25rem',
+          zIndex: 1200,
+          maxWidth: '340px',
+          backgroundColor: 'var(--bg-card)',
+          color: 'var(--text-primary)',
+          border: '1px solid var(--accent-primary)',
+          borderRadius: 'var(--radius-md)',
+          padding: '0.95rem 1.1rem',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.16)'
+        }}>
+          <div style={{ fontSize: '0.86rem', fontWeight: 700, marginBottom: '0.25rem', color: 'var(--accent-primary)' }}>
+            {inAppReminderToast.title}
+          </div>
+          <p style={{ margin: '0 0 0.7rem', fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+            {inAppReminderToast.body}
+          </p>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setInAppReminderToast(null);
+                handleNewEntry();
+              }}
+              className="btn-primary"
+              style={{ fontSize: '0.78rem', padding: '0.32rem 0.75rem' }}
+            >
+              Write Now
+            </button>
+            <button
+              type="button"
+              onClick={() => setInAppReminderToast(null)}
+              className="btn-ghost"
+              style={{ fontSize: '0.78rem', padding: '0.32rem 0.65rem' }}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Bottom Navigation Bar (< 640px) */}
       {effectiveAuth && (
@@ -795,7 +1212,7 @@ function DiaryContent() {
                 </span>
               )}
             </div>
-            <span>Memory Box</span>
+            <span>Favorites</span>
           </button>
 
           {/* Central Highlighted New Entry Button */}
@@ -819,6 +1236,15 @@ function DiaryContent() {
           >
             <IconFlower size={18} />
             <span>Garden</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { setCurrentView('calendar'); handleClearFilters(); }}
+            className={`mobile-nav-item ${currentView === 'calendar' ? 'active' : ''}`}
+          >
+            <IconCalendar size={18} />
+            <span>Calendar</span>
           </button>
         </nav>
       )}

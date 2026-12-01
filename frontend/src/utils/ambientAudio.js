@@ -1,17 +1,16 @@
 /**
- * Procedural Web Audio API Sound Generator for Distraction-Free Writing Mode
- * Provides serene ambient soundscapes (Rain, Cafe, Fireplace) with ZERO external audio files or downloads.
+ * Procedural Web Audio API Sound Generator & Dual-Channel Mixer for Writing Mode.
+ * Supports mixing up to 2 ambient channels simultaneously (e.g. Rain + Fireplace)
+ * with independent channel volumes and a gentle writing timer chime.
  */
 
 class AmbientAudioManager {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
-    this.currentType = null;
-    this.isPlayingState = false;
     this.volume = 0.5;
-    this.activeNodes = [];
-    this.intervalId = null;
+    // Active channels map: type -> { gainNode, nodes: [], intervalId, volume }
+    this.channels = new Map();
   }
 
   _initContext() {
@@ -40,7 +39,6 @@ class AmbientAudioManager {
     const buffer = this.ctx.createBuffer(1, bufferSize, sampleRate);
     const data = buffer.getChannelData(0);
 
-    // Pink noise approximation using Paul Kellet's filter
     let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
     for (let i = 0; i < bufferSize; i++) {
       const white = Math.random() * 2 - 1;
@@ -56,42 +54,95 @@ class AmbientAudioManager {
     return buffer;
   }
 
+  /**
+   * Single-channel play (backward compatible): stops all others and plays `type`.
+   */
   play(type) {
-    if (!this._initContext()) return;
     this.stop();
+    if (!type || type === 'none') return;
+    this.startChannel(type, 1.0);
+  }
 
-    if (!type || type === 'none') {
-      this.currentType = null;
-      this.isPlayingState = false;
-      return;
+  /**
+   * Mixer API: starts an individual channel alongside existing ones (up to 2).
+   */
+  startChannel(type, channelVol = 0.8) {
+    if (!type || type === 'none') return;
+    if (!this._initContext()) return;
+    if (this.channels.has(type)) return;
+
+    // Limit to 2 simultaneous channels for serene clarity
+    if (this.channels.size >= 2) {
+      const oldestKey = this.channels.keys().next().value;
+      this.stopChannel(oldestKey);
     }
 
-    this.currentType = type;
-    this.isPlayingState = true;
+    const channelGain = this.ctx.createGain();
+    channelGain.gain.setValueAtTime(Math.max(0, Math.min(1, channelVol)), this.ctx.currentTime);
+    channelGain.connect(this.masterGain);
 
-    if (type === 'rain') {
-      this._startRain();
-    } else if (type === 'cafe') {
-      this._startCafe();
-    } else if (type === 'fireplace') {
-      this._startFireplace();
-    } else if (type === 'vinyl') {
-      this._startVinyl();
-    } else if (type === 'forest') {
-      this._startForest();
+    const record = {
+      gainNode: channelGain,
+      nodes: [channelGain],
+      intervalId: null,
+      volume: channelVol
+    };
+    this.channels.set(type, record);
+
+    if (type === 'rain') this._startRain(record);
+    else if (type === 'cafe') this._startCafe(record);
+    else if (type === 'fireplace') this._startFireplace(record);
+    else if (type === 'vinyl') this._startVinyl(record);
+    else if (type === 'forest') this._startForest(record);
+  }
+
+  stopChannel(type) {
+    const record = this.channels.get(type);
+    if (!record) return;
+    if (record.intervalId) {
+      clearInterval(record.intervalId);
+    }
+    for (const node of record.nodes) {
+      try {
+        if (node.stop) node.stop();
+        if (node.disconnect) node.disconnect();
+      } catch {
+        // Ignore already disconnected nodes
+      }
+    }
+    this.channels.delete(type);
+  }
+
+  toggleChannel(type, channelVol = 0.8) {
+    if (type === 'none') {
+      this.stop();
+      return [];
+    }
+    if (this.channels.has(type)) {
+      this.stopChannel(type);
+    } else {
+      this.startChannel(type, channelVol);
+    }
+    return this.getActiveChannels();
+  }
+
+  setChannelVolume(type, vol) {
+    const clamped = Math.max(0, Math.min(1, vol));
+    const record = this.channels.get(type);
+    if (record && this.ctx) {
+      record.volume = clamped;
+      record.gainNode.gain.setValueAtTime(clamped, this.ctx.currentTime);
     }
   }
 
-  _startRain() {
+  _startRain(record) {
     const buffer = this._createNoiseBuffer(6);
     if (!buffer) return;
 
-    // Steady rain shower background
     const noiseSource = this.ctx.createBufferSource();
     noiseSource.buffer = buffer;
     noiseSource.loop = true;
 
-    // Bandpass filter to sculpt rain hiss into soft soothing shower
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(1100, this.ctx.currentTime);
@@ -102,14 +153,13 @@ class AmbientAudioManager {
 
     noiseSource.connect(filter);
     filter.connect(rainGain);
-    rainGain.connect(this.masterGain);
+    rainGain.connect(record.gainNode);
 
     noiseSource.start();
-    this.activeNodes.push(noiseSource, filter, rainGain);
+    record.nodes.push(noiseSource, filter, rainGain);
 
-    // Random gentle water droplets
-    this.intervalId = setInterval(() => {
-      if (!this.isPlayingState || this.currentType !== 'rain') return;
+    record.intervalId = setInterval(() => {
+      if (!this.channels.has('rain')) return;
       try {
         const osc = this.ctx.createOscillator();
         const dropGain = this.ctx.createGain();
@@ -124,21 +174,18 @@ class AmbientAudioManager {
         dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
 
         osc.connect(dropGain);
-        dropGain.connect(this.masterGain);
+        dropGain.connect(record.gainNode);
 
         osc.start(now);
         osc.stop(now + 0.1);
-      } catch (e) {
-        // Ignore audio node race conditions
-      }
+      } catch {}
     }, 450);
   }
 
-  _startCafe() {
+  _startCafe(record) {
     const buffer = this._createNoiseBuffer(8);
     if (!buffer) return;
 
-    // Warm, muffled low-frequency room murmur
     const noiseSource = this.ctx.createBufferSource();
     noiseSource.buffer = buffer;
     noiseSource.loop = true;
@@ -159,17 +206,16 @@ class AmbientAudioManager {
     noiseSource.connect(lowpass);
     lowpass.connect(peak1);
     peak1.connect(cafeGain);
-    cafeGain.connect(this.masterGain);
+    cafeGain.connect(record.gainNode);
 
     noiseSource.start();
-    this.activeNodes.push(noiseSource, lowpass, peak1, cafeGain);
+    record.nodes.push(noiseSource, lowpass, peak1, cafeGain);
   }
 
-  _startFireplace() {
+  _startFireplace(record) {
     const buffer = this._createNoiseBuffer(5);
     if (!buffer) return;
 
-    // Deep warm rumble of burning wood
     const noiseSource = this.ctx.createBufferSource();
     noiseSource.buffer = buffer;
     noiseSource.loop = true;
@@ -183,14 +229,13 @@ class AmbientAudioManager {
 
     noiseSource.connect(lowpass);
     lowpass.connect(fireGain);
-    fireGain.connect(this.masterGain);
+    fireGain.connect(record.gainNode);
 
     noiseSource.start();
-    this.activeNodes.push(noiseSource, lowpass, fireGain);
+    record.nodes.push(noiseSource, lowpass, fireGain);
 
-    // Occasional crackling wood pops & sparks
-    this.intervalId = setInterval(() => {
-      if (!this.isPlayingState || this.currentType !== 'fireplace') return;
+    record.intervalId = setInterval(() => {
+      if (!this.channels.has('fireplace')) return;
       if (Math.random() > 0.45) return;
 
       try {
@@ -205,21 +250,18 @@ class AmbientAudioManager {
         popGain.gain.exponentialRampToValueAtTime(0.0001, now + popDuration);
 
         popOsc.connect(popGain);
-        popGain.connect(this.masterGain);
+        popGain.connect(record.gainNode);
 
         popOsc.start(now);
         popOsc.stop(now + popDuration);
-      } catch (e) {
-        // Ignore node race conditions
-      }
+      } catch {}
     }, 280);
   }
 
-  _startVinyl() {
+  _startVinyl(record) {
     const buffer = this._createNoiseBuffer(6);
     if (!buffer) return;
 
-    // Warm analog low-frequency tape warmth
     const noiseSource = this.ctx.createBufferSource();
     noiseSource.buffer = buffer;
     noiseSource.loop = true;
@@ -233,12 +275,11 @@ class AmbientAudioManager {
 
     noiseSource.connect(lowpass);
     lowpass.connect(warmGain);
-    warmGain.connect(this.masterGain);
+    warmGain.connect(record.gainNode);
 
     noiseSource.start();
-    this.activeNodes.push(noiseSource, lowpass, warmGain);
+    record.nodes.push(noiseSource, lowpass, warmGain);
 
-    // Subtle high-frequency vinyl needle hiss
     const hissSource = this.ctx.createBufferSource();
     hissSource.buffer = buffer;
     hissSource.loop = true;
@@ -253,14 +294,13 @@ class AmbientAudioManager {
 
     hissSource.connect(highpass);
     highpass.connect(hissGain);
-    hissGain.connect(this.masterGain);
+    hissGain.connect(record.gainNode);
 
     hissSource.start();
-    this.activeNodes.push(hissSource, highpass, hissGain);
+    record.nodes.push(hissSource, highpass, hissGain);
 
-    // Occasional gentle vinyl crackle / pop
-    this.intervalId = setInterval(() => {
-      if (!this.isPlayingState || this.currentType !== 'vinyl') return;
+    record.intervalId = setInterval(() => {
+      if (!this.channels.has('vinyl')) return;
       if (Math.random() > 0.5) return;
 
       try {
@@ -275,21 +315,18 @@ class AmbientAudioManager {
         clickGain.gain.exponentialRampToValueAtTime(0.0001, now + clickDuration);
 
         clickOsc.connect(clickGain);
-        clickGain.connect(this.masterGain);
+        clickGain.connect(record.gainNode);
 
         clickOsc.start(now);
         clickOsc.stop(now + clickDuration);
-      } catch (e) {
-        // Ignore node race conditions
-      }
+      } catch {}
     }, 220);
   }
 
-  _startForest() {
+  _startForest(record) {
     const buffer = this._createNoiseBuffer(7);
     if (!buffer) return;
 
-    // Night wind rustling gently through leaves
     const windSource = this.ctx.createBufferSource();
     windSource.buffer = buffer;
     windSource.loop = true;
@@ -303,14 +340,13 @@ class AmbientAudioManager {
 
     windSource.connect(windFilter);
     windFilter.connect(windGain);
-    windGain.connect(this.masterGain);
+    windGain.connect(record.gainNode);
 
     windSource.start();
-    this.activeNodes.push(windSource, windFilter, windGain);
+    record.nodes.push(windSource, windFilter, windGain);
 
-    // Gentle night crickets in the distance
-    this.intervalId = setInterval(() => {
-      if (!this.isPlayingState || this.currentType !== 'forest') return;
+    record.intervalId = setInterval(() => {
+      if (!this.channels.has('forest')) return;
       if (Math.random() > 0.4) return;
 
       try {
@@ -325,33 +361,37 @@ class AmbientAudioManager {
         cricketGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
 
         cricketOsc.connect(cricketGain);
-        cricketGain.connect(this.masterGain);
+        cricketGain.connect(record.gainNode);
 
         cricketOsc.start(now);
         cricketOsc.stop(now + 0.07);
-      } catch (e) {
-        // Ignore node race conditions
-      }
+      } catch {}
     }, 380);
   }
 
-  stop() {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
-    }
+  playTimerChime() {
+    if (!this._initContext()) return;
+    try {
+      const now = this.ctx.currentTime;
+      [523.25, 659.25].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.18);
+        g.gain.setValueAtTime(0.08, now + idx * 0.18);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.18 + 0.8);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(now + idx * 0.18);
+        osc.stop(now + idx * 0.18 + 0.85);
+      });
+    } catch {}
+  }
 
-    for (const node of this.activeNodes) {
-      try {
-        if (node.stop) node.stop();
-        if (node.disconnect) node.disconnect();
-      } catch (e) {
-        // Ignore already disconnected nodes
-      }
+  stop() {
+    for (const key of Array.from(this.channels.keys())) {
+      this.stopChannel(key);
     }
-    this.activeNodes = [];
-    this.currentType = null;
-    this.isPlayingState = false;
   }
 
   setVolume(vol) {
@@ -361,12 +401,20 @@ class AmbientAudioManager {
     }
   }
 
+  getActiveChannels() {
+    return Array.from(this.channels.entries()).map(([type, rec]) => ({
+      type,
+      volume: rec.volume
+    }));
+  }
+
   getCurrentSound() {
-    return this.currentType;
+    const keys = Array.from(this.channels.keys());
+    return keys[0] || null;
   }
 
   isPlaying() {
-    return this.isPlayingState;
+    return this.channels.size > 0;
   }
 }
 

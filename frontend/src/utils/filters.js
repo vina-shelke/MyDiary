@@ -1,4 +1,5 @@
 import { isEntrySealed, getTodayString } from './date.js';
+import { parseEntryMetadata, stripAllMetadataComments } from './entryMetadata.js';
 
 export const DEFAULT_FILTERS = {
   search: '',
@@ -15,6 +16,8 @@ export const DEFAULT_FILTERS = {
   capsuleStatus: 'all', // 'all' | 'sealed' | 'unsealed'
   hasWaxSeal: false,
   waxSealTypes: [], // 'ruby' | 'sage' | 'midnight' | 'amber' | 'rose' | 'terracotta'
+  hasStickers: false,
+  hiddenVisibility: 'hide', // 'hide' | 'include' | 'only'
   minWords: 0,
   maxWords: 0,
   sortBy: 'newest' // 'newest' | 'oldest' | 'longest' | 'title' | 'attachments'
@@ -65,13 +68,10 @@ export const SMART_FILTER_PRESETS = [
 ];
 
 /**
- * Strips internal metadata HTML comments (waxSeal, sealedUntil) before searching or counting words.
+ * Strips internal metadata HTML comments before searching or counting words.
  */
 export function stripEntryMetadataComments(content) {
-  if (!content) return '';
-  return content
-    .replace(/<!--waxSeal:(.*?)-->\n?/g, '')
-    .replace(/<!--sealedUntil:(.*?)-->\n?/g, '');
+  return stripAllMetadataComments(content);
 }
 
 /**
@@ -79,7 +79,7 @@ export function stripEntryMetadataComments(content) {
  */
 export function countEntryWords(entry) {
   if (!entry) return 0;
-  const cleanBody = stripEntryMetadataComments(entry.content || '');
+  const cleanBody = stripAllMetadataComments(entry.content || '');
   const combined = `${entry.title || ''} ${cleanBody}`.trim();
   if (!combined) return 0;
   return combined.split(/\s+/).filter(Boolean).length;
@@ -89,13 +89,7 @@ export function countEntryWords(entry) {
  * Extracts the wax seal type id from an entry (if present).
  */
 export function getEntryWaxSealType(entry) {
-  if (!entry) return null;
-  if (entry.waxSeal) return String(entry.waxSeal).toLowerCase();
-  if (entry.content) {
-    const match = entry.content.match(/<!--waxSeal:(.*?)-->/);
-    if (match && match[1]) return match[1].trim().toLowerCase();
-  }
-  return null;
+  return parseEntryMetadata(entry).waxSeal;
 }
 
 /**
@@ -134,6 +128,10 @@ export function normalizeFilters(partial = {}) {
     waxSealTypes: Array.isArray(partial.waxSealTypes) ? [...partial.waxSealTypes] : [],
     minWords: Number(partial.minWords) > 0 ? Number(partial.minWords) : 0,
     maxWords: Number(partial.maxWords) > 0 ? Number(partial.maxWords) : 0,
+    hasStickers: Boolean(partial.hasStickers),
+    hiddenVisibility: ['hide', 'include', 'only'].includes(partial.hiddenVisibility)
+      ? partial.hiddenVisibility
+      : 'hide',
     sortBy: ['newest', 'oldest', 'longest', 'title', 'attachments'].includes(partial.sortBy)
       ? partial.sortBy
       : 'newest'
@@ -158,6 +156,8 @@ export function isAnyFilterActive(rawFilters = DEFAULT_FILTERS) {
     (filters.capsuleStatus && filters.capsuleStatus !== 'all') ||
     filters.hasWaxSeal ||
     filters.waxSealTypes.length > 0 ||
+    filters.hasStickers ||
+    filters.hiddenVisibility !== 'hide' ||
     filters.minWords > 0 ||
     filters.maxWords > 0 ||
     (filters.sortBy && filters.sortBy !== 'newest')
@@ -179,6 +179,8 @@ export function countActiveCustomCriteria(rawFilters = DEFAULT_FILTERS) {
   if (filters.favoriteOnly) count++;
   if (filters.capsuleStatus !== 'all') count++;
   if (filters.hasWaxSeal || filters.waxSealTypes.length > 0) count++;
+  if (filters.hasStickers) count++;
+  if (filters.hiddenVisibility !== 'hide') count++;
   if (filters.minWords > 0 || filters.maxWords > 0) count++;
   if (filters.sortBy !== 'newest') count++;
   if (filters.searchScope !== 'all') count++;
@@ -257,6 +259,20 @@ export function getActiveFilterSummaryChips(rawFilters = DEFAULT_FILTERS) {
       clearPatch: { minWords: 0, maxWords: 0 }
     });
   }
+  if (filters.hasStickers) {
+    chips.push({
+      key: 'hasStickers',
+      label: 'Has Stickers',
+      clearPatch: { hasStickers: false }
+    });
+  }
+  if (filters.hiddenVisibility !== 'hide') {
+    chips.push({
+      key: 'hiddenVisibility',
+      label: filters.hiddenVisibility === 'only' ? 'Hidden Entries Only' : 'Including Hidden',
+      clearPatch: { hiddenVisibility: 'hide' }
+    });
+  }
   if (filters.searchScope !== 'all') {
     chips.push({
       key: 'searchScope',
@@ -328,6 +344,16 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
   const query = (filters.search || '').trim().toLowerCase();
 
   const filtered = entries.filter(entry => {
+    const meta = parseEntryMetadata(entry);
+
+    // Extra-private / hidden entry visibility
+    if (filters.hiddenVisibility === 'hide' && meta.isHidden) {
+      return false;
+    }
+    if (filters.hiddenVisibility === 'only' && !meta.isHidden) {
+      return false;
+    }
+
     // View-level constraint
     if (currentView === 'memorybox' && !entry.isFavorite) {
       return false;
@@ -346,15 +372,19 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
       return false;
     }
 
-    // Multi-mood include & exclude filter
+    // Multi-mood include & exclude filter (matches primary mood or sub-feelings)
     const entryMood = (entry.mood || '').toLowerCase();
+    const allEntryMoods = [
+      ...(entryMood ? [entryMood] : []),
+      ...meta.subMoods.map(s => s.toLowerCase())
+    ];
     if (filters.moods.length > 0) {
-      if (!filters.moods.some(m => m.toLowerCase() === entryMood)) {
+      if (!filters.moods.some(m => allEntryMoods.includes(m.toLowerCase()))) {
         return false;
       }
     }
     if (filters.excludeMoods.length > 0) {
-      if (entryMood && filters.excludeMoods.some(m => m.toLowerCase() === entryMood)) {
+      if (allEntryMoods.some(em => filters.excludeMoods.some(m => m.toLowerCase() === em))) {
         return false;
       }
     }
@@ -399,12 +429,17 @@ export function applyCustomFilters(entries = [], rawFilters = DEFAULT_FILTERS, c
     }
 
     // Wax Seal filter (any or specific type)
-    const sealType = getEntryWaxSealType(entry);
+    const sealType = meta.waxSeal;
     if (filters.waxSealTypes.length > 0) {
       if (!sealType || !filters.waxSealTypes.some(s => s.toLowerCase() === sealType)) {
         return false;
       }
     } else if (filters.hasWaxSeal && !sealType) {
+      return false;
+    }
+
+    // Stickers filter
+    if (filters.hasStickers && meta.stickers.length === 0) {
       return false;
     }
 

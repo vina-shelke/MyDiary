@@ -3,6 +3,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { getWallpaperDisplayName } from '../utils/wallpapers';
+import {
+  DEFAULT_REMINDER,
+  loadReminderSettings,
+  saveReminderSettings,
+  requestNotificationPermission,
+  showDiaryNotification,
+  generateRitualIcs
+} from '../utils/reminders';
 import { api } from '../services/api';
 import {
   IconClose,
@@ -11,14 +19,31 @@ import {
   IconTrash,
   IconFingerprint,
   IconWallpaper,
-  IconPalette
+  IconPalette,
+  IconLock,
+  IconShield,
+  IconClock,
+  IconEyeOff,
+  IconKey
 } from './Icons';
 
-export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudio, onOpenWallpaper }) {
+export function SettingsModal({
+  isOpen,
+  onClose,
+  onDataChanged,
+  onOpenThemeStudio,
+  onOpenWallpaper,
+  onOpenRecoveryKit,
+  blurOnTabHide = false,
+  onToggleBlurOnTabHide
+}) {
   const { currentUser, deleteAccount } = useAuth();
   const { effectiveWallpaper } = useTheme();
   const {
     isUnlocked,
+    vaultMetadata,
+    autoLockMinutes,
+    setAutoLockMinutes,
     isBiometricsAvailable,
     hasRegisteredBiometrics,
     enableBiometricUnlock,
@@ -34,6 +59,11 @@ export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudi
   const [bioSupported, setBioSupported] = useState(false);
   const [bioActive, setBioActive] = useState(false);
   const [bioStatusMsg, setBioStatusMsg] = useState('');
+  const [reminderSettings, setReminderSettings] = useState(() => loadReminderSettings() || DEFAULT_REMINDER);
+  const [notifPermission, setNotifPermission] = useState(() =>
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+  );
+  const [reminderMsg, setReminderMsg] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -282,6 +312,246 @@ export function SettingsModal({ isOpen, onClose, onDataChanged, onOpenThemeStudi
               {bioStatusMsg}
             </p>
           )}
+        </section>
+
+        {/* Section 2b: Vault Security, Auto-Lock & Privacy Curtain */}
+        <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem', marginBottom: '2rem' }}>
+          <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <IconShield size={18} /> Vault Security &amp; Privacy Curtain
+          </h4>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: '1.5' }}>
+            Configure automatic vault locking, tab-switch privacy curtain, and printable Zero-Knowledge recovery backup.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {/* Auto-lock selector */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              padding: '0.85rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                <IconClock size={16} />
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Inactivity Auto-Lock Timeout
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    Automatically lock your encryption key after idle minutes.
+                  </div>
+                </div>
+              </div>
+              <select
+                value={String(autoLockMinutes ?? 15)}
+                onChange={e => setAutoLockMinutes && setAutoLockMinutes(Number(e.target.value))}
+                style={{
+                  padding: '0.38rem 0.65rem',
+                  fontSize: '0.825rem',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  backgroundColor: 'var(--bg-card)',
+                  color: 'var(--text-primary)'
+                }}
+              >
+                <option value="0">Never (Manual Lock)</option>
+                <option value="5">5 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">60 minutes</option>
+              </select>
+            </div>
+
+            {/* Auto-blur on tab switch */}
+            {onToggleBlurOnTabHide && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                padding: '0.85rem 1rem',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-secondary)',
+                border: '1px solid var(--border-light)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                  <IconEyeOff size={16} />
+                  <div>
+                    <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Auto Privacy Curtain on Tab Hide
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                      Cover screen when switching tabs/apps. Shortcut: <code>Cmd/Ctrl+Shift+H</code>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleBlurOnTabHide}
+                  className={blurOnTabHide ? 'btn-primary' : 'btn-secondary'}
+                  style={{ fontSize: '0.8rem', padding: '0.35rem 0.8rem' }}
+                >
+                  {blurOnTabHide ? 'Enabled' : 'Disabled'}
+                </button>
+              </div>
+            )}
+
+            {/* Vault Cipher Info & Recovery Kit */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              padding: '0.85rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                <IconKey size={16} />
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Zero-Knowledge Vault &amp; Recovery Kit
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    AES-256-GCM · PBKDF2-SHA256 ({vaultMetadata?.iterations || 250000} rounds) · {isUnlocked ? 'Unlocked' : 'Locked'}
+                  </div>
+                </div>
+              </div>
+              {onOpenRecoveryKit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenRecoveryKit();
+                  }}
+                  className="btn-secondary"
+                  style={{ fontSize: '0.8rem', padding: '0.38rem 0.85rem', gap: '0.35rem' }}
+                >
+                  <IconLock size={14} /> Open Recovery Kit
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Section 2c: Daily Reflection Reminders & Calendar Ritual */}
+        <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem', marginBottom: '2rem' }}>
+          <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <IconClock size={18} /> Daily Reflection Reminders
+          </h4>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: '1.5' }}>
+            Set a quiet evening nudge in this browser or download a recurring <code>.ics</code> calendar ritual.
+          </p>
+
+          <div style={{
+            padding: '0.95rem 1.05rem',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--bg-secondary)',
+            border: '1px solid var(--border-light)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.85rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={!!reminderSettings.enabled}
+                  onChange={e => {
+                    const next = { ...reminderSettings, enabled: e.target.checked };
+                    setReminderSettings(next);
+                    saveReminderSettings(next);
+                    setReminderMsg(next.enabled ? 'Daily reminder scheduled while app tab is open.' : 'Browser reminder paused.');
+                  }}
+                />
+                <span>Enable daily reminder</span>
+              </label>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Time:</span>
+                <input
+                  type="time"
+                  value={reminderSettings.time || '20:30'}
+                  onChange={e => {
+                    const next = { ...reminderSettings, time: e.target.value };
+                    setReminderSettings(next);
+                    saveReminderSettings(next);
+                  }}
+                  style={{ padding: '0.3rem 0.5rem', fontSize: '0.825rem', borderRadius: 'var(--radius-sm)' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await requestNotificationPermission();
+                  setNotifPermission(res);
+                  if (res === 'granted') {
+                    const next = { ...reminderSettings, enabled: true };
+                    setReminderSettings(next);
+                    saveReminderSettings(next);
+                    setReminderMsg('Notifications enabled!');
+                  } else {
+                    setReminderMsg(`Notification permission is "${res}". In-app toast nudges still work.`);
+                  }
+                }}
+                className="btn-secondary"
+                style={{ fontSize: '0.8rem', padding: '0.38rem 0.8rem' }}
+              >
+                {notifPermission === 'granted' ? 'Notifications Allowed ✓' : 'Allow Browser Notifications'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const shown = showDiaryNotification('MyDiary Reflection', reminderSettings.message || 'Take a quiet moment to record today.');
+                  setReminderMsg(shown ? 'Test notification sent!' : 'Browser blocked notifications; in-app reminder will still appear.');
+                }}
+                className="btn-ghost"
+                style={{ fontSize: '0.8rem', padding: '0.38rem 0.75rem' }}
+              >
+                Send Test Nudge
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const ics = generateRitualIcs({
+                    time: reminderSettings.time || '20:30',
+                    title: 'MyDiary Evening Reflection'
+                  });
+                  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'mydiary-reflection-ritual.ics';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  setReminderMsg('Downloaded mydiary-reflection-ritual.ics');
+                }}
+                className="btn-secondary"
+                style={{ fontSize: '0.8rem', padding: '0.38rem 0.8rem', gap: '0.35rem' }}
+              >
+                <IconDownload size={14} /> Export .ics Calendar Ritual
+              </button>
+            </div>
+
+            {reminderMsg && (
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--accent-primary)', fontWeight: 500 }}>
+                {reminderMsg}
+              </p>
+            )}
+          </div>
         </section>
 
         {/* Section 3: Account & Privacy */}

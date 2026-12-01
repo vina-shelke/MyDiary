@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { formatEntryDate } from '../utils/date';
+import { parseEntryMetadata } from '../utils/entryMetadata';
+import { markdownToPlainPreview } from '../utils/markdown';
 import { AuthImage } from './AuthImage';
-import { IconCalendar } from './Icons';
+import { IconCalendar, IconChevronLeft, IconChevronRight, IconShuffle } from './Icons';
 
 function getThrowbackLabel(entryDate) {
   if (!entryDate) return 'past memory';
@@ -14,14 +16,21 @@ function getThrowbackLabel(entryDate) {
   return 'past memory';
 }
 
-export function OnThisDayBanner({ memory, onSelect }) {
-  if (!memory) return null;
+export function OnThisDayBanner({ memory, memories = [], onSelect, onRandomMemory }) {
+  const list = memories && memories.length > 0 ? memories : (memory ? [memory] : []);
+  const [index, setIndex] = useState(0);
 
-  const throwbackLabel = getThrowbackLabel(memory.entryDate);
+  if (list.length === 0) return null;
+
+  const safeIndex = index >= list.length ? 0 : index;
+  const active = list[safeIndex];
+  const throwbackLabel = getThrowbackLabel(active.entryDate);
+  const { cleanContent } = parseEntryMetadata(active);
+  const preview = markdownToPlainPreview(cleanContent);
 
   return (
     <div
-      onClick={() => onSelect(memory)}
+      onClick={() => onSelect(active)}
       className="notebook-page"
       style={{
         backgroundColor: 'var(--paper)',
@@ -29,7 +38,7 @@ export function OnThisDayBanner({ memory, onSelect }) {
         border: '1px solid var(--border-light)',
         borderRadius: 'var(--radius-md)',
         padding: '1.25rem 1.5rem',
-        marginBottom: '2rem',
+        marginBottom: '1.75rem',
         cursor: 'pointer',
         display: 'flex',
         alignItems: 'center',
@@ -42,7 +51,7 @@ export function OnThisDayBanner({ memory, onSelect }) {
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.65rem',
+          gap: '0.6rem',
           marginBottom: '0.35rem',
           flexWrap: 'wrap'
         }}>
@@ -58,13 +67,38 @@ export function OnThisDayBanner({ memory, onSelect }) {
             borderRadius: 'var(--radius-xs)'
           }}>
             <IconCalendar size={12} />
-            On this day · {throwbackLabel}
+            On this day &middot; {throwbackLabel}
           </span>
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            {formatEntryDate(memory.entryDate)}
+            {formatEntryDate(active.entryDate)}
           </span>
+          {list.length > 1 && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }} onClick={e => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setIndex((safeIndex - 1 + list.length) % list.length)}
+                className="btn-ghost"
+                style={{ padding: '0.15rem', borderRadius: 'var(--radius-xs)' }}
+                aria-label="Previous throwback memory"
+              >
+                <IconChevronLeft size={14} />
+              </button>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                {safeIndex + 1} / {list.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIndex((safeIndex + 1) % list.length)}
+                className="btn-ghost"
+                style={{ padding: '0.15rem', borderRadius: 'var(--radius-xs)' }}
+                aria-label="Next throwback memory"
+              >
+                <IconChevronRight size={14} />
+              </button>
+            </div>
+          )}
           <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', fontStyle: 'italic', fontFamily: 'var(--font-serif)' }}>
-            "How do you feel about this now?"
+            &ldquo;How do you feel about this now?&rdquo;
           </span>
         </div>
 
@@ -78,7 +112,7 @@ export function OnThisDayBanner({ memory, onSelect }) {
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap'
         }}>
-          {memory.title || "A page without a name"}
+          {active.title || 'A page without a name'}
         </h4>
 
         <p style={{
@@ -92,25 +126,45 @@ export function OnThisDayBanner({ memory, onSelect }) {
           textOverflow: 'ellipsis',
           margin: 0
         }}>
-          {memory.content}
+          {preview}
         </p>
       </div>
 
-      {memory.photos && memory.photos.length > 0 && (
-        <div className="polaroid-frame" style={{ padding: '4px 4px 12px 4px', flexShrink: 0 }}>
-          <AuthImage
-            src={memory.photos[0].url}
-            alt="Memory throwback"
-            style={{
-              width: '64px',
-              height: '64px',
-              objectFit: 'cover',
-              borderRadius: '2px',
-              display: 'block'
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+        {onRandomMemory && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRandomMemory();
             }}
-          />
-        </div>
-      )}
+            className="btn-secondary"
+            style={{ fontSize: '0.78rem', padding: '0.38rem 0.7rem', gap: '0.35rem' }}
+            title="Revisit a random memory from your journal"
+          >
+            <IconShuffle size={13} />
+            <span className="hide-mobile show-sm">Random</span>
+          </button>
+        )}
+        {active.photos && active.photos.length > 0 && (
+          <div className="polaroid-frame" style={{ padding: '4px 4px 12px 4px', flexShrink: 0 }}>
+            <AuthImage
+              src={active.photos[0].url}
+              isEncrypted={active.photos[0].isEncrypted}
+              nonce={active.photos[0].nonce}
+              mimeType={active.photos[0].mimeType}
+              alt="Memory throwback"
+              style={{
+                width: '64px',
+                height: '64px',
+                objectFit: 'cover',
+                borderRadius: '2px',
+                display: 'block'
+              }}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

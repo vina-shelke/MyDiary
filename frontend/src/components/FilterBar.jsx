@@ -787,6 +787,14 @@ export function FilterBar({
                   <IconWaxSeal size={12} />
                   <span>Any Wax Seal</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => updateField({ hasStickers: !filters.hasStickers })}
+                  style={chipStyle(!!filters.hasStickers)}
+                >
+                  <span>🏷️</span>
+                  <span>Has Stickers</span>
+                </button>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
                 {WAX_SEAL_TYPES.map(ws => {
@@ -817,6 +825,23 @@ export function FilterBar({
                     style={{ ...chipStyle(filters.capsuleStatus === opt.id), fontSize: '0.72rem', padding: '0.18rem 0.5rem' }}
                   >
                     {opt.id === 'sealed' && <IconLock size={11} />}
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.1rem' }}>
+                {[
+                  { id: 'hide', label: 'Hide Extra-Private' },
+                  { id: 'include', label: 'Include Private' },
+                  { id: 'only', label: 'Private Only' }
+                ].map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateField({ hiddenVisibility: opt.id })}
+                    style={{ ...chipStyle((filters.hiddenVisibility || 'hide') === opt.id), fontSize: '0.71rem', padding: '0.16rem 0.48rem' }}
+                  >
+                    <IconLock size={11} />
                     <span>{opt.label}</span>
                   </button>
                 ))}

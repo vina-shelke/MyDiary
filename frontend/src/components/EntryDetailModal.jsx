@@ -6,9 +6,12 @@ import {
   formatRelativeCountdown
 } from '../utils/date';
 import { useTheme } from '../contexts/ThemeContext';
+import { parseEntryMetadata, getStickerById } from '../utils/entryMetadata';
 import { AuthImage } from './AuthImage';
 import { AudioPlayer } from './AudioPlayer';
 import { PhotoViewerModal } from './PhotoViewerModal';
+import { RichDiaryContent } from './RichDiaryContent';
+import { ShareCardModal } from './ShareCardModal';
 import {
   IconClose,
   IconEdit,
@@ -20,7 +23,9 @@ import {
   IconDiagram,
   IconLock,
   IconUnlock,
-  IconWaxSeal
+  IconWaxSeal,
+  IconShare,
+  IconLink
 } from './Icons';
 
 const MOOD_COLORS = {
@@ -32,9 +37,20 @@ const MOOD_COLORS = {
   hopeful: '#10B981'
 };
 
-export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onToggleFavorite }) {
+export function EntryDetailModal({
+  isOpen,
+  entry,
+  allEntries = [],
+  onSelectEntry,
+  onToggleChecklistLine,
+  onClose,
+  onEdit,
+  onDelete,
+  onToggleFavorite
+}) {
   const { pageStyle } = useTheme();
   const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [isShareCardOpen, setIsShareCardOpen] = useState(false);
 
   if (!isOpen || !entry) return null;
 
@@ -45,9 +61,18 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
   const diagramAttachments = allAttachments.filter(a => a.attachmentType === 'diagram');
   const sealed = isEntrySealed(entry);
 
-  const waxSealMatch = !entry.waxSeal && entry.content ? entry.content.match(/<!--waxSeal:(.*?)-->/) : null;
-  const effectiveWaxSeal = entry.waxSeal || (waxSealMatch ? waxSealMatch[1] : null);
-  const cleanContent = entry.content ? entry.content.replace(/<!--waxSeal:(.*?)-->\n?/, '').replace(/<!--sealedUntil:(.*?)-->\n?/, '') : '';
+  const {
+    waxSeal: effectiveWaxSeal,
+    subMoods,
+    stickers,
+    linkedEntryIds,
+    isHidden,
+    cleanContent
+  } = parseEntryMetadata(entry);
+
+  const connectedEntries = linkedEntryIds
+    .map(id => allEntries.find(e => String(e.id) === String(id)))
+    .filter(Boolean);
 
   return (
     <>
@@ -114,6 +139,18 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
               >
                 <IconHeart size={18} filled={entry.isFavorite} />
               </button>
+              {!sealed && (
+                <button
+                  type="button"
+                  onClick={() => setIsShareCardOpen(true)}
+                  className="btn-ghost"
+                  title="Create Aesthetic Share Card (PNG)"
+                  style={{ borderRadius: 'var(--radius-pill)', padding: '0.4rem 0.7rem', gap: '0.35rem' }}
+                >
+                  <IconShare size={15} />
+                  <span className="hide-mobile show-sm" style={{ fontSize: '0.84rem' }}>Card</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => { onClose(); onEdit(entry); }}
@@ -233,8 +270,8 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
                   {entry.title || 'A page without a name'}
                 </h1>
 
-            {/* Mood & Tags */}
-            {(entry.mood || (entry.tags && entry.tags.length > 0)) && (
+            {/* Mood, Sub-Feelings, Stickers & Tags */}
+            {(entry.mood || subMoods.length > 0 || stickers.length > 0 || isHidden || (entry.tags && entry.tags.length > 0)) && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.5rem', alignItems: 'center' }}>
                 {entry.mood && (
                   <span className="badge-mood" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -242,15 +279,33 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
                       width: '7px',
                       height: '7px',
                       borderRadius: '50%',
-                      backgroundColor: MOOD_COLORS[entry.mood] || 'var(--accent-color)',
+                      backgroundColor: MOOD_COLORS[entry.mood] || 'var(--accent-primary)',
                       display: 'inline-block'
                     }} />
                     <span style={{ textTransform: 'capitalize' }}>{entry.mood}</span>
                   </span>
                 )}
+                {subMoods.map(sm => (
+                  <span key={sm} className="badge-mood" style={{ opacity: 0.9 }}>
+                    {sm}
+                  </span>
+                ))}
+                {stickers.map(id => {
+                  const st = getStickerById(id);
+                  return st ? (
+                    <span key={id} className="badge-tag" title={st.label} style={{ fontSize: '0.84rem' }}>
+                      {st.emoji} {st.label}
+                    </span>
+                  ) : null;
+                })}
+                {isHidden && (
+                  <span className="badge-tag" style={{ borderColor: 'var(--accent-primary)', color: 'var(--accent-primary)' }}>
+                    Vault-Hidden
+                  </span>
+                )}
                 {entry.tags && entry.tags.map(tag => (
-                  <span key={tag} className="badge-tag">
-                    #{tag}
+                  <span key={typeof tag === 'string' ? tag : tag.name} className="badge-tag">
+                    #{typeof tag === 'string' ? tag : tag.name}
                   </span>
                 ))}
               </div>
@@ -284,18 +339,48 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
               </div>
             )}
 
-            {/* Written Thoughts Body */}
+            {/* Written Thoughts Body (Rich Markdown & Interactive Checklists) */}
             {cleanContent && (
+              <div style={{ marginBottom: '2rem' }}>
+                <RichDiaryContent
+                  content={cleanContent}
+                  onToggleChecklistLine={
+                    onToggleChecklistLine
+                      ? (lineIdx) => onToggleChecklistLine(entry, lineIdx)
+                      : undefined
+                  }
+                />
+              </div>
+            )}
+
+            {/* Connected / Linked Memories */}
+            {connectedEntries.length > 0 && (
               <div style={{
-                fontSize: '1.05rem',
-                lineHeight: '1.8',
-                color: 'var(--text-primary)',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                fontFamily: 'var(--font-serif)',
-                marginBottom: '2rem'
+                marginBottom: '1.75rem',
+                padding: '0.9rem 1.1rem',
+                backgroundColor: 'var(--bg-secondary)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-light)'
               }}>
-                {cleanContent}
+                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.55rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <IconLink size={14} />
+                  <span>Connected Memories ({connectedEntries.length})</span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {connectedEntries.map(ce => (
+                    <button
+                      key={ce.id}
+                      type="button"
+                      onClick={() => onSelectEntry && onSelectEntry(ce)}
+                      className="btn-secondary"
+                      style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem' }}
+                    >
+                      <span>{formatEntryDate(ce.entryDate)}</span>
+                      <span>&middot;</span>
+                      <strong>{ce.title || 'Untitled'}</strong>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -500,6 +585,12 @@ export function EntryDetailModal({ isOpen, entry, onClose, onEdit, onDelete, onT
         isOpen={!!selectedPhoto}
         photo={selectedPhoto}
         onClose={() => setSelectedPhoto(null)}
+      />
+
+      <ShareCardModal
+        isOpen={isShareCardOpen}
+        entry={entry}
+        onClose={() => setIsShareCardOpen(false)}
       />
     </>
   );
