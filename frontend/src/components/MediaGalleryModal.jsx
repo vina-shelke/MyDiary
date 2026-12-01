@@ -32,8 +32,8 @@ export function MediaGalleryModal({ isOpen, onClose, entries = [], onSelectEntry
           onClick={e => e.stopPropagation()}
           style={{
             maxWidth: '960px',
-            width: '95vw',
-            height: '88vh',
+            width: '96vw',
+            height: '90dvh',
             display: 'flex',
             flexDirection: 'column',
             padding: 0,
@@ -108,8 +108,8 @@ export function MediaGalleryModal({ isOpen, onClose, entries = [], onSelectEntry
             ) : (
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))',
-                gap: '1.25rem',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 165px), 1fr))',
+                gap: 'clamp(0.75rem, 2.5vw, 1.25rem)',
                 alignItems: 'start'
               }}>
                 {visualItems.map(({ att, entry, type }) => (

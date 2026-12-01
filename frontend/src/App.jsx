@@ -693,7 +693,7 @@ function DiaryContent() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        height: '100vh',
+        minHeight: '100dvh',
         backgroundColor: 'var(--bg-primary)',
         color: 'var(--text-muted)',
         fontFamily: 'var(--font-serif)',
@@ -707,7 +707,7 @@ function DiaryContent() {
   return (
     <>
       <WallpaperLayer />
-      <div style={{ position: 'relative', zIndex: 1, minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ position: 'relative', zIndex: 1, minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
           <ThemePreviewBanner
             onOpenStudio={() => openThemeStudio('gallery')}
@@ -734,15 +734,16 @@ function DiaryContent() {
           />
         </div>
 
-      <main className="container" style={{ flex: 1, paddingTop: '2.5rem', paddingBottom: '2.5rem' }}>
+      <main className="container" style={{ flex: 1, paddingTop: 'clamp(1.15rem, 3vw, 2.5rem)', paddingBottom: 'clamp(1.5rem, 3.5vw, 2.5rem)' }}>
         {!effectiveAuth ? (
           /* Unauthenticated Landing / Welcome view */
           <div style={{
             maxWidth: '540px',
-            margin: '3rem auto',
+            width: '100%',
+            margin: 'clamp(1.25rem, 4vw, 3rem) auto',
             textAlign: 'center',
             backgroundColor: 'var(--bg-card)',
-            padding: '3rem 2.25rem',
+            padding: 'clamp(1.75rem, 5vw, 3rem) clamp(1.25rem, 4vw, 2.25rem)',
             borderRadius: 'var(--radius-md)',
             border: '1px solid var(--border-light)',
             boxShadow: 'var(--shadow-subtle)'
@@ -1133,19 +1134,17 @@ function DiaryContent() {
 
       {/* In-App Evening Reflection Reminder Toast */}
       {inAppReminderToast && (
-        <div style={{
-          position: 'fixed',
-          bottom: '1.25rem',
-          right: '1.25rem',
-          zIndex: 1200,
-          maxWidth: '340px',
-          backgroundColor: 'var(--bg-card)',
-          color: 'var(--text-primary)',
-          border: '1px solid var(--accent-primary)',
-          borderRadius: 'var(--radius-md)',
-          padding: '0.95rem 1.1rem',
-          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.16)'
-        }}>
+        <div
+          className="reminder-toast"
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--accent-primary)',
+            borderRadius: 'var(--radius-md)',
+            padding: '0.95rem 1.1rem',
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.16)'
+          }}
+        >
           <div style={{ fontSize: '0.86rem', fontWeight: 700, marginBottom: '0.25rem', color: 'var(--accent-primary)' }}>
             {inAppReminderToast.title}
           </div>
@@ -1268,13 +1267,13 @@ class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div style={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: 'var(--bg-primary, #FAF7F2)',
           color: 'var(--text-primary, #2D251E)',
-          padding: '2rem'
+          padding: 'clamp(1rem, 4vw, 2rem)'
         }}>
           <div style={{
             maxWidth: '480px',

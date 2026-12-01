@@ -121,22 +121,17 @@ export function CalendarView({ entries = [], onSelectEntry, onNewEntryForDate })
         </div>
 
         {/* Weekday Headers */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-          gap: '0.35rem',
-          marginBottom: '0.4rem'
-        }}>
+        <div className="calendar-grid" style={{ marginBottom: '0.4rem' }}>
           {WEEKDAYS.map(wd => (
             <div
               key={wd}
               style={{
                 textAlign: 'center',
-                fontSize: '0.75rem',
+                fontSize: 'clamp(0.66rem, 2vw, 0.75rem)',
                 fontWeight: 600,
                 color: 'var(--text-muted)',
                 textTransform: 'uppercase',
-                letterSpacing: '0.05em',
+                letterSpacing: '0.04em',
                 padding: '0.25rem 0'
               }}
             >
@@ -146,14 +141,10 @@ export function CalendarView({ entries = [], onSelectEntry, onNewEntryForDate })
         </div>
 
         {/* Calendar Grid */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-          gap: '0.35rem'
-        }}>
+        <div className="calendar-grid">
           {calendarCells.map(cell => {
             if (cell.empty) {
-              return <div key={cell.key} style={{ minHeight: '72px' }} />;
+              return <div key={cell.key} className="calendar-cell-empty" />;
             }
 
             const isToday = cell.dateStr === todayStr;
@@ -165,10 +156,9 @@ export function CalendarView({ entries = [], onSelectEntry, onNewEntryForDate })
               <button
                 key={cell.key}
                 type="button"
+                className="calendar-cell"
                 onClick={() => setSelectedDate(cell.dateStr)}
                 style={{
-                  minHeight: '74px',
-                  padding: '0.45rem',
                   borderRadius: 'var(--radius-sm)',
                   border: '1.5px solid',
                   borderColor: isSelected

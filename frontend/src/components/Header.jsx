@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
 import {
@@ -15,7 +15,9 @@ import {
   IconBarChart,
   IconGrid,
   IconEyeOff,
-  IconRefresh
+  IconRefresh,
+  IconMenu,
+  IconClose
 } from './Icons';
 
 export function Header({
@@ -41,7 +43,34 @@ export function Header({
 }) {
   const { currentUser, isAuthenticated, logout } = useAuth();
   const isAuthed = isAuthenticated || isPreviewAuth;
-  const { vaultStatus, lockVault } = useVault();
+  useVault();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [menuOpen]);
+
+  const handleMenuAction = (fn) => {
+    setMenuOpen(false);
+    if (fn) fn();
+  };
 
   return (
     <header style={{
@@ -51,26 +80,27 @@ export function Header({
       zIndex: 100,
       boxShadow: 'var(--shadow-subtle)'
     }}>
-      <div className="container" style={{
+      <div className="header-container" style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        height: 'clamp(68px, 8.5vh, 86px)',
-        gap: '0.75rem'
+        height: 'clamp(62px, 8vh, 80px)',
+        gap: '0.5rem'
       }}>
         {/* Brand */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
           <h1
             onClick={() => onViewChange('timeline')}
             style={{
               fontFamily: 'var(--font-hand)',
-              fontSize: 'clamp(1.8rem, 4.2vw, 2.35rem)',
+              fontSize: 'clamp(1.65rem, 4vw, 2.25rem)',
               fontWeight: 600,
               letterSpacing: '-0.01em',
               color: 'var(--text-primary)',
               cursor: 'pointer',
               margin: 0,
-              lineHeight: 1
+              lineHeight: 1,
+              whiteSpace: 'nowrap'
             }}
           >
             MyDiary
@@ -79,7 +109,7 @@ export function Header({
 
         {/* Sober Segmented Navigation Tabs (Desktop & Tablet) */}
         {isAuthed && (
-          <nav className="segmented-control hide-on-mobile" aria-label="Diary navigation">
+          <nav className="segmented-control hide-on-mobile header-nav-tabs" aria-label="Diary navigation" style={{ flexShrink: 0 }}>
             <button
               type="button"
               onClick={() => onViewChange('timeline')}
@@ -102,7 +132,7 @@ export function Header({
                   borderRadius: 'var(--radius-pill)',
                   color: currentView === 'memorybox' ? 'var(--accent-primary)' : 'var(--text-muted)',
                   fontWeight: 600,
-                  marginLeft: '0.2rem'
+                  marginLeft: '0.15rem'
                 }}>
                   {favoriteCount}
                 </span>
@@ -128,7 +158,7 @@ export function Header({
         )}
 
         {/* Right Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
           {isAuthed ? (
             <>
               {(!isOnline || outboxCount > 0) && (
@@ -159,29 +189,28 @@ export function Header({
                 type="button"
                 onClick={onNewEntry}
                 className="btn-primary hide-on-mobile"
-                style={{ padding: '0.55rem 1.25rem', fontSize: '0.9rem' }}
+                style={{ padding: '0.5rem 1.05rem', fontSize: '0.875rem', whiteSpace: 'nowrap' }}
               >
-                <IconPlus size={15} /> New Entry
+                <IconPlus size={15} />
+                <span>New Entry</span>
               </button>
 
               {onOpenInsights && (
                 <button
                   type="button"
                   onClick={onOpenInsights}
-                  className="btn-ghost"
+                  className="btn-ghost header-full-only"
                   title="Journal Insights & Keepsake Wrapped"
                   aria-label="Journal Insights"
                   style={{
-                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
                     fontSize: '0.85rem',
-                    padding: '0.5rem 0.65rem',
+                    padding: '0.5rem 0.6rem',
                     borderRadius: 'var(--radius-sm)'
                   }}
                 >
                   <IconBarChart size={18} />
-                  <span className="hide-mobile show-lg">Insights</span>
                 </button>
               )}
 
@@ -189,20 +218,18 @@ export function Header({
                 <button
                   type="button"
                   onClick={onOpenGallery}
-                  className="btn-ghost"
+                  className="btn-ghost header-full-only"
                   title="Polaroid & Sketch Gallery"
                   aria-label="Media Gallery"
                   style={{
-                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
                     fontSize: '0.85rem',
-                    padding: '0.5rem 0.65rem',
+                    padding: '0.5rem 0.6rem',
                     borderRadius: 'var(--radius-sm)'
                   }}
                 >
                   <IconGrid size={18} />
-                  <span className="hide-mobile show-lg">Gallery</span>
                 </button>
               )}
 
@@ -226,34 +253,31 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenKeepsakeBook}
-                className="btn-ghost"
+                className="btn-ghost header-full-only"
                 title="The Keepsake Press (Bound Book & PDF Export)"
                 aria-label="Keepsake Book Export"
                 style={{
-                  display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.35rem',
                   fontSize: '0.85rem',
-                  padding: '0.5rem 0.75rem',
+                  padding: '0.5rem 0.65rem',
                   borderRadius: 'var(--radius-sm)'
                 }}
               >
                 <IconBook size={18} />
-                <span className="hide-mobile show-lg">Book</span>
               </button>
 
               <button
                 type="button"
                 onClick={onOpenThemeStudio}
-                className="btn-ghost"
+                className="btn-ghost header-laptop-plus"
                 title="Theme Studio (20 Themes)"
                 aria-label="Theme Studio"
                 style={{
-                  display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.35rem',
                   fontSize: '0.85rem',
-                  padding: '0.5rem 0.75rem',
+                  padding: '0.5rem 0.65rem',
                   borderRadius: 'var(--radius-sm)'
                 }}
               >
@@ -265,15 +289,14 @@ export function Header({
                 <button
                   type="button"
                   onClick={onOpenWallpaper}
-                  className="btn-ghost"
+                  className="btn-ghost header-laptop-plus"
                   title="Diary Wallpapers & Custom Backgrounds"
                   aria-label="Wallpaper"
                   style={{
-                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
                     fontSize: '0.85rem',
-                    padding: '0.5rem 0.75rem',
+                    padding: '0.5rem 0.65rem',
                     borderRadius: 'var(--radius-sm)'
                   }}
                 >
@@ -287,15 +310,14 @@ export function Header({
                   href="http://127.0.0.1:5188"
                   target="_blank"
                   rel="noreferrer"
-                  className="btn-ghost"
+                  className="btn-ghost header-full-only"
                   title="Open Antigravity Universal Visual Studio (Figma/Webflow Mode)"
                   aria-label="Visual Studio"
                   style={{
-                    display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '0.35rem',
+                    gap: '0.3rem',
                     fontSize: '0.85rem',
-                    padding: '0.5rem 0.75rem',
+                    padding: '0.45rem 0.6rem',
                     borderRadius: 'var(--radius-sm)',
                     color: '#8b5cf6',
                     fontWeight: 600,
@@ -303,14 +325,13 @@ export function Header({
                   }}
                 >
                   <span style={{ fontSize: '1rem', lineHeight: 1 }}>⇲</span>
-                  <span className="hide-mobile show-lg">Visual Studio</span>
                 </a>
               )}
 
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="btn-ghost"
+                className="btn-ghost header-full-only"
                 title="Settings & Personalization"
                 aria-label="Settings"
                 style={{
@@ -321,14 +342,16 @@ export function Header({
                 <IconSettings size={18} />
               </button>
 
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                paddingLeft: '0.45rem',
-                borderLeft: '1px solid var(--border-light)'
-              }}>
-                <span className="hide-mobile show-md" style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+              <div
+                className="header-full-only"
+                style={{
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  paddingLeft: '0.45rem',
+                  borderLeft: '1px solid var(--border-light)'
+                }}
+              >
+                <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {currentUser?.displayName || 'Elena'}
                 </span>
                 <button
@@ -341,6 +364,113 @@ export function Header({
                 >
                   <IconLogOut size={18} />
                 </button>
+              </div>
+
+              {/* Overflow Menu Trigger for Mobile, Tablet & Compact Laptops */}
+              <div ref={menuRef} className="header-overflow-trigger" style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(prev => !prev)}
+                  className="btn-ghost"
+                  aria-label="More options"
+                  aria-expanded={menuOpen}
+                  title="More tools & account"
+                  style={{
+                    padding: '0.48rem',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid',
+                    borderColor: menuOpen ? 'var(--accent-primary)' : 'var(--border-light)',
+                    backgroundColor: menuOpen ? 'var(--accent-tint)' : 'transparent',
+                    color: menuOpen ? 'var(--accent-primary)' : 'var(--text-primary)'
+                  }}
+                >
+                  {menuOpen ? <IconClose size={19} /> : <IconMenu size={19} />}
+                </button>
+
+                {menuOpen && (
+                  <div className="header-overflow-menu" role="menu">
+                    <div style={{
+                      padding: '0.45rem 0.75rem 0.55rem',
+                      borderBottom: '1px solid var(--border-light)',
+                      marginBottom: '0.2rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                        <IconUser size={15} className="text-muted" />
+                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {currentUser?.displayName || 'Journaler'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button type="button" className="header-overflow-item" onClick={() => handleMenuAction(onOpenThemeStudio)}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                        <IconPalette size={16} /> Theme Studio (20)
+                      </span>
+                    </button>
+
+                    {onOpenWallpaper && (
+                      <button type="button" className="header-overflow-item" onClick={() => handleMenuAction(onOpenWallpaper)}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <IconWallpaper size={16} /> Wallpapers &amp; Canvas
+                        </span>
+                      </button>
+                    )}
+
+                    {onOpenInsights && (
+                      <button type="button" className="header-overflow-item" onClick={() => handleMenuAction(onOpenInsights)}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <IconBarChart size={16} /> Journal Insights
+                        </span>
+                      </button>
+                    )}
+
+                    {onOpenGallery && (
+                      <button type="button" className="header-overflow-item" onClick={() => handleMenuAction(onOpenGallery)}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <IconGrid size={16} /> Photo &amp; Sketch Gallery
+                        </span>
+                      </button>
+                    )}
+
+                    <button type="button" className="header-overflow-item" onClick={() => handleMenuAction(onOpenKeepsakeBook)}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                        <IconBook size={16} /> Keepsake Bound Book
+                      </span>
+                    </button>
+
+                    <button type="button" className="header-overflow-item" onClick={() => handleMenuAction(onOpenSettings)}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                        <IconSettings size={16} /> Settings &amp; Security
+                      </span>
+                    </button>
+
+                    {import.meta.env.DEV && (
+                      <a
+                        href="http://127.0.0.1:5188"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="header-overflow-item"
+                        style={{ color: '#8b5cf6', textDecoration: 'none' }}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <span>⇲</span> Visual Studio
+                        </span>
+                      </a>
+                    )}
+
+                    <div style={{ borderTop: '1px solid var(--border-light)', marginTop: '0.2rem', paddingTop: '0.2rem' }}>
+                      <button type="button" className="header-overflow-item" style={{ color: '#DC2626' }} onClick={() => handleMenuAction(logout)}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <IconLogOut size={16} /> Sign Out
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           ) : (

@@ -37,17 +37,18 @@ export function OnThisDayBanner({ memory, memories = [], onSelect, onRandomMemor
         color: 'var(--ink)',
         border: '1px solid var(--border-light)',
         borderRadius: 'var(--radius-md)',
-        padding: '1.25rem 1.5rem',
+        padding: 'clamp(0.9rem, 2.5vw, 1.25rem) clamp(1rem, 3vw, 1.5rem)',
         marginBottom: '1.75rem',
         cursor: 'pointer',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '1.25rem',
+        flexWrap: 'wrap',
+        gap: '0.85rem 1.25rem',
         boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
       }}
     >
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: '1 1 220px', minWidth: 0 }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -104,13 +105,11 @@ export function OnThisDayBanner({ memory, memories = [], onSelect, onRandomMemor
 
         <h4 style={{
           fontFamily: 'var(--font-hand)',
-          fontSize: '1.45rem',
+          fontSize: 'clamp(1.25rem, 3.5vw, 1.45rem)',
           fontWeight: 600,
           color: 'var(--ink)',
           marginBottom: '0.2rem',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap'
+          lineHeight: 1.2
         }}>
           {active.title || 'A page without a name'}
         </h4>
@@ -121,7 +120,9 @@ export function OnThisDayBanner({ memory, memories = [], onSelect, onRandomMemor
           fontFamily: 'var(--font-serif)',
           lineHeight: '1.5',
           maxWidth: '680px',
-          whiteSpace: 'nowrap',
+          display: '-webkit-box',
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           margin: 0

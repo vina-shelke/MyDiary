@@ -25,7 +25,7 @@ export function VaultLockedBanner({ onOpenUnlock, onOpenSetup }) {
           boxShadow: '0 1px 4px rgba(0, 0, 0, 0.03)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: 1, minWidth: '260px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
           <div style={{
             width: '36px',
             height: '36px',
@@ -100,7 +100,7 @@ export function VaultLockedBanner({ onOpenUnlock, onOpenSetup }) {
           boxShadow: '0 1px 4px rgba(0, 0, 0, 0.03)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: 1, minWidth: '260px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 min(100%, 240px)', minWidth: 0 }}>
           <div style={{
             width: '36px',
             height: '36px',

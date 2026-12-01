@@ -29,26 +29,27 @@ export function RecoveryKitModal({ isOpen, onClose }) {
         style={{
           maxWidth: '640px',
           width: '95vw',
-          maxHeight: '90vh',
+          maxHeight: '90dvh',
           overflowY: 'auto',
-          padding: 'clamp(1.25rem, 3vw, 2rem)'
+          padding: 'clamp(1.15rem, 3vw, 2rem)'
         }}
       >
         <div className="no-print" style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          gap: '0.75rem',
           marginBottom: '1.25rem',
           borderBottom: '1px solid var(--border-light)',
           paddingBottom: '0.85rem'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-            <IconKey size={18} style={{ color: 'var(--accent-primary)' }} />
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
+            <IconKey size={18} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+            <h2 style={{ fontSize: 'clamp(1.05rem, 3vw, 1.3rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
               Zero-Knowledge Vault Recovery Kit
             </h2>
           </div>
-          <button type="button" onClick={onClose} className="btn-ghost" aria-label="Close" style={{ padding: '0.35rem' }}>
+          <button type="button" onClick={onClose} className="btn-ghost" aria-label="Close" style={{ padding: '0.35rem', flexShrink: 0 }}>
             <IconClose size={20} />
           </button>
         </div>
@@ -56,7 +57,7 @@ export function RecoveryKitModal({ isOpen, onClose }) {
         <div style={{
           border: '1.5px solid var(--border-subtle)',
           borderRadius: 'var(--radius-md)',
-          padding: '1.4rem',
+          padding: 'clamp(1rem, 3vw, 1.4rem)',
           backgroundColor: 'var(--paper)',
           color: 'var(--ink)'
         }}>
@@ -68,7 +69,7 @@ export function RecoveryKitModal({ isOpen, onClose }) {
             Store this sheet offline in a safe place. MyDiary servers never store your plaintext passphrase or vault encryption key.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.82rem', marginBottom: '1.1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.75rem', fontSize: '0.82rem', marginBottom: '1.1rem' }}>
             <div>
               <div style={{ color: 'var(--text-muted)' }}>Account</div>
               <strong>{currentUser?.email || 'Local Session'}</strong>

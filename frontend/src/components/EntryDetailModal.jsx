@@ -81,11 +81,11 @@ export function EntryDetailModal({
           className={`modal-content notebook-page paper-${pageStyle}`}
           style={{
             maxWidth: '820px',
-            width: '95vw',
-            maxHeight: '92vh',
+            width: '96vw',
+            maxHeight: '92dvh',
             display: 'flex',
             flexDirection: 'column',
-            padding: 'clamp(1.25rem, 3vw, 2.25rem)',
+            padding: 'clamp(1rem, 3vw, 2.25rem)',
             position: 'relative',
             backgroundColor: 'var(--paper)',
             color: 'var(--ink)'
@@ -464,7 +464,7 @@ export function EntryDetailModal({
                 </h3>
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: drawingAttachments.length === 1 ? '1fr' : 'repeat(auto-fill, minmax(240px, 1fr))',
+                  gridTemplateColumns: drawingAttachments.length === 1 ? '1fr' : 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
                   gap: '1rem'
                 }}>
                   {drawingAttachments.map(draw => (
@@ -529,7 +529,7 @@ export function EntryDetailModal({
                 </h3>
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: diagramAttachments.length === 1 ? '1fr' : 'repeat(auto-fill, minmax(240px, 1fr))',
+                  gridTemplateColumns: diagramAttachments.length === 1 ? '1fr' : 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
                   gap: '1rem'
                 }}>
                   {diagramAttachments.map(diag => (

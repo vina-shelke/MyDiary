@@ -371,8 +371,8 @@ export function DrawingStudioModal({
         className="modal-content"
         style={{
           maxWidth: '920px',
-          width: '95vw',
-          maxHeight: '94vh',
+          width: '96vw',
+          maxHeight: '94dvh',
           display: 'flex',
           flexDirection: 'column',
           padding: 0,
@@ -476,10 +476,11 @@ export function DrawingStudioModal({
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '0.75rem',
-          padding: '0.75rem 1.5rem',
+          gap: '0.55rem',
+          padding: 'clamp(0.55rem, 1.8vw, 0.75rem) clamp(0.75rem, 2.5vw, 1.5rem)',
           borderBottom: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-card)'
+          backgroundColor: 'var(--bg-card)',
+          flexShrink: 0
         }}>
           {/* Drawing Tools */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
@@ -612,7 +613,7 @@ export function DrawingStudioModal({
         <div style={{
           position: 'relative',
           flex: 1,
-          minHeight: '380px',
+          minHeight: 'clamp(200px, 42dvh, 420px)',
           maxHeight: '520px',
           overflow: 'hidden',
           backgroundColor: '#FCFBF8',
@@ -677,10 +678,12 @@ export function DrawingStudioModal({
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '1rem',
-          padding: '1rem 1.5rem',
+          gap: '0.65rem',
+          padding: 'clamp(0.7rem, 2vw, 1rem) clamp(0.75rem, 2.5vw, 1.5rem)',
+          paddingBottom: 'max(0.7rem, env(safe-area-inset-bottom, 0px))',
           borderTop: '1px solid var(--border-light)',
-          backgroundColor: 'var(--bg-secondary)'
+          backgroundColor: 'var(--bg-secondary)',
+          flexShrink: 0
         }}>
           <input
             type="text"
@@ -688,8 +691,8 @@ export function DrawingStudioModal({
             value={caption}
             onChange={e => { setCaption(e.target.value); setIsDirty(true); }}
             style={{
-              flex: 1,
-              minWidth: '220px',
+              flex: '1 1 min(100%, 220px)',
+              minWidth: 0,
               fontSize: '0.85rem',
               padding: '0.5rem 1rem',
               borderRadius: 'var(--radius-pill)',
@@ -697,7 +700,7 @@ export function DrawingStudioModal({
             }}
           />
 
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
             <button type="button" onClick={handleClose} className="btn-secondary" style={{ padding: '0.55rem 1.25rem' }}>
               Cancel
             </button>

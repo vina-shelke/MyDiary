@@ -22,8 +22,8 @@ export function JournalInsightsModal({ isOpen, onClose, entries = [], onSelectEn
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '860px',
-          width: '95vw',
-          maxHeight: '90vh',
+          width: '96vw',
+          maxHeight: '90dvh',
           display: 'flex',
           flexDirection: 'column',
           padding: 0,
@@ -91,7 +91,7 @@ export function JournalInsightsModal({ isOpen, onClose, entries = [], onSelectEn
         {/* Body */}
         <div style={{ flex: 1, overflowY: 'auto', padding: 'clamp(1rem, 3vw, 1.75rem)', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Hero Stat Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.9rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))', gap: '0.9rem' }}>
             {[
               { label: 'Memories Written', value: insights.totalEntries, sub: `${insights.activeDays} active days` },
               { label: 'Total Words', value: insights.totalWords.toLocaleString(), sub: `~${insights.avgWords} words / entry` },
@@ -122,7 +122,7 @@ export function JournalInsightsModal({ isOpen, onClose, entries = [], onSelectEn
           </div>
 
           {/* Moods + Weekday Cadence */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1.25rem' }}>
             {/* Top Moods */}
             <div style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', padding: '1.15rem' }}>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.85rem 0', color: 'var(--text-primary)' }}>
@@ -191,7 +191,7 @@ export function JournalInsightsModal({ isOpen, onClose, entries = [], onSelectEn
                 <IconSparkles size={16} style={{ color: 'var(--accent-primary)' }} />
                 <span>Gentle Mood &amp; Tag Patterns</span>
               </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '0.65rem' }}>
                 {insights.correlations.map(corr => (
                   <div key={corr.tag} style={{
                     padding: '0.65rem 0.85rem',
@@ -213,7 +213,7 @@ export function JournalInsightsModal({ isOpen, onClose, entries = [], onSelectEn
           )}
 
           {/* Top Tags & Longest Reflection Highlight */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1.25rem' }}>
             <div style={{ backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', padding: '1.15rem' }}>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.75rem 0', color: 'var(--text-primary)' }}>
                 Most Revisited Themes

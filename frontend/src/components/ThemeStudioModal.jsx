@@ -249,9 +249,9 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
         className="modal-content"
         style={{
           maxWidth: '1060px',
-          width: '95vw',
-          height: '90vh',
-          maxHeight: '90vh',
+          width: '96vw',
+          height: '92dvh',
+          maxHeight: '92dvh',
           display: 'flex',
           flexDirection: 'column',
           padding: 0,
@@ -1099,7 +1099,7 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
                 {wallpaper.autoDayNight && (
                   <div style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
                     gap: '0.75rem',
                     paddingTop: '0.45rem',
                     borderTop: '1px solid var(--border-light)'
@@ -1149,7 +1149,7 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
                 }}>
                   <div style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))',
                     gap: '1rem',
                     alignItems: 'center'
                   }}>

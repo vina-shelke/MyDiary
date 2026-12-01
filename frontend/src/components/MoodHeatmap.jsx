@@ -139,8 +139,6 @@ export function MoodHeatmap({ entries = [], onSelectDate }) {
                   <div
                     key={day.date}
                     onClick={() => onSelectDate && onSelectDate(day.date)}
-                    onMouseEnter={(e) => handleDayMouseEnter(e, day)}
-                    onMouseLeave={handleDayMouseLeave}
                     style={{
                       width: '12px',
                       height: '12px',
@@ -151,6 +149,7 @@ export function MoodHeatmap({ entries = [], onSelectDate }) {
                       transition: 'transform 100ms ease, opacity 100ms ease'
                     }}
                     onMouseEnter={e => {
+                      handleDayMouseEnter(e, day);
                       if (day.count > 0) {
                         e.currentTarget.style.transform = 'scale(1.35)';
                         e.currentTarget.style.opacity = '1';
@@ -158,6 +157,7 @@ export function MoodHeatmap({ entries = [], onSelectDate }) {
                       }
                     }}
                     onMouseLeave={e => {
+                      handleDayMouseLeave();
                       e.currentTarget.style.transform = 'scale(1)';
                       e.currentTarget.style.opacity = day.count > 0 ? 0.85 : 0.45;
                       e.currentTarget.style.zIndex = '1';

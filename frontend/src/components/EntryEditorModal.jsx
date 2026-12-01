@@ -977,6 +977,7 @@ export function EntryEditorModal({
       <div className="modal-overlay modal-overlay-top" onClick={handleClose}>
         <div
           className="diary-editor-container"
+          style={{ position: 'relative' }}
           onClick={e => e.stopPropagation()}
         >
           {/* Header Bar */}
@@ -984,29 +985,34 @@ export function EntryEditorModal({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            padding: '1rem 1.75rem',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+            padding: 'clamp(0.75rem, 2vw, 1rem) clamp(1rem, 3vw, 1.75rem)',
             borderBottom: '1px solid var(--border-light)',
             backgroundColor: 'var(--bg-secondary)',
             flexShrink: 0
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', minWidth: 0 }}>
               <IconBook size={18} className="text-muted" />
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+              <h3 style={{ fontSize: 'clamp(1.05rem, 3vw, 1.2rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
                 {entry ? 'Edit Memory' : 'New Memory'}
               </h3>
-              <span style={{
-                fontSize: '0.72rem',
-                color: '#16a34a',
-                backgroundColor: 'rgba(22, 163, 74, 0.08)',
-                padding: '0.15rem 0.5rem',
-                borderRadius: 'var(--radius-pill)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontWeight: 600
-              }}>
+              <span
+                title="AES-256-GCM Encrypted"
+                style={{
+                  fontSize: '0.72rem',
+                  color: '#16a34a',
+                  backgroundColor: 'rgba(22, 163, 74, 0.08)',
+                  padding: '0.15rem 0.5rem',
+                  borderRadius: 'var(--radius-pill)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  fontWeight: 600
+                }}
+              >
                 <IconShield size={12} />
-                <span>AES-256-GCM Encrypted</span>
+                <span className="hide-mobile show-sm">AES-256-GCM Encrypted</span>
               </span>
               {saveStatus === 'saving' && (
                 <span className="badge-tag" style={{ color: 'var(--accent-color)', fontWeight: 600 }}>
@@ -1020,7 +1026,7 @@ export function EntryEditorModal({
               )}
             </div>
 
-            <button type="button" onClick={handleClose} className="btn-ghost" aria-label="Close writing view" style={{ borderRadius: 'var(--radius-pill)', padding: '0.35rem' }}>
+            <button type="button" onClick={handleClose} className="btn-ghost" aria-label="Close writing view" style={{ borderRadius: 'var(--radius-pill)', padding: '0.35rem', flexShrink: 0 }}>
               <IconClose size={18} />
             </button>
           </div>
@@ -1031,21 +1037,20 @@ export function EntryEditorModal({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '0.75rem',
-              padding: '0.65rem 1.75rem',
+              flexWrap: 'wrap',
+              gap: '0.5rem 0.75rem',
+              padding: '0.6rem clamp(1rem, 3vw, 1.75rem)',
               backgroundColor: 'var(--accent-tint)',
               borderBottom: '1px solid var(--border-light)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flex: '1 1 200px', minWidth: 0 }}>
                 <IconSparkles size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
                 <span style={{
-                  fontSize: '0.85rem',
+                  fontSize: '0.84rem',
                   color: 'var(--text-primary)',
                   fontStyle: 'italic',
                   fontFamily: 'var(--font-serif)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
+                  lineHeight: 1.35
                 }}>
                   "{currentPrompt.text}"
                 </span>
@@ -1255,160 +1260,33 @@ export function EntryEditorModal({
               <IconMicrophone size={14} /> {isDictating ? 'Listening...' : 'Dictate'}
             </button>
 
-            {/* Dual-Channel Ambient Sound Sanctuary Mixer */}
-            <div style={{ position: 'relative', flexShrink: 0 }}>
-              <button
-                type="button"
-                onClick={() => setIsSoundMenuOpen(!isSoundMenuOpen)}
-                className="btn-ghost"
-                style={{
-                  fontSize: '0.825rem',
-                  gap: '0.4rem',
-                  padding: '0.35rem 0.75rem',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid',
-                  borderColor: ambientChannels.length > 0 ? 'var(--accent-primary)' : 'var(--border-light)',
-                  backgroundColor: ambientChannels.length > 0 ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                  color: ambientChannels.length > 0 ? 'var(--accent-primary)' : 'inherit',
-                  fontWeight: 500
-                }}
-                title="Mix up to 2 ambient soundscapes & set writing timer"
-              >
-                <IconHeadphones size={14} />
-                <span>
-                  Soundscape
-                  {ambientChannels.length > 0
-                    ? `: ${ambientChannels.map(c => c.type).join(' + ')}`
-                    : ''}
-                </span>
-              </button>
-
-              {isSoundMenuOpen && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    marginTop: '6px',
-                    zIndex: 200,
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '0.85rem 1rem',
-                    boxShadow: 'var(--shadow-elevated)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.65rem',
-                    minWidth: '275px'
-                  }}
-                >
-                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Soundscape Mixer (Mix up to 2)
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-                    {[
-                      { id: 'none', label: 'Mute All' },
-                      { id: 'rain', label: '🌧️ Rain' },
-                      { id: 'cafe', label: '☕ Cafe' },
-                      { id: 'fireplace', label: '🔥 Fireplace' },
-                      { id: 'vinyl', label: '📻 Vinyl Tape' },
-                      { id: 'forest', label: '🌲 Forest Night' }
-                    ].map(snd => {
-                      const active = snd.id === 'none' ? ambientChannels.length === 0 : isChannelActive(snd.id);
-                      return (
-                        <button
-                          key={snd.id}
-                          type="button"
-                          onClick={() => handleToggleAmbientChannel(snd.id)}
-                          style={{
-                            padding: '0.3rem 0.5rem',
-                            fontSize: '0.78rem',
-                            borderRadius: 'var(--radius-sm)',
-                            border: '1px solid',
-                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
-                            backgroundColor: active ? 'var(--accent-tint)' : 'transparent',
-                            color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                            fontWeight: active ? 600 : 400,
-                            textAlign: 'left',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          {snd.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {ambientChannels.map(ch => (
-                    <div key={ch.type} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem' }}>
-                      <span style={{ textTransform: 'capitalize', minWidth: '62px', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                        {ch.type}
-                      </span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={Math.round(ch.volume * 100)}
-                        onChange={e => handleChannelVolumeChange(ch.type, Number(e.target.value))}
-                        style={{ flex: 1, padding: 0, accentColor: 'var(--accent-primary)' }}
-                      />
-                      <span style={{ minWidth: '30px', color: 'var(--text-muted)' }}>
-                        {Math.round(ch.volume * 100)}%
-                      </span>
-                    </div>
-                  ))}
-
-                  {ambientChannels.length > 0 && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
-                      <IconVolume size={14} />
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={ambientVol}
-                        onChange={e => handleVolumeChange(Number(e.target.value))}
-                        style={{ flex: 1, padding: 0, accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
-                        title={`Master Volume: ${ambientVol}%`}
-                      />
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '28px' }}>
-                        {ambientVol}%
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Writing Session Timer */}
-                  <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.55rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <IconClock size={13} /> Timer:
-                    </span>
-                    <div style={{ display: 'flex', gap: '0.25rem' }}>
-                      {timerRunning ? (
-                        <button
-                          type="button"
-                          onClick={() => startTimerMinutes(0)}
-                          className="btn-ghost"
-                          style={{ padding: '0.18rem 0.5rem', fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 600 }}
-                        >
-                          {formatTimer(timerSecondsLeft)} Stop
-                        </button>
-                      ) : (
-                        [5, 10, 15].map(m => (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => startTimerMinutes(m)}
-                            className="btn-secondary"
-                            style={{ padding: '0.15rem 0.45rem', fontSize: '0.74rem' }}
-                          >
-                            {m}m
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* Dual-Channel Ambient Sound Sanctuary Mixer Trigger */}
+            <button
+              type="button"
+              onClick={() => setIsSoundMenuOpen(prev => !prev)}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.825rem',
+                gap: '0.4rem',
+                padding: '0.35rem 0.75rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid',
+                borderColor: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-primary)' : 'var(--border-light)',
+                backgroundColor: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                color: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-primary)' : 'inherit',
+                fontWeight: 500,
+                flexShrink: 0
+              }}
+              title="Mix up to 2 ambient soundscapes & set writing timer"
+            >
+              <IconHeadphones size={14} />
+              <span>
+                Soundscape
+                {ambientChannels.length > 0
+                  ? `: ${ambientChannels.map(c => c.type).join(' + ')}`
+                  : ''}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -1440,6 +1318,138 @@ export function EntryEditorModal({
               style={{ display: 'none' }}
             />
           </div>
+
+          {/* Soundscape Mixer Drawer (outside horizontal-scroll toolbar so never clipped on mobile) */}
+          {isSoundMenuOpen && (
+            <div
+              style={{
+                padding: '0.85rem clamp(1rem, 3vw, 1.75rem)',
+                backgroundColor: 'var(--bg-secondary)',
+                borderBottom: '1px solid var(--border-light)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.65rem',
+                flexShrink: 0
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Soundscape Mixer (Mix up to 2)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSoundMenuOpen(false)}
+                  className="btn-ghost"
+                  style={{ padding: '0.15rem 0.4rem', fontSize: '0.75rem' }}
+                >
+                  Done
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                {[
+                  { id: 'none', label: 'Mute All' },
+                  { id: 'rain', label: '🌧️ Rain' },
+                  { id: 'cafe', label: '☕ Cafe' },
+                  { id: 'fireplace', label: '🔥 Fireplace' },
+                  { id: 'vinyl', label: '📻 Vinyl Tape' },
+                  { id: 'forest', label: '🌲 Forest Night' }
+                ].map(snd => {
+                  const active = snd.id === 'none' ? ambientChannels.length === 0 : isChannelActive(snd.id);
+                  return (
+                    <button
+                      key={snd.id}
+                      type="button"
+                      onClick={() => handleToggleAmbientChannel(snd.id)}
+                      style={{
+                        padding: '0.3rem 0.6rem',
+                        fontSize: '0.78rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid',
+                        borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
+                        backgroundColor: active ? 'var(--accent-tint)' : 'var(--bg-card)',
+                        color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                        fontWeight: active ? 600 : 400,
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {snd.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {ambientChannels.map(ch => (
+                <div key={ch.type} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem' }}>
+                  <span style={{ textTransform: 'capitalize', minWidth: '62px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {ch.type}
+                  </span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={Math.round(ch.volume * 100)}
+                    onChange={e => handleChannelVolumeChange(ch.type, Number(e.target.value))}
+                    style={{ flex: 1, padding: 0, accentColor: 'var(--accent-primary)' }}
+                  />
+                  <span style={{ minWidth: '30px', color: 'var(--text-muted)' }}>
+                    {Math.round(ch.volume * 100)}%
+                  </span>
+                </div>
+              ))}
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
+                {ambientChannels.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 180px' }}>
+                    <IconVolume size={14} />
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={ambientVol}
+                      onChange={e => handleVolumeChange(Number(e.target.value))}
+                      style={{ flex: 1, padding: 0, accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
+                      title={`Master Volume: ${ambientVol}%`}
+                    />
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '28px' }}>
+                      {ambientVol}%
+                    </span>
+                  </div>
+                )}
+
+                {/* Writing Session Timer */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                    <IconClock size={13} /> Timer:
+                  </span>
+                  <div style={{ display: 'flex', gap: '0.25rem' }}>
+                    {timerRunning ? (
+                      <button
+                        type="button"
+                        onClick={() => startTimerMinutes(0)}
+                        className="btn-ghost"
+                        style={{ padding: '0.18rem 0.5rem', fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 600 }}
+                      >
+                        {formatTimer(timerSecondsLeft)} Stop
+                      </button>
+                    ) : (
+                      [5, 10, 15].map(m => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => startTimerMinutes(m)}
+                          className="btn-secondary"
+                          style={{ padding: '0.15rem 0.45rem', fontSize: '0.74rem' }}
+                        >
+                          {m}m
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Templates Drawer */}
           {isTemplatesOpen && (
@@ -1834,9 +1844,9 @@ export function EntryEditorModal({
             <div className={isRuled ? 'notebook-ruled' : `paper-${pageStyle}`} style={{
               borderRadius: 'var(--radius-md)',
               border: '1px solid var(--border-light)',
-              padding: isRuled ? '1.25rem 1.25rem 1.25rem 3.25rem' : '1.25rem',
+              padding: isRuled ? 'clamp(0.9rem, 2.5vw, 1.25rem) clamp(0.9rem, 2.5vw, 1.25rem) clamp(0.9rem, 2.5vw, 1.25rem) clamp(2.85rem, 6vw, 3.25rem)' : 'clamp(0.85rem, 2.5vw, 1.25rem)',
               marginBottom: '1.5rem',
-              minHeight: '260px',
+              minHeight: 'clamp(190px, 30dvh, 260px)',
               display: 'flex',
               flexDirection: 'column',
               boxShadow: 'var(--shadow-subtle)',
@@ -1906,7 +1916,7 @@ export function EntryEditorModal({
                 )}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 140px), 1fr))', gap: '0.5rem' }}>
                 {WAX_SEAL_OPTIONS.map(seal => {
                   const isSelected = waxSeal === seal.id;
                   return (
@@ -2487,8 +2497,10 @@ export function EntryEditorModal({
             <div style={{
               display: 'flex',
               justifyContent: 'flex-end',
-              gap: '0.75rem',
-              paddingTop: '1.25rem',
+              flexWrap: 'wrap',
+              gap: '0.65rem',
+              paddingTop: '1rem',
+              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
               borderTop: '1px solid var(--border-light)'
             }}>
               <button type="button" onClick={handleClose} className="btn-secondary" style={{ padding: '0.65rem 1.4rem' }}>

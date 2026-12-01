@@ -120,7 +120,7 @@ export function KeepsakeBookModal({
         style={{
           maxWidth: '1000px',
           width: '96vw',
-          height: '92vh',
+          height: '92dvh',
           display: 'flex',
           flexDirection: 'column',
           padding: 0,
@@ -132,39 +132,42 @@ export function KeepsakeBookModal({
         <div
           className="no-print"
           style={{
-            padding: '1rem 1.5rem',
+            padding: 'clamp(0.75rem, 2vw, 1rem) clamp(0.9rem, 2.5vw, 1.5rem)',
             borderBottom: '1px solid var(--border-light)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
             backgroundColor: 'var(--bg-card)',
             flexShrink: 0
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: '1 1 220px' }}>
             <div style={{
-              width: '38px',
-              height: '38px',
+              width: '36px',
+              height: '36px',
               borderRadius: 'var(--radius-sm)',
               backgroundColor: 'var(--accent-tint)',
               color: 'var(--accent-primary)',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center'
+              justifyContent: 'center',
+              flexShrink: 0
             }}>
               <IconBook size={20} />
             </div>
-            <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-                The Keepsake Press — Bound Memoir & PDF Export
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ fontSize: 'clamp(1.05rem, 3vw, 1.25rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                The Keepsake Press — Bound Memoir &amp; PDF Export
               </h2>
-              <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', margin: 0 }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
                 Typeset your private journal into a literary hardcover book ready for print or digital preservation.
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={handleDownloadMarkdown}
@@ -313,7 +316,7 @@ export function KeepsakeBookModal({
         <div style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '2rem 1.5rem',
+          padding: 'clamp(0.75rem, 2.5vw, 2rem) clamp(0.5rem, 2vw, 1.5rem)',
           backgroundColor: '#EBE7E1',
           display: 'flex',
           justifyContent: 'center'
@@ -415,9 +418,8 @@ export function KeepsakeBookModal({
 
             {/* 2. TITLE PAGE & FRONTISPIECE */}
             <div
-              className="book-page"
+              className="book-page keepsake-book-cover"
               style={{
-                padding: '4.5rem 3.5rem',
                 backgroundColor: '#FAF9F6',
                 color: '#2C2A29',
                 borderBottom: '1px solid #E5E0D8'
@@ -481,7 +483,7 @@ export function KeepsakeBookModal({
                 <div style={{ fontWeight: 600, marginBottom: '0.5rem', color: '#2C2A29', letterSpacing: '0.05em', textTransform: 'uppercase', fontSize: '0.75rem' }}>
                   Volume Archives & Details
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '0.65rem' }}>
                   <div>Total Entries: <strong>{stats.total}</strong></div>
                   <div>Entries with Photos: <strong>{stats.withPhotos}</strong></div>
                   {stats.earliest && <div>Earliest Entry: <strong>{stats.earliest}</strong></div>}
@@ -505,7 +507,6 @@ export function KeepsakeBookModal({
                     key={entry.id || idx}
                     className="book-page book-entry-page"
                     style={{
-                      padding: '3.5rem 3.5rem 4rem 3.5rem',
                       borderBottom: '1px dashed #E5E0D8',
                       position: 'relative'
                     }}

@@ -117,8 +117,8 @@ export function ShareCardModal({ isOpen, onClose, entry }) {
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '780px',
-          width: '95vw',
-          maxHeight: '92vh',
+          width: '96vw',
+          maxHeight: '92dvh',
           display: 'flex',
           flexDirection: 'column',
           padding: 0,
@@ -147,9 +147,9 @@ export function ShareCardModal({ isOpen, onClose, entry }) {
         <div style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '1.25rem',
+          padding: 'clamp(0.9rem, 2.5vw, 1.25rem)',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
           gap: '1.25rem',
           alignItems: 'start'
         }}>

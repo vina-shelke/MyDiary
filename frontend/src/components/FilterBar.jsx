@@ -686,7 +686,7 @@ export function FilterBar({
           {/* Grid of Filter Dimensions */}
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
             gap: '1rem'
           }}>
             {/* 1. Date Range & Quick Window */}
@@ -982,7 +982,7 @@ export function FilterBar({
               gap: '0.65rem'
             }}
           >
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', flex: '1 1 320px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', flex: '1 1 min(100%, 320px)' }}>
               {/* Icon Picker */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', flexWrap: 'wrap' }}>
                 {FILTER_ICONS.map(ic => (
