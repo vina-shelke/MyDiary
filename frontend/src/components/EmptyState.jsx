@@ -1,7 +1,7 @@
 import React from 'react';
 import { IconPlus, IconSearch, IconStar, IconBook } from './Icons';
 
-export function EmptyState({ type = 'timeline', onAction }) {
+export function EmptyState({ type = 'timeline', onAction, onClearFilters }) {
   if (type === 'search') {
     return (
       <div style={{
@@ -34,6 +34,16 @@ export function EmptyState({ type = 'timeline', onAction }) {
         <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', lineHeight: '1.6', margin: 0 }}>
           No entries match your search criteria. Try different keywords or clear your active filters.
         </p>
+        {onClearFilters && (
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="btn-secondary"
+            style={{ marginTop: '1.1rem', padding: '0.45rem 1.1rem', fontSize: '0.85rem' }}
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
     );
   }

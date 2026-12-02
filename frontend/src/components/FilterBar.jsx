@@ -393,9 +393,9 @@ export function FilterBar({
 
       {/* Quick Mood & Tag chip row */}
       <div
-        className="touch-scroll-x"
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: '0.35rem',
           paddingTop: '0.5rem',

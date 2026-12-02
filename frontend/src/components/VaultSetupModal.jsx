@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useVault } from '../contexts/VaultContext';
 import { useAuth } from '../contexts/AuthContext';
 import { exportOrShareFile } from '../utils/nativeShare';
-import { IconX, IconShield, IconEye, IconEyeOff, IconCheck, IconDownload, IconLock } from './Icons';
+import { IconX, IconShield, IconEye, IconEyeOff, IconLock } from './Icons';
 
 // Word list for high-entropy secure passphrase generation
 const WORDS = [

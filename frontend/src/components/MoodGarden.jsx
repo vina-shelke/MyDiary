@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { formatEntryDate } from '../utils/date';
-import { IconFlower, IconClose, IconHeart, IconLock } from './Icons';
+import { IconFlower } from './Icons';
+
+const BUILTIN_MOODS = new Set(['happy', 'calm', 'grateful', 'sad', 'anxious', 'hopeful']);
 
 const MOODS = [
   { id: 'all', label: 'All Blossoms' },
@@ -49,7 +51,9 @@ export function MoodGarden({ entries = [], onSelectEntry }) {
       const flowerSize = 18 + (index % 4) * 3; // 18 to 27px diameter
       const stemCurve = ((index % 2 === 0 ? 1 : -1) * (10 + Math.floor(rnd * 16)));
 
-      const moodColor = entry.mood ? `var(--mood-${entry.mood})` : 'var(--accent-primary)';
+      const moodColor = entry.mood && BUILTIN_MOODS.has(entry.mood)
+        ? `var(--mood-${entry.mood})`
+        : 'var(--accent-primary)';
 
       return {
         entry,

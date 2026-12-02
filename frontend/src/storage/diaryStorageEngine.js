@@ -172,7 +172,7 @@ export async function hasLocalProfile() {
 export async function createLocalProfile({
   displayName,
   email,
-  password,
+  password: _password,
   pin = '',
   vaultKey,
   vaultPayload

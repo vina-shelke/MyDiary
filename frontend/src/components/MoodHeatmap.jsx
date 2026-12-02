@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { formatEntryDate, calculateStreak, getTodayString } from '../utils/date';
-import { IconSprout, IconFlame } from './Icons';
+import { IconSprout } from './Icons';
+
+const BUILTIN_MOODS = new Set(['happy', 'calm', 'grateful', 'sad', 'anxious', 'hopeful']);
 
 export function MoodHeatmap({ entries = [], onSelectDate }) {
   const [hoveredDay, setHoveredDay] = useState(null);
@@ -130,14 +132,17 @@ export function MoodHeatmap({ entries = [], onSelectDate }) {
               {week.map(day => {
                 let cellBg = 'var(--bg-secondary)';
                 if (day.count > 0) {
-                  cellBg = day.mood
+                  cellBg = day.mood && BUILTIN_MOODS.has(day.mood)
                     ? `var(--mood-${day.mood})`
                     : 'var(--accent-primary)';
                 }
 
+                const tooltipLabel = `${formatEntryDate(day.date)} · ${day.count > 0 ? `${day.count} ${day.count === 1 ? 'memory' : 'memories'}` : 'No memories'}`;
+
                 return (
                   <div
                     key={day.date}
+                    title={tooltipLabel}
                     onClick={() => onSelectDate && onSelectDate(day.date)}
                     style={{
                       width: '12px',

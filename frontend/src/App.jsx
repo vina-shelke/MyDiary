@@ -1092,6 +1092,7 @@ function DiaryContent() {
                       (currentView === 'memorybox') ? 'memorybox' : 'timeline'
                     }
                     onAction={handleNewEntry}
+                    onClearFilters={isAnyFilterActive(filters) ? handleClearFilters : undefined}
                   />
                 )}
               </>
@@ -1325,11 +1326,12 @@ function DiaryContent() {
       )}
 
       {/* Mobile Bottom Navigation Bar (< 640px) */}
-      {effectiveAuth && (
+      {effectiveAuth && !(isEditorOpen || !!selectedEntry || isSettingsOpen || isThemeStudioOpen || isKeepsakeBookOpen || isInsightsOpen || isGalleryOpen || isRecoveryKitOpen || isAuthOpen || isVaultUnlockOpen || isVaultSetupOpen || isPrivacyCurtainOpen || !!confirmDeleteId) && (
         <nav className="mobile-bottom-nav" aria-label="Mobile Diary Navigation">
           <button
             type="button"
             onClick={() => { setCurrentView('timeline'); handleClearFilters(); }}
+            aria-current={currentView === 'timeline' ? 'page' : undefined}
             className={`mobile-nav-item ${currentView === 'timeline' ? 'active' : ''}`}
           >
             <IconBook size={18} />
@@ -1339,6 +1341,7 @@ function DiaryContent() {
           <button
             type="button"
             onClick={() => { setCurrentView('memorybox'); handleClearFilters(); }}
+            aria-current={currentView === 'memorybox' ? 'page' : undefined}
             className={`mobile-nav-item ${currentView === 'memorybox' ? 'active' : ''}`}
           >
             <div style={{ position: 'relative', display: 'inline-flex' }}>
@@ -1380,6 +1383,7 @@ function DiaryContent() {
           <button
             type="button"
             onClick={() => { setCurrentView('garden'); handleClearFilters(); }}
+            aria-current={currentView === 'garden' ? 'page' : undefined}
             className={`mobile-nav-item ${currentView === 'garden' ? 'active' : ''}`}
           >
             <IconFlower size={18} />
@@ -1389,6 +1393,7 @@ function DiaryContent() {
           <button
             type="button"
             onClick={() => { setCurrentView('calendar'); handleClearFilters(); }}
+            aria-current={currentView === 'calendar' ? 'page' : undefined}
             className={`mobile-nav-item ${currentView === 'calendar' ? 'active' : ''}`}
           >
             <IconCalendar size={18} />

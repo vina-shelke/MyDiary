@@ -42,7 +42,6 @@ export function KeepsakeBookModal({
   );
   const [authorName, setAuthorName] = useState(currentUser?.displayName || 'The Author');
   const [includePhotos, setIncludePhotos] = useState(true);
-  const [includeSketches, setIncludeSketches] = useState(true);
 
   const selectedCover = useMemo(() => {
     return COVER_STYLES.find(c => c.id === coverStyleId) || COVER_STYLES[0];

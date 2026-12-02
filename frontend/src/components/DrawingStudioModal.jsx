@@ -215,7 +215,6 @@ export function DrawingStudioModal({
     setIsDirty(true);
 
     const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
 
     // Snapshot state for shape previews
     snapshotRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);

@@ -33,12 +33,8 @@ export function Header({
   onOpenGallery,
   onActivatePrivacyCurtain,
   onOpenAuth,
-  onOpenSetupVault,
-  onOpenUnlockVault,
   favoriteCount = 0,
-  streak = 0,
   isPreviewAuth = false,
-  isOnline = true,
   outboxCount = 0,
   onSyncOutbox
 }) {
@@ -115,6 +111,7 @@ export function Header({
             <button
               type="button"
               onClick={() => onViewChange('timeline')}
+              aria-current={currentView === 'timeline' ? 'page' : undefined}
               className={`segmented-item ${currentView === 'timeline' ? 'active' : ''}`}
             >
               Timeline
@@ -122,6 +119,7 @@ export function Header({
             <button
               type="button"
               onClick={() => onViewChange('memorybox')}
+              aria-current={currentView === 'memorybox' ? 'page' : undefined}
               className={`segmented-item ${currentView === 'memorybox' ? 'active' : ''}`}
             >
               <IconStar size={13} filled={currentView === 'memorybox'} />
@@ -143,6 +141,7 @@ export function Header({
             <button
               type="button"
               onClick={() => onViewChange('garden')}
+              aria-current={currentView === 'garden' ? 'page' : undefined}
               className={`segmented-item ${currentView === 'garden' ? 'active' : ''}`}
             >
               <IconFlower size={13} />
@@ -151,6 +150,7 @@ export function Header({
             <button
               type="button"
               onClick={() => onViewChange('calendar')}
+              aria-current={currentView === 'calendar' ? 'page' : undefined}
               className={`segmented-item ${currentView === 'calendar' ? 'active' : ''}`}
             >
               <IconCalendar size={13} />

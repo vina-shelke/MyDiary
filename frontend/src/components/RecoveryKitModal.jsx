@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
 import { exportOrShareFile } from '../utils/nativeShare';
@@ -10,6 +10,15 @@ export function RecoveryKitModal({ isOpen, onClose }) {
   const [recoveryKeyB64, setRecoveryKeyB64] = useState('');
   const [error, setError] = useState('');
   const [generatedDate] = useState(() => new Date().toLocaleDateString());
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -55,6 +64,9 @@ export function RecoveryKitModal({ isOpen, onClose }) {
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1200 }}>
       <div
         className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Zero-Knowledge Vault Recovery Kit"
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '640px',

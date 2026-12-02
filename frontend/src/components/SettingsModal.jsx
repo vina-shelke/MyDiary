@@ -98,6 +98,15 @@ export function SettingsModal({
     }
   }, [isOpen, currentUser?.id, isBiometricsAvailable, hasRegisteredBiometrics, hasRegisteredBiometricsAsync]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   const handleToggleBiometrics = async () => {
     if (!currentUser?.id) return;
     setBioStatusMsg('');
@@ -237,7 +246,7 @@ export function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-label="Settings and Data Management"
-        style={{ maxWidth: '540px', width: '95vw', maxHeight: '90vh', maxHeight: '90dvh', overflowY: 'auto', padding: 'clamp(1.25rem, 3vw, 2rem)' }}
+        style={{ maxWidth: '540px', width: '95vw', maxHeight: '90dvh', overflowY: 'auto', padding: 'clamp(1.25rem, 3vw, 2rem)' }}
         onClick={e => e.stopPropagation()}
       >
         <div style={{

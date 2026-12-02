@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   formatEntryDate,
   formatDayOfWeek,
@@ -52,6 +52,17 @@ export function EntryDetailModal({
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [isShareCardOpen, setIsShareCardOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen || !entry) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !selectedPhoto && !isShareCardOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, entry, selectedPhoto, isShareCardOpen, onClose]);
+
   if (!isOpen || !entry) return null;
 
   const allAttachments = entry.photos || [];
@@ -79,6 +90,9 @@ export function EntryDetailModal({
       <div className="modal-overlay modal-overlay-top" onClick={onClose}>
         <div
           className={`modal-content notebook-page paper-${pageStyle}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={entry.title || 'Diary entry details'}
           style={{
             maxWidth: '820px',
             width: '96vw',

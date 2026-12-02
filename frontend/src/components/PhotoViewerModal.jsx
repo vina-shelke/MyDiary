@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { AuthImage } from './AuthImage';
 import { useVault } from '../contexts/VaultContext';
@@ -8,6 +8,15 @@ import { IconClose, IconDownload } from './Icons';
 export function PhotoViewerModal({ isOpen, photo, onClose }) {
   const { isUnlocked, decryptAttachment } = useVault();
   const [downloading, setDownloading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !photo) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, photo, onClose]);
 
   if (!isOpen || !photo) return null;
 
@@ -50,6 +59,9 @@ export function PhotoViewerModal({ isOpen, photo, onClose }) {
   return (
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={photo.caption || 'Photo Viewer'}
         style={{
           maxWidth: '90vw',
           maxHeight: '90vh',

@@ -7,7 +7,7 @@ import { AuthImage } from './AuthImage';
 import { AudioRecorder } from './AudioRecorder';
 import { DrawingStudioModal } from './DrawingStudioModal';
 import { WallpaperLayer } from './WallpaperLayer';
-import { getTodayString, formatEntryDate } from '../utils/date';
+import { getTodayString } from '../utils/date';
 import { getDailyPrompt, getRandomPrompt } from '../utils/prompts';
 import { ambientAudio } from '../utils/ambientAudio';
 import {
@@ -49,7 +49,6 @@ import {
   IconShield,
   IconHeadphones,
   IconVolume,
-  IconVolumeOff,
   IconClock,
   IconLink,
   IconLock
@@ -270,16 +269,24 @@ export function EntryEditorModal({
     };
   }, []);
 
-  // Handle ESC key for exiting fullscreen distraction-free mode
+  // Handle ESC key for exiting Focus Mode or closing modal cleanly
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isFullscreen) {
+      if (e.key !== 'Escape') return;
+      if (isFullscreen) {
         setIsFullscreen(false);
+        return;
+      }
+      if (!isAudioOpen && !drawingMode) {
+        if (!isDirty || window.confirm('You have unsaved changes. Discard memory edits?')) {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFullscreen]);
+  }, [isOpen, isFullscreen, isAudioOpen, drawingMode, isDirty, onClose]);
 
   const handleToggleAmbientChannel = (type) => {
     if (type === 'none') {
@@ -294,16 +301,6 @@ export function EntryEditorModal({
   const handleChannelVolumeChange = (type, newVol) => {
     ambientAudio.setChannelVolume(type, newVol / 100);
     setAmbientChannels(ambientAudio.getActiveChannels());
-  };
-
-  const handleAmbientSoundChange = (type) => {
-    if (type === 'none') {
-      ambientAudio.stop();
-      setAmbientChannels([]);
-    } else {
-      ambientAudio.play(type);
-      setAmbientChannels(ambientAudio.getActiveChannels());
-    }
   };
 
   const handleVolumeChange = (newVol) => {
@@ -1717,7 +1714,7 @@ export function EntryEditorModal({
                           }
                         }
                       }}
-                      style={{ width: 'clamp(136px, 34vw, 154px)', minWidth: '136px', padding: '0.2rem 0.6rem', fontSize: '0.76rem', borderRadius: 'var(--radius-pill)' }}
+                      style={{ width: 'clamp(160px, 44vw, 174px)', minWidth: '160px', padding: '0.2rem 0.6rem', fontSize: '0.76rem', borderRadius: 'var(--radius-pill)' }}
                     />
                   </div>
                 </div>

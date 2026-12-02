@@ -48,6 +48,15 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
     }
   }, [isOpen, currentUser?.id, hasPin, hasRegisteredBiometrics, hasRegisteredBiometricsAsync]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleBiometricUnlock = async () => {
@@ -115,6 +124,9 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
       <div
         className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Unlock Private Vault"
         onClick={(e) => e.stopPropagation()}
         style={{
           maxWidth: '460px',

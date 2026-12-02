@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { IconMicrophone, IconPlay, IconPause, IconTrash, IconClose } from './Icons';
+import { IconMicrophone, IconPlay, IconPause, IconClose } from './Icons';
 
 function formatDuration(seconds) {
   const m = Math.floor(seconds / 60);
