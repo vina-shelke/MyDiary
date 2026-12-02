@@ -639,6 +639,13 @@ input:focus, textarea:focus, select:focus {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
+@media (min-width: 768px) {
+  .editor-studio-toolbar,
+  .theme-category-pills {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+  }
+}
 .touch-scroll-x::-webkit-scrollbar {
   height: 4px;
 }
@@ -901,7 +908,7 @@ input:focus, textarea:focus, select:focus {
 /* Sticky Month Headers in Timeline */
 .timeline-month-header {
   position: sticky;
-  top: clamp(64px, 8.5vh, 84px);
+  top: calc(clamp(62px, 8vh, 80px) + env(safe-area-inset-top, 0px));
   z-index: 10;
   padding: 0.75rem 0.5rem 0.5rem 0.5rem;
   margin-bottom: 1.25rem;
@@ -912,6 +919,16 @@ input:focus, textarea:focus, select:focus {
   justify-content: space-between;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+/* Mobile 320px-600px safe overflow & touch polish */
+@media (max-width: 420px) {
+  .modal-content {
+    width: calc(100vw - 1rem) !important;
+  }
+  .notebook-page {
+    min-width: 0;
+  }
 }
 
 /* Gentle Streak Badge */

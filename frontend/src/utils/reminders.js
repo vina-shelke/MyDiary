@@ -1,10 +1,22 @@
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+
 const REMINDER_KEY = 'mydiary_daily_reminder';
+const DAILY_NOTIFICATION_ID = 1001;
 
 export const DEFAULT_REMINDER = {
   enabled: false,
   time: '21:00',
   lastFiredDate: ''
 };
+
+function isNative() {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 export function loadReminderSettings() {
   try {
@@ -32,10 +44,55 @@ export function saveReminderSettings(settings) {
   } catch {
     // Ignore storage quota errors
   }
+
+  // Sync native Android local notification schedule asynchronously
+  syncNativeReminderSchedule(next).catch(() => {});
   return next;
 }
 
+export async function syncNativeReminderSchedule(settings) {
+  if (!isNative()) return;
+  try {
+    await LocalNotifications.cancel({ notifications: [{ id: DAILY_NOTIFICATION_ID }] });
+    if (!settings?.enabled) return;
+
+    const perm = await LocalNotifications.checkPermissions();
+    if (perm.display !== 'granted') return;
+
+    const [hhStr, mmStr] = String(settings.time || '21:00').split(':');
+    const hour = Number(hhStr) || 21;
+    const minute = Number(mmStr) || 0;
+
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: DAILY_NOTIFICATION_ID,
+          title: 'MyDiary Evening Reflection',
+          body: 'Take a quiet moment to capture today’s thoughts and mood.',
+          schedule: {
+            on: { hour, minute },
+            repeats: true,
+            allowWhileIdle: true
+          },
+          smallIcon: 'ic_stat_mydiary',
+          autoCancel: true
+        }
+      ]
+    });
+  } catch (err) {
+    console.warn('Could not schedule native reminder:', err?.message);
+  }
+}
+
 export async function requestNotificationPermission() {
+  if (isNative()) {
+    try {
+      const res = await LocalNotifications.requestPermissions();
+      return res.display === 'granted' ? 'granted' : 'denied';
+    } catch {
+      return 'denied';
+    }
+  }
   if (typeof Notification === 'undefined') {
     return 'unsupported';
   }
@@ -48,6 +105,20 @@ export async function requestNotificationPermission() {
 }
 
 export function showDiaryNotification(title, body) {
+  if (isNative()) {
+    LocalNotifications.schedule({
+      notifications: [
+        {
+          id: Math.floor(Date.now() % 100000) + 2000,
+          title,
+          body,
+          schedule: { at: new Date(Date.now() + 500) },
+          autoCancel: true
+        }
+      ]
+    }).catch(() => {});
+    return true;
+  }
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
     return false;
   }

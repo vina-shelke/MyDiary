@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import { api } from '../services/api';
 import { useAuth } from './AuthContext';
 import {
@@ -12,12 +13,19 @@ import {
   encryptBinary,
   decryptBinary,
   exportVaultKey,
-  importVaultKey,
-  generateMemorablePassphrase
+  importVaultKey
 } from '../crypto/cryptoUtils';
+import {
+  setActiveVaultKey,
+  getActiveVaultKey,
+  clearActiveVaultKey,
+  listEntries as storageListEntries
+} from '../storage/diaryStorageEngine';
+import { isNativePlatform } from '../storage/secureKeyStore';
 import {
   isBiometricsAvailable,
   hasRegisteredBiometrics,
+  hasRegisteredBiometricsAsync,
   registerBiometrics,
   unlockWithBiometrics,
   removeBiometrics
@@ -26,10 +34,11 @@ import {
 const VaultContext = createContext(null);
 
 const AUTOLOCK_STORAGE_KEY = 'mydiary_autolock_minutes';
+const LOCK_ON_BG_KEY = 'mydiary_lock_on_background';
 
 export function VaultProvider({ children }) {
   const { currentUser, isAuthenticated } = useAuth();
-  
+
   // Status: 'loading' | 'uninitialized' | 'locked' | 'unlocked'
   const [vaultStatus, setVaultStatus] = useState('loading');
   const [vaultMetadata, setVaultMetadata] = useState(null);
@@ -39,29 +48,37 @@ export function VaultProvider({ children }) {
       const saved = localStorage.getItem(AUTOLOCK_STORAGE_KEY);
       if (saved !== null) {
         const n = Number(saved);
-        if ([0, 5, 15, 30].includes(n)) return n;
+        if ([0, 1, 5, 15, 30, 60].includes(n)) return n;
       }
-    } catch {}
+    } catch {
+      // ignore
+    }
     return 15;
   });
+  const [lockOnBackground, setLockOnBackgroundState] = useState(() => {
+    try {
+      return localStorage.getItem(LOCK_ON_BG_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
-  // Sensitive CryptoKey stored strictly in memory - NEVER in localStorage/sessionStorage/IndexedDB
+  // Sensitive CryptoKey stored strictly in memory — NEVER written to localStorage/sessionStorage/IndexedDB
   const vaultKeyRef = useRef(null);
   const [hasKey, setHasKey] = useState(false);
-
   const inactivityTimerRef = useRef(null);
-
-  const SESSION_VAULT_KEY = 'mydiary_session_vek';
 
   const lockVault = useCallback(() => {
     vaultKeyRef.current = null;
+    clearActiveVaultKey();
     setHasKey(false);
     try {
-      sessionStorage.removeItem(SESSION_VAULT_KEY);
+      sessionStorage.removeItem('mydiary_session_vek');
     } catch {
-      // Ignore sessionStorage exceptions
+      // ignore
     }
     setVaultStatus(prev => (prev === 'uninitialized' ? 'uninitialized' : 'locked'));
+    window.dispatchEvent(new CustomEvent('mydiary:locked'));
   }, []);
 
   const resetInactivityTimer = useCallback(() => {
@@ -77,11 +94,23 @@ export function VaultProvider({ children }) {
   }, [lockVault, autoLockMinutes]);
 
   const setAutoLockMinutes = useCallback((mins) => {
-    const val = [0, 5, 15, 30].includes(Number(mins)) ? Number(mins) : 15;
+    const val = [0, 1, 5, 15, 30, 60].includes(Number(mins)) ? Number(mins) : 15;
     setAutoLockMinutesState(val);
     try {
       localStorage.setItem(AUTOLOCK_STORAGE_KEY, String(val));
-    } catch {}
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setLockOnBackground = useCallback((enabled) => {
+    const next = Boolean(enabled);
+    setLockOnBackgroundState(next);
+    try {
+      localStorage.setItem(LOCK_ON_BG_KEY, String(next));
+    } catch {
+      // ignore
+    }
   }, []);
 
   useEffect(() => {
@@ -101,8 +130,6 @@ export function VaultProvider({ children }) {
     window.addEventListener('touchstart', handleActivity);
     window.addEventListener('click', handleActivity);
 
-    // Note: session key stays in sessionStorage across page refreshes within the tab,
-    // but is destroyed by the browser when the tab/window is closed.
     return () => {
       window.removeEventListener('mousemove', handleActivity);
       window.removeEventListener('keydown', handleActivity);
@@ -114,16 +141,42 @@ export function VaultProvider({ children }) {
     };
   }, [resetInactivityTimer]);
 
-  // Fetch vault metadata on auth state changes and restore session if available
+  // Optional auto-lock when app moves to background on Android
+  useEffect(() => {
+    if (!lockOnBackground || !isNativePlatform()) return;
+    let listenerHandle = null;
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive && vaultKeyRef.current) {
+        lockVault();
+      }
+    }).then(handle => {
+      listenerHandle = handle;
+    }).catch(() => {});
+
+    return () => {
+      if (listenerHandle) {
+        listenerHandle.remove().catch(() => {});
+      }
+    };
+  }, [lockOnBackground, lockVault]);
+
+  const adoptUnlockedKey = useCallback((key) => {
+    vaultKeyRef.current = key;
+    setActiveVaultKey(key);
+    setVaultStatus('unlocked');
+    setHasKey(true);
+    setError(null);
+    resetInactivityTimer();
+  }, [resetInactivityTimer]);
+
+  // Fetch vault metadata on auth state changes
   const checkVault = useCallback(async () => {
     if (!isAuthenticated) {
       vaultKeyRef.current = null;
+      clearActiveVaultKey();
       setVaultMetadata(null);
       setVaultStatus('locked');
       setHasKey(false);
-      try {
-        sessionStorage.removeItem(SESSION_VAULT_KEY);
-      } catch {}
       return;
     }
 
@@ -134,35 +187,24 @@ export function VaultProvider({ children }) {
 
       if (!data.hasVault) {
         vaultKeyRef.current = null;
+        clearActiveVaultKey();
         setHasKey(false);
         setVaultStatus('uninitialized');
         return;
       }
 
-      // 1. If key is already in memory, remain unlocked
-      if (vaultKeyRef.current) {
+      // 1. If key is already in memory (e.g. just signed in/registered)
+      const memKey = vaultKeyRef.current || getActiveVaultKey();
+      if (memKey) {
+        vaultKeyRef.current = memKey;
+        setActiveVaultKey(memKey);
         setVaultStatus('unlocked');
         setHasKey(true);
+        resetInactivityTimer();
         return;
       }
 
-      // 2. Check tab sessionStorage for active session key (enables transparent page refreshes)
-      const savedSessionKey = sessionStorage.getItem(SESSION_VAULT_KEY);
-      if (savedSessionKey) {
-        try {
-          const imported = await importVaultKey(savedSessionKey);
-          vaultKeyRef.current = imported;
-          setVaultStatus('unlocked');
-          setHasKey(true);
-          resetInactivityTimer();
-          return;
-        } catch (e) {
-          console.warn('Could not restore session vault key from storage:', e);
-          sessionStorage.removeItem(SESSION_VAULT_KEY);
-        }
-      }
-
-      // Vault exists on server but not yet unlocked in this session
+      // 2. Vault exists on device, waiting for PIN / Biometric / Passphrase unlock
       setVaultStatus('locked');
       setHasKey(false);
     } catch (err) {
@@ -176,23 +218,25 @@ export function VaultProvider({ children }) {
     checkVault();
   }, [checkVault, currentUser]);
 
-  // Automatic Vault Initialization (called transparently during registration or on first login)
+  // Automatic Vault Initialization
   const autoInitializeVault = async (password) => {
+    const existingMeta = await api.getVault();
+    const memKey = vaultKeyRef.current || getActiveVaultKey();
+    if (existingMeta?.hasVault && memKey) {
+      setVaultMetadata(existingMeta);
+      adoptUnlockedKey(memKey);
+      return existingMeta;
+    }
+
     if (!password || password.length < 6) {
       throw new Error('Valid credentials are required to initialize private encryption.');
     }
 
-    // 1. Generate fresh 256-bit AES-GCM Vault Encryption Key (VEK)
     const newVaultKey = await generateVaultKey();
-
-    // 2. Derive Key-Encryption Key (KEK) using PBKDF2-HMAC-SHA256 with 600,000 iterations
     const salt = generateSalt(32);
     const kek = await deriveKeyFromPassphrase(password, salt, 600000);
-
-    // 3. Wrap VEK with KEK
     const { encryptedVaultKey, nonce: keyNonce } = await wrapVaultKey(newVaultKey, kek);
 
-    // 4. Send encrypted wrapped key + salt + KDF metadata to server
     const payload = {
       encryptedVaultKey,
       keyNonce,
@@ -203,26 +247,21 @@ export function VaultProvider({ children }) {
     };
 
     const res = await api.setupVault(payload);
-
-    // 5. Store VEK in memory & sessionStorage for active tab
-    vaultKeyRef.current = newVaultKey;
-    try {
-      const exported = await exportVaultKey(newVaultKey);
-      sessionStorage.setItem(SESSION_VAULT_KEY, exported);
-    } catch (e) {
-      console.warn('Failed to save session key', e);
-    }
-
     setVaultMetadata(res);
-    setVaultStatus('unlocked');
-    setHasKey(true);
-    resetInactivityTimer();
-
+    adoptUnlockedKey(newVaultKey);
     return res;
   };
 
-  // Automatic Vault Unlocking (called transparently during login)
+  // Automatic Vault Unlocking
   const autoUnlockVault = async (password) => {
+    const memKey = getActiveVaultKey();
+    if (memKey) {
+      const meta = await api.getVault();
+      setVaultMetadata(meta);
+      adoptUnlockedKey(memKey);
+      return true;
+    }
+
     if (!password) {
       throw new Error('Password required to unlock private vault.');
     }
@@ -234,7 +273,6 @@ export function VaultProvider({ children }) {
     }
 
     if (!meta.hasVault) {
-      // Existing user account created before automatic vaulting -> automatically initialize!
       return await autoInitializeVault(password);
     }
 
@@ -251,61 +289,108 @@ export function VaultProvider({ children }) {
         kek
       );
 
-      vaultKeyRef.current = unwrappedKey;
-      try {
-        const exported = await exportVaultKey(unwrappedKey);
-        sessionStorage.setItem(SESSION_VAULT_KEY, exported);
-      } catch (e) {
-        console.warn('Failed to save session key', e);
-      }
-
-      setVaultStatus('unlocked');
-      setHasKey(true);
-      resetInactivityTimer();
+      adoptUnlockedKey(unwrappedKey);
       return true;
     } catch {
-      throw new Error('Could not unlock private vault. Please verify your password.');
+      throw new Error('Could not unlock private vault. Please verify your passphrase.');
     }
   };
 
-  // Setup a new vault with a recovery passphrase (kept for emergency recovery cards)
   const setupVault = async (passphrase) => {
     return await autoInitializeVault(passphrase);
   };
 
-  // Unlock existing vault with recovery passphrase
   const unlockVault = async (passphrase) => {
     return await autoUnlockVault(passphrase);
   };
 
-  // Biometric Quick Unlock (Touch ID / Face ID)
-  const unlockWithBiometric = async (userId) => {
-    const rawKeyHex = await unlockWithBiometrics(userId || currentUser?.id);
-    const unwrappedKey = await importVaultKey(rawKeyHex);
-    vaultKeyRef.current = unwrappedKey;
-    try {
-      const exported = await exportVaultKey(unwrappedKey);
-      sessionStorage.setItem(SESSION_VAULT_KEY, exported);
-    } catch (e) {
-      console.warn('Failed to save session key', e);
+  // Quick PIN setup / unlock / disable
+  const setupPin = async (pin) => {
+    if (!vaultKeyRef.current) {
+      throw new Error('Unlock your diary first before setting a Quick PIN.');
     }
-    setVaultStatus('unlocked');
-    setHasKey(true);
-    resetInactivityTimer();
+    await api.setupQuickPin(pin, vaultKeyRef.current);
+    const updatedMeta = await api.getVault();
+    setVaultMetadata(updatedMeta);
+    return true;
+  };
+
+  const removePin = async () => {
+    await api.disableQuickPin();
+    const updatedMeta = await api.getVault();
+    setVaultMetadata(updatedMeta);
+  };
+
+  const unlockWithPin = async (pin) => {
+    const vek = await api.unlockWithQuickPin(pin);
+    adoptUnlockedKey(vek);
+    return true;
+  };
+
+  // Emergency Recovery Key unlock (with optional passphrase reset)
+  const unlockWithRecoveryKey = async (rawBase64Key, newPassphrase = '') => {
+    const cleanKey = String(rawBase64Key || '').trim();
+    if (!cleanKey) {
+      throw new Error('Please enter your 256-bit Base64 Recovery Key.');
+    }
+
+    let importedKey;
+    try {
+      importedKey = await importVaultKey(cleanKey);
+    } catch {
+      throw new Error('Invalid Recovery Key format. Please check your Recovery Sheet.');
+    }
+
+    // Verify imported key actually decrypts an existing encrypted entry (if any exist)
+    const entries = await storageListEntries({});
+    const encryptedEntry = entries.find(e => e.isEncrypted && e.encryptedData && e.nonce);
+    if (encryptedEntry) {
+      try {
+        await decryptData(importedKey, encryptedEntry.nonce, encryptedEntry.encryptedData);
+      } catch {
+        throw new Error('This Recovery Key does not match your encrypted diary entries.');
+      }
+    }
+
+    // If user also provided a new passphrase, rewrap the vault metadata cleanly
+    if (newPassphrase && newPassphrase.trim().length >= 6) {
+      const newSalt = generateSalt(32);
+      const newKek = await deriveKeyFromPassphrase(newPassphrase.trim(), newSalt, 600000);
+      const { encryptedVaultKey, nonce: keyNonce } = await wrapVaultKey(importedKey, newKek);
+      const res = await api.rewrapVault({
+        encryptedVaultKey,
+        keyNonce,
+        kdfSalt: newSalt,
+        kdfIterations: 600000,
+        kdfAlgorithm: 'PBKDF2-HMAC-SHA256',
+        vaultVersion: 1
+      });
+      setVaultMetadata(res);
+    }
+
+    adoptUnlockedKey(importedKey);
+    return true;
+  };
+
+  // Biometric Quick Unlock (Android Keystore BiometricPrompt / WebAuthn)
+  const unlockWithBiometric = async (userId) => {
+    const rawKeyBase64 = await unlockWithBiometrics(userId || currentUser?.id);
+    const unwrappedKey = await importVaultKey(rawKeyBase64);
+    adoptUnlockedKey(unwrappedKey);
     return true;
   };
 
   const enableBiometricUnlock = async (userId) => {
     if (!vaultKeyRef.current) throw new Error('Vault must be unlocked first.');
-    const rawKeyHex = await exportVaultKey(vaultKeyRef.current);
-    return await registerBiometrics(userId || currentUser?.id, rawKeyHex);
+    const rawKeyBase64 = await exportVaultKey(vaultKeyRef.current);
+    return await registerBiometrics(userId || currentUser?.id, rawKeyBase64);
   };
 
   const disableBiometricUnlock = (userId) => {
     removeBiometrics(userId || currentUser?.id);
   };
 
-  // Rewrap vault key with a new recovery passphrase
+  // Rewrap vault key with a new passphrase
   const rewrapVault = async (oldPassphrase, newPassphrase) => {
     if (!newPassphrase || newPassphrase.length < 8) {
       throw new Error('New passphrase must be at least 8 characters long');
@@ -313,7 +398,6 @@ export function VaultProvider({ children }) {
 
     let activeKey = vaultKeyRef.current;
     if (!activeKey) {
-      // Try unlocking first with oldPassphrase
       const kek = await deriveKeyFromPassphrase(
         oldPassphrase,
         vaultMetadata.kdfSalt,
@@ -326,25 +410,19 @@ export function VaultProvider({ children }) {
       );
     }
 
-    // Wrap the active key with new passphrase
     const newSalt = generateSalt(32);
     const newKek = await deriveKeyFromPassphrase(newPassphrase, newSalt, 600000);
     const { encryptedVaultKey, nonce: keyNonce } = await wrapVaultKey(activeKey, newKek);
 
-    const payload = {
+    const res = await api.rewrapVault({
       encryptedVaultKey,
       keyNonce,
       kdfSalt: newSalt,
       kdfIterations: 600000,
       kdfAlgorithm: 'PBKDF2-HMAC-SHA256'
-    };
-
-    const res = await api.rewrapVault(payload);
-    vaultKeyRef.current = activeKey;
+    });
     setVaultMetadata(res);
-    setVaultStatus('unlocked');
-    setHasKey(true);
-    resetInactivityTimer();
+    adoptUnlockedKey(activeKey);
     return res;
   };
 
@@ -354,7 +432,6 @@ export function VaultProvider({ children }) {
       throw new Error('Vault is locked. Cannot encrypt entry.');
     }
 
-    // Pack title, content, mood, tags, isFavorite, sealedUntil, waxSeal & rich metadata into payload
     const payload = {
       title: entryData.title || '',
       content: entryData.content || '',
@@ -381,7 +458,6 @@ export function VaultProvider({ children }) {
 
   // Cryptographic Helper: Decrypt Diary Entry
   const decryptEntryData = useCallback(async (entry) => {
-    // If not encrypted, return as-is
     if (!entry.isEncrypted || !entry.encryptedData) {
       return {
         ...entry,
@@ -427,12 +503,7 @@ export function VaultProvider({ children }) {
     }
   }, []);
 
-  // Cryptographic Helper: Encrypt Photo file
-  const encryptPhoto = async (file) => {
-    return encryptAttachment(file, file.name, file.type || 'image/jpeg');
-  };
-
-  // General Cryptographic Helper: Encrypt any attachment (photo, audio, drawing, diagram)
+  // General Cryptographic Helper: Encrypt any attachment AND its metadata
   const encryptAttachment = async (fileOrBlob, filename = 'attachment.bin', mimeType = 'application/octet-stream', customMetadata = {}) => {
     if (!vaultKeyRef.current) {
       throw new Error('Vault is locked. Cannot encrypt attachment.');
@@ -442,21 +513,31 @@ export function VaultProvider({ children }) {
     const { ciphertext, nonce, encryptionVersion } = await encryptBinary(vaultKeyRef.current, arrayBuffer);
     const encryptedBlob = new Blob([ciphertext], { type: 'application/octet-stream' });
 
+    const metaObj = {
+      originalFilename: filename,
+      mimeType: mimeType || fileOrBlob.type || 'application/octet-stream',
+      ...customMetadata
+    };
+    const encMeta = await encryptData(vaultKeyRef.current, metaObj);
+
     return {
       encryptedBlob,
       nonce,
       encryptionVersion,
-      mimeType: mimeType || fileOrBlob.type || 'application/octet-stream',
+      mimeType: metaObj.mimeType,
       originalFilename: filename,
       encryptedMetadata: JSON.stringify({
-        originalFilename: filename,
-        mimeType: mimeType || fileOrBlob.type,
-        ...customMetadata
+        encryptedData: encMeta.encryptedData,
+        nonce: encMeta.nonce,
+        encryptionVersion: 1
       })
     };
   };
 
-  // Cryptographic Helper: Decrypt Photo binary
+  const encryptPhoto = async (file) => {
+    return encryptAttachment(file, file.name, file.type || 'image/jpeg');
+  };
+
   const decryptPhoto = useCallback(async (arrayBuffer, nonce, mimeType = 'image/jpeg') => {
     if (!vaultKeyRef.current) {
       throw new Error('Vault is locked. Cannot decrypt photo.');
@@ -524,12 +605,20 @@ export function VaultProvider({ children }) {
     error,
     autoLockMinutes,
     setAutoLockMinutes,
+    lockOnBackground,
+    setLockOnBackground,
     exportActiveVaultKeyForRecovery,
     isUnlocked: vaultStatus === 'unlocked' && hasKey,
+    hasPin: Boolean(vaultMetadata?.hasPin),
+    pinLength: vaultMetadata?.pinLength || null,
     autoInitializeVault,
     autoUnlockVault,
     setupVault,
     unlockVault,
+    unlockWithPin,
+    setupPin,
+    removePin,
+    unlockWithRecoveryKey,
     lockVault,
     rewrapVault,
     checkVault,
@@ -544,7 +633,8 @@ export function VaultProvider({ children }) {
     enableBiometricUnlock,
     disableBiometricUnlock,
     isBiometricsAvailable,
-    hasRegisteredBiometrics
+    hasRegisteredBiometrics,
+    hasRegisteredBiometricsAsync
   };
 
   return (

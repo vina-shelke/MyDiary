@@ -19,6 +19,9 @@ export function JournalInsightsModal({ isOpen, onClose, entries = [], onSelectEn
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1120 }}>
       <div
         className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Journal Insights"
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '860px',

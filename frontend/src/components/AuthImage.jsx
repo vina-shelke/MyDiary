@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAuthToken } from '../services/api';
+import { api, getAuthToken } from '../services/api';
 import { useVault } from '../contexts/VaultContext';
 import { IconLock } from './Icons';
 
@@ -16,16 +16,30 @@ export function clearAuthImageCache() {
   blobCache.clear();
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('mydiary:locked', () => {
+    clearAuthImageCache();
+  });
+}
+
 export function AuthImage({
-  src,
+  photo = null,
+  src: propSrc,
   alt = "",
   className = "",
   style = {},
   onClick,
-  isEncrypted = false,
-  nonce = null,
-  mimeType = 'image/jpeg'
+  isEncrypted: propIsEncrypted = false,
+  nonce: propNonce = null,
+  mimeType: propMimeType = 'image/jpeg',
+  encryptedMetadata: propEncryptedMetadata = null
 }) {
+  const src = propSrc || photo?.blobUrl || photo?.url || '';
+  const isEncrypted = propIsEncrypted || Boolean(photo?.isEncrypted);
+  const nonce = propNonce || photo?.nonce || null;
+  const mimeType = propMimeType || photo?.mimeType || 'image/jpeg';
+  const encryptedMetadata = propEncryptedMetadata || photo?.encryptedMetadata || null;
+
   const { isUnlocked, decryptPhoto } = useVault();
   const cacheKey = `${src}_${isEncrypted ? nonce : 'plain'}`;
   const [blobUrl, setBlobUrl] = useState(() => blobCache.get(cacheKey) || null);
@@ -50,6 +64,7 @@ export function AuthImage({
 
     // If encrypted but vault is locked, wait for unlock
     if (isEncrypted && !isUnlocked) {
+      setBlobUrl(null);
       setLoading(false);
       return;
     }
@@ -58,20 +73,38 @@ export function AuthImage({
     setLoading(true);
     setError(false);
 
-    const token = getAuthToken();
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-    fetch(src, { headers })
-      .then(async res => {
-        if (!res.ok) throw new Error('Image load failed');
-
-        if (isEncrypted && nonce) {
-          const buffer = await res.arrayBuffer();
-          return await decryptPhoto(buffer, nonce, mimeType);
-        } else {
-          return await res.blob();
+    async function load() {
+      let resolvedMime = mimeType || 'image/jpeg';
+      if (encryptedMetadata) {
+        try {
+          const meta = await api.resolveAttachmentMetadata({ encryptedMetadata });
+          if (meta?.mimeType) resolvedMime = meta.mimeType;
+        } catch {
+          // fallback to provided mimeType
         }
-      })
+      }
+
+      if (src.startsWith('local://') || src.startsWith('/api/photos/')) {
+        const buffer = await api.loadAttachmentBytes(src);
+        if (isEncrypted && nonce) {
+          return await decryptPhoto(buffer, nonce, resolvedMime);
+        }
+        return new Blob([buffer], { type: resolvedMime });
+      }
+
+      const token = getAuthToken();
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(src, { headers });
+      if (!res.ok) throw new Error('Image load failed');
+
+      if (isEncrypted && nonce) {
+        const buffer = await res.arrayBuffer();
+        return await decryptPhoto(buffer, nonce, resolvedMime);
+      }
+      return await res.blob();
+    }
+
+    load()
       .then(blob => {
         if (isMounted) {
           const url = URL.createObjectURL(blob);
@@ -91,7 +124,7 @@ export function AuthImage({
     return () => {
       isMounted = false;
     };
-  }, [src, cacheKey, isEncrypted, nonce, mimeType, isUnlocked, decryptPhoto]);
+  }, [src, cacheKey, isEncrypted, nonce, mimeType, encryptedMetadata, isUnlocked, decryptPhoto]);
 
   // If encrypted and vault is locked
   if (isEncrypted && !isUnlocked) {

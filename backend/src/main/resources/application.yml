@@ -24,8 +24,8 @@ spring:
 
 app:
   jwt:
-    # 256-bit secret key for HMAC-SHA256
-    secret: ${JWT_SECRET:mydiarySecretKeyForPersonalJournalAppPreservingMemories2026SecureKey}
+    # 256-bit secret key for HMAC-SHA256 (must be provided via JWT_SECRET env var, >= 32 bytes)
+    secret: ${JWT_SECRET}
     expiration-ms: 604800000 # 7 days
   storage:
     upload-dir: ${STORAGE_UPLOAD_DIR:./uploads/photos}

@@ -335,6 +335,7 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                       isEncrypted={photo.isEncrypted}
                       nonce={photo.nonce}
                       mimeType={photo.mimeType}
+                      encryptedMetadata={photo.encryptedMetadata}
                       style={{
                         width: '56px',
                         height: '56px',

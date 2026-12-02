@@ -1,9 +1,30 @@
 /**
- * Biometric Quick-Unlock (WebAuthn / Touch ID / Face ID / Windows Hello)
- * Allows zero-knowledge quick unlock using platform authenticators.
+ * Biometric Quick-Unlock
+ *
+ * - On Android (Capacitor Native): uses Android Keystore + androidx.biometric.BiometricPrompt
+ *   via SecureVaultPlugin. The raw VEK is sealed inside Android Keystore hardware-backed
+ *   AES-256-GCM encryption and NEVER touches localStorage or plaintext files.
+ * - On Web Browser: uses WebAuthn (Touch ID / Face ID / Windows Hello).
  */
 
+import {
+  isNativePlatform,
+  checkNativeBiometrics,
+  hasNativeKeystoreSecret,
+  sealBiometricSecret,
+  unsealBiometricSecret,
+  deleteNativeSecret
+} from '../storage/secureKeyStore';
+
+function getBioAlias(userId) {
+  return `mydiary_vek_${String(userId || 'local').replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
 export async function isBiometricsAvailable() {
+  if (isNativePlatform()) {
+    const res = await checkNativeBiometrics();
+    return Boolean(res?.available);
+  }
   if (typeof window === 'undefined') return false;
   if (!window.PublicKeyCredential) return false;
   try {
@@ -19,38 +40,79 @@ export async function isBiometricsAvailable() {
 export function hasRegisteredBiometrics(userId) {
   if (!userId) return false;
   try {
+    if (isNativePlatform()) {
+      // Synchronous flag only indicates preference; actual secret lives inside Android Keystore
+      return localStorage.getItem(`mydiary_native_bio_${userId}`) === 'true';
+    }
     return !!localStorage.getItem(`mydiary_bio_key_${userId}`);
-  } catch (e) {
+  } catch {
     return false;
   }
 }
 
+export async function hasRegisteredBiometricsAsync(userId) {
+  if (!userId) return false;
+  if (isNativePlatform()) {
+    const exists = await hasNativeKeystoreSecret(getBioAlias(userId));
+    try {
+      if (exists) {
+        localStorage.setItem(`mydiary_native_bio_${userId}`, 'true');
+      } else {
+        localStorage.removeItem(`mydiary_native_bio_${userId}`);
+      }
+    } catch {
+      // ignore
+    }
+    return exists;
+  }
+  return hasRegisteredBiometrics(userId);
+}
+
 export function removeBiometrics(userId) {
   if (!userId) return;
+  if (isNativePlatform()) {
+    deleteNativeSecret(getBioAlias(userId)).catch(() => {});
+  }
   try {
+    localStorage.removeItem(`mydiary_native_bio_${userId}`);
     localStorage.removeItem(`mydiary_bio_key_${userId}`);
     localStorage.removeItem(`mydiary_bio_cred_${userId}`);
-  } catch (e) {
+  } catch {
     // ignore
   }
 }
 
 /**
- * Registers WebAuthn credential and stores client-side protected key
+ * Registers biometric credential / Android Keystore sealed VEK
  */
-export async function registerBiometrics(userId, rawMasterKeyHex) {
-  if (!userId || !rawMasterKeyHex) {
+export async function registerBiometrics(userId, rawMasterKeyBase64) {
+  if (!userId || !rawMasterKeyBase64) {
     throw new Error('User ID and master key are required.');
   }
 
   const available = await isBiometricsAvailable();
   if (!available) {
-    throw new Error('Biometric authentication is not supported on this device.');
+    throw new Error('Biometric authentication is not supported or enrolled on this device.');
   }
 
+  // Android Native: seal inside hardware-backed Android Keystore gated by BiometricPrompt
+  if (isNativePlatform()) {
+    await sealBiometricSecret(
+      getBioAlias(userId),
+      rawMasterKeyBase64,
+      'Enable Fingerprint / Biometric Unlock'
+    );
+    try {
+      localStorage.setItem(`mydiary_native_bio_${userId}`, 'true');
+    } catch {
+      // ignore
+    }
+    return true;
+  }
+
+  // WebAuthn Browser Fallback
   const challenge = new Uint8Array(32);
   window.crypto.getRandomValues(challenge);
-
   const userIdBytes = new TextEncoder().encode(String(userId));
 
   const createOptions = {
@@ -66,8 +128,8 @@ export async function registerBiometrics(userId, rawMasterKeyHex) {
         displayName: 'MyDiary Keeper'
       },
       pubKeyCredParams: [
-        { type: 'public-key', alg: -7 }, // ES256
-        { type: 'public-key', alg: -257 } // RS256
+        { type: 'public-key', alg: -7 },
+        { type: 'public-key', alg: -257 }
       ],
       authenticatorSelection: {
         authenticatorAttachment: 'platform',
@@ -84,7 +146,6 @@ export async function registerBiometrics(userId, rawMasterKeyHex) {
     throw new Error('Biometric setup was cancelled.');
   }
 
-  // Derive a wrapping key using the credential ID & challenge
   const credIdBase64 = btoa(String.fromCharCode(...new Uint8Array(credential.rawId)));
   const salt = window.crypto.getRandomValues(new Uint8Array(16));
   const enc = new TextEncoder();
@@ -113,10 +174,9 @@ export async function registerBiometrics(userId, rawMasterKeyHex) {
   const encryptedKey = await window.crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     wrappingKey,
-    enc.encode(rawMasterKeyHex)
+    enc.encode(rawMasterKeyBase64)
   );
 
-  // Store wrapped record
   const bioRecord = {
     credId: credIdBase64,
     salt: Array.from(salt),
@@ -129,10 +189,14 @@ export async function registerBiometrics(userId, rawMasterKeyHex) {
 }
 
 /**
- * Prompts user for biometric verification and unpacks master key
+ * Prompts user for biometric verification and returns unwrapped master key (Base64)
  */
 export async function unlockWithBiometrics(userId) {
   if (!userId) throw new Error('User not identified.');
+
+  if (isNativePlatform()) {
+    return await unsealBiometricSecret(getBioAlias(userId), 'Unlock MyDiary');
+  }
 
   const stored = localStorage.getItem(`mydiary_bio_key_${userId}`);
   if (!stored) {
@@ -164,7 +228,6 @@ export async function unlockWithBiometrics(userId) {
     throw new Error('Biometric verification cancelled.');
   }
 
-  // Decrypt master key
   const enc = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.importKey(
     'raw',

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { api } from '../services/api';
 import { AuthImage } from './AuthImage';
 import { useVault } from '../contexts/VaultContext';
+import { exportOrShareFile } from '../utils/nativeShare';
 import { IconClose, IconDownload } from './Icons';
 
 export function PhotoViewerModal({ isOpen, photo, onClose }) {
@@ -12,30 +14,34 @@ export function PhotoViewerModal({ isOpen, photo, onClose }) {
   const handleDownload = async () => {
     try {
       setDownloading(true);
-      const token = localStorage.getItem('mydiary_token');
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await fetch(photo.url, { headers });
-      if (!res.ok) throw new Error('Download request failed');
+      const meta = await api.resolveAttachmentMetadata(photo);
+      const mimeType = meta?.mimeType || photo.mimeType || 'image/jpeg';
 
-      let blob;
-      if (photo.isEncrypted && isUnlocked) {
-        const buffer = await res.arrayBuffer();
-        blob = await decryptAttachment(buffer, photo.nonce, photo.mimeType || 'image/jpeg');
+      let buffer;
+      if (photo.url?.startsWith('local://') || photo.url?.startsWith('/api/photos/') || photo.storageKey) {
+        buffer = await api.loadAttachmentBytes(photo);
       } else {
-        blob = await res.blob();
+        const token = localStorage.getItem('mydiary_token');
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await fetch(photo.url, { headers });
+        if (!res.ok) throw new Error('Download request failed');
+        buffer = await res.arrayBuffer();
       }
 
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      const extension = photo.mimeType === 'image/png' ? '.png' : photo.mimeType === 'image/webp' ? '.webp' : '.jpg';
-      a.download = (photo.caption ? photo.caption.slice(0, 30).replace(/[^a-zA-Z0-9_-]/g, '_') : 'mydiary_photo') + extension;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(objectUrl);
+      const blob = (photo.isEncrypted && isUnlocked)
+        ? await decryptAttachment(buffer, photo.nonce, mimeType)
+        : new Blob([buffer], { type: mimeType });
+
+      const extension = mimeType === 'image/png' ? '.png' : mimeType === 'image/webp' ? '.webp' : '.jpg';
+      const baseName = (meta?.caption || photo.caption || 'mydiary_photo').slice(0, 30).replace(/[^a-zA-Z0-9_-]/g, '_');
+      await exportOrShareFile({
+        filename: `${baseName}${extension}`,
+        blob,
+        mimeType,
+        title: 'MyDiary Photo'
+      });
     } catch (err) {
-      alert('Could not download image: ' + err.message);
+      alert('Could not export image: ' + err.message);
     } finally {
       setDownloading(false);
     }
@@ -77,9 +83,9 @@ export function PhotoViewerModal({ isOpen, photo, onClose }) {
               gap: '0.35rem',
               fontSize: '0.8rem'
             }}
-            title="Download decrypted file"
+            title="Download or share decrypted file"
           >
-            <IconDownload size={16} /> {downloading ? 'Decrypting...' : 'Download'}
+            <IconDownload size={16} /> {downloading ? 'Decrypting...' : 'Save / Share'}
           </button>
 
           <button
@@ -103,6 +109,7 @@ export function PhotoViewerModal({ isOpen, photo, onClose }) {
           isEncrypted={photo.isEncrypted}
           nonce={photo.nonce}
           mimeType={photo.mimeType}
+          encryptedMetadata={photo.encryptedMetadata}
           style={{
             maxWidth: '100%',
             maxHeight: '80vh',

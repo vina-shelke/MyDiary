@@ -455,6 +455,7 @@ export function EntryEditorModal({
   const handleAddTag = (e) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
+      e.stopPropagation();
       const clean = tagInput.trim().replace(/^#/, '');
       if (clean && !tags.includes(clean)) {
         setTags([...tags, clean]);
@@ -1086,9 +1087,9 @@ export function EntryEditorModal({
             </div>
           )}
 
-          {/* Memory Studio Quick Toolbar (Touch scrollable) */}
+          {/* Memory Studio Quick Toolbar (Touch scrollable on mobile, wraps cleanly on tablet/desktop) */}
           <div
-            className="touch-scroll-x"
+            className="touch-scroll-x editor-studio-toolbar"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -1526,7 +1527,14 @@ export function EntryEditorModal({
           )}
 
           {/* Scrollable Form Body */}
-          <form onSubmit={handleSubmit} style={{
+          <form
+            onSubmit={(e) => e.preventDefault()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.target?.tagName === 'INPUT' && e.target?.type !== 'submit') {
+                e.preventDefault();
+              }
+            }}
+            style={{
             display: 'flex',
             flexDirection: 'column',
             flex: 1,
@@ -1694,19 +1702,22 @@ export function EntryEditorModal({
                       value={customMoodLabel}
                       onChange={e => setCustomMoodLabel(e.target.value)}
                       onKeyDown={e => {
-                        if (e.key === 'Enter' && customMoodLabel.trim()) {
+                        if (e.key === 'Enter') {
                           e.preventDefault();
-                          const next = saveCustomMood(currentUser?.id || null, { label: customMoodLabel.trim() });
-                          setCustomMoods(next);
-                          const created = next[next.length - 1];
-                          if (created) {
-                            setMood(created.id);
-                            setIsDirty(true);
+                          e.stopPropagation();
+                          if (customMoodLabel.trim()) {
+                            const next = saveCustomMood(currentUser?.id || null, { label: customMoodLabel.trim() });
+                            setCustomMoods(next);
+                            const created = next[next.length - 1];
+                            if (created) {
+                              setMood(created.id);
+                              setIsDirty(true);
+                            }
+                            setCustomMoodLabel('');
                           }
-                          setCustomMoodLabel('');
                         }
                       }}
-                      style={{ width: '98px', padding: '0.18rem 0.45rem', fontSize: '0.74rem', borderRadius: 'var(--radius-pill)' }}
+                      style={{ width: 'clamp(136px, 34vw, 154px)', minWidth: '136px', padding: '0.2rem 0.6rem', fontSize: '0.76rem', borderRadius: 'var(--radius-pill)' }}
                     />
                   </div>
                 </div>
@@ -2372,6 +2383,7 @@ export function EntryEditorModal({
                             isEncrypted={att.isEncrypted}
                             nonce={att.nonce}
                             mimeType={att.mimeType}
+                            encryptedMetadata={att.encryptedMetadata}
                             style={{ width: '100%', height: '110px', objectFit: 'cover', borderRadius: 'var(--radius-sm)' }}
                           />
                         )}
@@ -2507,7 +2519,8 @@ export function EntryEditorModal({
                 Cancel
               </button>
               <button
-                type="submit"
+                type="button"
+                onClick={handleSubmit}
                 disabled={saveStatus === 'saving'}
                 className="btn-primary"
                 style={{ padding: '0.65rem 1.6rem' }}

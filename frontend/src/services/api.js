@@ -1,4 +1,19 @@
-const API_BASE = '/api';
+/**
+ * MyDiary Offline-First Local API Facade
+ *
+ * Preserves the exact interface expected by React contexts & components while
+ * routing all operations through the encrypted file-based storage engine
+ * (`diaryStorageEngine.js`) — NO backend, NO SQL, NO IndexedDB.
+ */
+
+import {
+  generateVaultKey,
+  deriveKeyFromPassphrase,
+  generateSalt,
+  wrapVaultKey
+} from '../crypto/cryptoUtils.js';
+import { localFileStore } from '../storage/localFileStore.js';
+import * as storage from '../storage/diaryStorageEngine.js';
 
 export class ApiError extends Error {
   constructor(message, status = 500, details = null) {
@@ -10,154 +25,202 @@ export class ApiError extends Error {
 }
 
 export function getAuthToken() {
-  return localStorage.getItem('mydiary_token');
+  try {
+    return localStorage.getItem('mydiary_token');
+  } catch {
+    return null;
+  }
 }
 
 export function setAuthToken(token) {
-  if (token) {
-    localStorage.setItem('mydiary_token', token);
-  } else {
-    localStorage.removeItem('mydiary_token');
-  }
-}
-
-async function request(endpoint, options = {}) {
-  const url = `${API_BASE}${endpoint}`;
-  const headers = new Headers(options.headers || {});
-
-  const token = getAuthToken();
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-
-  // Do not set Content-Type if uploading FormData (browser sets boundary automatically)
-  if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
   try {
-    const response = await fetch(url, { ...options, headers });
-
-    if (response.status === 204) {
-      return null;
+    if (token) {
+      localStorage.setItem('mydiary_token', token);
+    } else {
+      localStorage.removeItem('mydiary_token');
     }
-
-    if (!response.ok) {
-      let errorMessage = `Request failed (${response.status})`;
-      let errorDetails = null;
-
-      try {
-        const errJson = await response.json();
-        errorMessage = errJson.message || errorMessage;
-        errorDetails = errJson.validationErrors || null;
-      } catch {
-        // Fallback to status text
-        errorMessage = response.statusText || errorMessage;
-      }
-
-      if (response.status === 401 || response.status === 403) {
-        // Handle session expiry or unauthorized
-        if (response.status === 401 && token) {
-          setAuthToken(null);
-          window.dispatchEvent(new CustomEvent('auth:expired'));
-        }
-      }
-
-      throw new ApiError(errorMessage, response.status, errorDetails);
-    }
-
-    // Check if downloading binary
-    const contentType = response.headers.get('content-type');
-    if (contentType && (contentType.includes('application/octet-stream') || contentType.includes('application/zip') || contentType.includes('image/'))) {
-      return await response.blob();
-    }
-
-    return await response.json();
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    // Network interruption or offline
-    throw new ApiError('Unable to connect to diary service. Please check your network connection.', 0);
+  } catch {
+    // ignore
   }
 }
 
 export const api = {
-  // Auth
-  register: (data) => request('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
-  login: (data) => request('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
-  getMe: () => request('/auth/me'),
-  deleteAccount: (password) => request('/auth/account', { method: 'DELETE', body: JSON.stringify({ password }) }),
+  // Local profile inspection
+  hasLocalProfile: () => storage.hasLocalProfile(),
+  getLocalProfileSummary: async () => {
+    const profile = await storage.readProfile().catch(() => null);
+    return profile ? {
+      user: profile.user,
+      hasVault: Boolean(profile.vault?.encryptedVaultKey),
+      hasPin: Boolean(profile.pinVault?.enabled),
+      pinLength: profile.pinVault?.pinLength || null
+    } : null;
+  },
+
+  // Auth (100% local zero-knowledge)
+  register: async (data) => {
+    const existing = await storage.hasLocalProfile();
+    if (existing) {
+      throw new ApiError('A local diary already exists on this device. Please sign in to unlock it.', 400);
+    }
+    if (!data?.password || data.password.length < 6) {
+      throw new ApiError('Passphrase must be at least 6 characters long.', 400);
+    }
+
+    const vek = await generateVaultKey();
+    const salt = generateSalt(32);
+    const kek = await deriveKeyFromPassphrase(data.password, salt, 600000);
+    const wrapped = await wrapVaultKey(vek, kek);
+
+    const vaultPayload = {
+      encryptedVaultKey: wrapped.encryptedVaultKey,
+      keyNonce: wrapped.keyNonce,
+      kdfSalt: salt,
+      kdfAlgorithm: 'PBKDF2-HMAC-SHA256',
+      kdfIterations: 600000,
+      vaultVersion: 1
+    };
+
+    const profile = await storage.createLocalProfile({
+      displayName: data.displayName,
+      email: data.email,
+      password: data.password,
+      pin: data.pin || '',
+      vaultKey: vek,
+      vaultPayload
+    });
+
+    storage.setActiveVaultKey(vek);
+    const preferences = await storage.writePreferences({});
+    const token = 'local_session';
+    setAuthToken(token);
+
+    return {
+      token,
+      user: profile.user,
+      preferences,
+      _vek: vek
+    };
+  },
+
+  login: async (data) => {
+    const profileCheck = await storage.readProfile().catch(() => null);
+    if (!profileCheck) {
+      throw new ApiError('No local diary found on this device yet. Create an account to begin.', 404);
+    }
+
+    if (data?.email && profileCheck.user?.email) {
+      const enteredEmail = data.email.trim().toLowerCase();
+      const storedEmail = profileCheck.user.email.trim().toLowerCase();
+      if (enteredEmail && storedEmail && enteredEmail !== storedEmail) {
+        throw new ApiError(`Email does not match the local diary (${storedEmail}).`, 401);
+      }
+    }
+
+    try {
+      const { profile, vek } = await storage.verifyPassphraseAndGetProfile(data.password);
+      storage.setActiveVaultKey(vek);
+      const preferences = await storage.readPreferences();
+      const token = 'local_session';
+      setAuthToken(token);
+      return {
+        token,
+        user: profile.user,
+        preferences,
+        _vek: vek
+      };
+    } catch (err) {
+      throw new ApiError(err.message || 'Invalid credentials', 401);
+    }
+  },
+
+  getMe: async () => {
+    const profile = await storage.readProfile().catch(() => null);
+    if (!profile) {
+      throw new ApiError('No local diary profile found', 401);
+    }
+    const preferences = await storage.readPreferences();
+    return {
+      token: getAuthToken() || 'local_session',
+      user: profile.user,
+      preferences
+    };
+  },
+
+  deleteAccount: async (password) => {
+    try {
+      await storage.deleteAllLocalData(password);
+      setAuthToken(null);
+      return null;
+    } catch (err) {
+      throw new ApiError(err.message || 'Incorrect password confirmation', 401);
+    }
+  },
 
   // Entries
-  listEntries: (params = {}) => {
-    const query = new URLSearchParams();
-    if (params.search) query.append('search', params.search);
-    if (params.mood) query.append('mood', params.mood);
-    if (params.tag) query.append('tag', params.tag);
-    if (params.startDate) query.append('startDate', params.startDate);
-    if (params.endDate) query.append('endDate', params.endDate);
-    if (params.favoriteOnly) query.append('favoriteOnly', 'true');
-    const qs = query.toString();
-    return request(`/entries${qs ? `?${qs}` : ''}`);
+  listEntries: (params = {}) => storage.listEntries(params),
+  getEntry: (id) => storage.getEntry(id),
+  createEntry: (data) => storage.createEntry(data),
+  updateEntry: (id, data) => storage.updateEntry(id, data),
+  deleteEntry: (id) => storage.deleteEntry(id),
+  toggleFavorite: (id) => storage.toggleFavorite(id),
+  getOnThisDay: async (date) => {
+    const target = date || new Date().toISOString().split('T')[0];
+    const mmdd = target.slice(5);
+    const all = await storage.listEntries({});
+    return all.filter(e => e.entryDate && e.entryDate.slice(5) === mmdd && e.entryDate !== target);
   },
-  getEntry: (id) => request(`/entries/${id}`),
-  createEntry: (data) => request('/entries', { method: 'POST', body: JSON.stringify(data) }),
-  updateEntry: (id, data) => request(`/entries/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  deleteEntry: (id) => request(`/entries/${id}`, { method: 'DELETE' }),
-  toggleFavorite: (id) => request(`/entries/${id}/favorite`, { method: 'PATCH' }),
-  getOnThisDay: (date) => request(`/entries/on-this-day${date ? `?date=${date}` : ''}`),
-  getMoods: () => request('/entries/moods'),
-  getTags: () => request('/entries/tags'),
+  getMoods: async () => {
+    const history = await storage.readMoodHistory();
+    return Array.from(new Set(history.map(h => h.mood).filter(Boolean)));
+  },
+  getTags: async () => {
+    const all = await storage.listEntries({});
+    const set = new Set();
+    for (const e of all) {
+      for (const t of e.tags || []) {
+        const name = typeof t === 'string' ? t : t.name;
+        if (name) set.add(name);
+      }
+    }
+    return Array.from(set).sort();
+  },
+  getMoodHistory: () => storage.readMoodHistory(),
 
-  // Attachments (Photos, Audio, Drawings, Diagrams)
-  uploadPhotos: (entryId, files, captions = [], nonces = [], encryptedMetadata = [], types = [], displayOrders = []) => {
-    const formData = new FormData();
-    for (const file of files) {
-      formData.append('files', file);
-    }
-    for (const caption of captions) {
-      formData.append('captions', caption || '');
-    }
-    for (const nonce of nonces) {
-      formData.append('nonces', nonce || '');
-    }
-    for (const meta of encryptedMetadata) {
-      formData.append('encryptedMetadata', meta || '');
-    }
-    for (const type of types) {
-      formData.append('types', type || 'photo');
-    }
-    for (const order of displayOrders) {
-      formData.append('displayOrders', order !== undefined ? String(order) : '0');
-    }
-    return request(`/entries/${entryId}/attachments`, { method: 'POST', body: formData });
-  },
-  uploadAttachments: (entryId, files, captions = [], nonces = [], encryptedMetadata = [], types = [], displayOrders = []) => {
-    return api.uploadPhotos(entryId, files, captions, nonces, encryptedMetadata, types, displayOrders);
-  },
-  reorderAttachments: (entryId, attachmentIds) => request(`/entries/${entryId}/attachments/reorder`, {
-    method: 'PUT',
-    body: JSON.stringify(attachmentIds)
-  }),
-  updatePhotoCaption: (photoId, caption) => request(`/attachments/${photoId}/caption`, { method: 'PATCH', body: JSON.stringify({ caption }) }),
-  deletePhoto: (photoId) => request(`/attachments/${photoId}`, { method: 'DELETE' }),
-  deleteAttachment: (photoId) => request(`/attachments/${photoId}`, { method: 'DELETE' }),
+  // Attachments
+  uploadPhotos: (entryId, files, captions = [], nonces = [], encryptedMetadata = [], types = [], displayOrders = []) =>
+    storage.uploadAttachments(entryId, files, captions, nonces, encryptedMetadata, types, displayOrders),
+  uploadAttachments: (entryId, files, captions = [], nonces = [], encryptedMetadata = [], types = [], displayOrders = []) =>
+    storage.uploadAttachments(entryId, files, captions, nonces, encryptedMetadata, types, displayOrders),
+  reorderAttachments: (entryId, attachmentIds) => storage.reorderAttachments(entryId, attachmentIds),
+  updatePhotoCaption: (photoId, caption) => storage.updateAttachmentCaption(photoId, caption),
+  deletePhoto: (photoId) => storage.deleteAttachment(photoId),
+  deleteAttachment: (photoId) => storage.deleteAttachment(photoId),
+  loadAttachmentBytes: (attachmentOrUrl) => storage.loadAttachmentBytes(attachmentOrUrl),
+  resolveAttachmentMetadata: (photo) => storage.resolveAttachmentMetadata(photo),
 
-  // Vault (End-to-End Encryption)
-  getVault: () => request('/vault'),
-  setupVault: (data) => request('/vault/setup', { method: 'POST', body: JSON.stringify(data) }),
-  rewrapVault: (data) => request('/vault/rewrap', { method: 'PUT', body: JSON.stringify(data) }),
+  // Vault & PIN
+  getVault: () => storage.getVaultMetadata(),
+  setupVault: (data) => storage.saveVaultMetadata(data),
+  rewrapVault: (data) => storage.saveVaultMetadata(data),
+  setupQuickPin: (pin, vek) => storage.setupQuickPin(pin, vek),
+  disableQuickPin: () => storage.disableQuickPin(),
+  unlockWithQuickPin: (pin) => storage.unlockWithQuickPin(pin),
 
   // Preferences
-  getPreferences: () => request('/preferences'),
-  updatePreferences: (data) => request('/preferences', { method: 'PUT', body: JSON.stringify(data) }),
+  getPreferences: () => storage.readPreferences(),
+  updatePreferences: (data) => storage.writePreferences(data),
 
   // Backup & Restore
-  exportBackup: () => request('/backup/export'),
-  restoreBackup: (file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    return request('/backup/restore', { method: 'POST', body: formData });
-  }
+  exportBackup: async () => {
+    const res = await storage.exportBackupArchive();
+    return res.blob;
+  },
+  exportBackupDetailed: () => storage.exportBackupArchive(),
+  inspectBackup: (file) => storage.inspectBackupArchive(file),
+  restoreBackup: (file, options) => storage.restoreBackupArchive(file, options),
+
+  // Storage health & migration
+  getStorageStats: () => localFileStore.getStorageStats(),
+  migrateLegacyBrowserData: (userId) => storage.migrateLegacyBrowserData(userId)
 };

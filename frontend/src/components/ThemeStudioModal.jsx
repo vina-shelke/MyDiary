@@ -247,6 +247,9 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1050 }}>
       <div
         className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Theme and Wallpaper Studio"
         style={{
           maxWidth: '1060px',
           width: '96vw',
@@ -262,22 +265,26 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
         {/* Top Header */}
         <div style={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
+          flexDirection: 'column',
           gap: '0.75rem',
           padding: 'clamp(0.9rem, 2vw, 1.25rem) clamp(1rem, 3vw, 1.75rem)',
           borderBottom: '1px solid var(--border-light)',
           backgroundColor: 'var(--bg-secondary)',
           flexShrink: 0
         }}>
-          <div>
-            <h2 style={{ fontSize: 'clamp(1.2rem, 3.5vw, 1.45rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-              MyDiary Theme &amp; Wallpaper Studio
-            </h2>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
-              Transform your personal journal with 20 themes, scenic wallpapers &amp; custom styling
-            </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+              <h2 style={{ fontSize: 'clamp(1.2rem, 3.5vw, 1.45rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                MyDiary Theme &amp; Wallpaper Studio
+              </h2>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
+                Transform your personal journal with 20 themes, scenic wallpapers &amp; custom styling
+              </p>
+            </div>
+
+            <button onClick={onClose} className="btn-ghost" aria-label="Close studio" style={{ padding: '0.4rem', flexShrink: 0, marginLeft: 'auto' }}>
+              <IconClose size={20} />
+            </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -347,10 +354,6 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
                 Appearance
               </button>
             </div>
-
-            <button onClick={onClose} className="btn-ghost" aria-label="Close studio" style={{ padding: '0.4rem' }}>
-              <IconClose size={20} />
-            </button>
           </div>
         </div>
 
@@ -369,9 +372,9 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
               backgroundColor: 'var(--bg-card)',
               flexShrink: 0
             }}>
-              {/* Category Pills (Touch scrollable) */}
+              {/* Category Pills (Touch scrollable on mobile, wraps cleanly on tablet/desktop) */}
               <div
-                className="touch-scroll-x"
+                className="touch-scroll-x theme-category-pills"
                 style={{
                   display: 'flex',
                   alignItems: 'center',

@@ -2,7 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { formatEntryDate } from '../utils/date';
 import { applyCustomFilters } from '../utils/filters';
+import { parseEntryMetadata } from '../utils/entryMetadata';
+import { exportOrShareFile } from '../utils/nativeShare';
 import { AuthImage } from './AuthImage';
+import { RichDiaryContent } from './RichDiaryContent';
 import {
   IconClose,
   IconPrinter,
@@ -87,7 +90,7 @@ export function KeepsakeBookModal({
     window.print();
   };
 
-  const handleDownloadMarkdown = () => {
+  const handleDownloadMarkdown = async () => {
     let md = `# ${bookTitle}\n*By ${authorName}*\n\n`;
     md += `*Compiled on ${new Date().toLocaleDateString()} · ${stats.total} entries*\n\n---\n\n`;
 
@@ -101,21 +104,21 @@ export function KeepsakeBookModal({
       md += `---\n\n`;
     });
 
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${bookTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`;
-    document.body.appendChild(a);
-    a.click();
-    URL.revokeObjectURL(url);
-    a.remove();
+    await exportOrShareFile({
+      filename: `${bookTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`,
+      text: md,
+      mimeType: 'text/markdown',
+      title: bookTitle
+    });
   };
 
   return (
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1200, padding: 0 }}>
       <div
         className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keepsake Bound Book"
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '1000px',
@@ -562,7 +565,7 @@ export function KeepsakeBookModal({
                       </h3>
                     </div>
 
-                    {/* Content Body with Classical Drop-Cap styling */}
+                    {/* Content Body with Classical Drop-Cap & Formatted Checklists */}
                     <div
                       className="book-entry-content"
                       style={{
@@ -570,11 +573,13 @@ export function KeepsakeBookModal({
                         fontSize: '1.05rem',
                         lineHeight: 1.85,
                         color: '#292524',
-                        whiteSpace: 'pre-wrap',
                         marginBottom: '1.75rem'
                       }}
                     >
-                      {entry.content}
+                      <RichDiaryContent
+                        content={parseEntryMetadata(entry).cleanContent}
+                        style={{ color: '#292524', lineHeight: 1.85 }}
+                      />
                     </div>
 
                     {/* Embedded Photos Plate */}

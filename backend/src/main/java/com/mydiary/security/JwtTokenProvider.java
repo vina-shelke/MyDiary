@@ -16,18 +16,21 @@ public class JwtTokenProvider {
     private final long jwtExpirationMs;
 
     public JwtTokenProvider(
-            @Value("${app.jwt.secret:mydiarySecretKeyForPersonalJournalAppPreservingMemories2026SecureKey}") String secret,
+            @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-ms:604800000}") long jwtExpirationMs) {
-        
-        // Ensure key is at least 32 bytes for HMAC-SHA256
+
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT_SECRET environment variable (app.jwt.secret) must be configured and non-empty.");
+        }
+
+        // Fail securely if key is shorter than 32 bytes (256 bits) for HMAC-SHA256
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length < 32) {
-            byte[] padded = new byte[32];
-            System.arraycopy(keyBytes, 0, padded, 0, keyBytes.length);
-            this.key = Keys.hmacShaKeyFor(padded);
-        } else {
-            this.key = Keys.hmacShaKeyFor(keyBytes);
+            throw new IllegalStateException(
+                    "JWT_SECRET environment variable (app.jwt.secret) must be at least 32 bytes for HMAC-SHA256.");
         }
+        this.key = Keys.hmacShaKeyFor(keyBytes);
         this.jwtExpirationMs = jwtExpirationMs;
     }
 

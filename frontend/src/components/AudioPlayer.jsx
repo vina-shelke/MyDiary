@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { api } from '../services/api';
 import { useVault } from '../contexts/VaultContext';
 import { IconPlay, IconPause, IconVolume, IconVolumeMute, IconMicrophone } from './Icons';
 
@@ -13,6 +14,7 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
   const { isUnlocked, decryptAttachment } = useVault();
 
   const [audioUrl, setAudioUrl] = useState(src);
+  const [resolvedCaption, setResolvedCaption] = useState(caption);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -22,7 +24,6 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
 
   const audioRef = useRef(null);
 
-  // If attachment is passed and encrypted, fetch and decrypt it
   useEffect(() => {
     let active = true;
     let createdUrl = null;
@@ -35,6 +36,7 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
     if (!attachment) return;
 
     if (attachment.isEncrypted && !isUnlocked) {
+      setAudioUrl(null);
       setError('Encrypted voice recording. Unlock vault to listen.');
       return;
     }
@@ -43,18 +45,26 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
       setLoading(true);
       setError(null);
       try {
-        const token = localStorage.getItem('mydiary_token');
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const res = await fetch(attachment.url, { headers });
-        if (!res.ok) throw new Error(`Failed to load audio (${res.status})`);
-
-        let blob;
-        if (attachment.isEncrypted) {
-          const buffer = await res.arrayBuffer();
-          blob = await decryptAttachment(buffer, attachment.nonce, attachment.mimeType || 'audio/webm');
-        } else {
-          blob = await res.blob();
+        const meta = await api.resolveAttachmentMetadata(attachment);
+        const mimeType = meta?.mimeType || attachment.mimeType || 'audio/webm';
+        if (active && !caption && meta?.caption) {
+          setResolvedCaption(meta.caption);
         }
+
+        let buffer;
+        if (attachment.url?.startsWith('local://') || attachment.url?.startsWith('/api/photos/') || attachment.storageKey) {
+          buffer = await api.loadAttachmentBytes(attachment);
+        } else {
+          const token = localStorage.getItem('mydiary_token');
+          const headers = token ? { Authorization: `Bearer ${token}` } : {};
+          const res = await fetch(attachment.url, { headers });
+          if (!res.ok) throw new Error(`Failed to load audio (${res.status})`);
+          buffer = await res.arrayBuffer();
+        }
+
+        const blob = attachment.isEncrypted
+          ? await decryptAttachment(buffer, attachment.nonce, mimeType)
+          : new Blob([buffer], { type: mimeType });
 
         if (active) {
           createdUrl = URL.createObjectURL(blob);
@@ -75,7 +85,7 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
         URL.revokeObjectURL(createdUrl);
       }
     };
-  }, [src, attachment, isUnlocked, decryptAttachment]);
+  }, [src, attachment, caption, isUnlocked, decryptAttachment]);
 
   const togglePlay = () => {
     if (!audioRef.current || !audioUrl) return;
@@ -117,6 +127,8 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
     setIsPlaying(false);
     setCurrentTime(0);
   };
+
+  const displayCaption = caption || resolvedCaption;
 
   return (
     <div style={{
@@ -166,7 +178,7 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
         </div>
       </div>
 
-      {caption && (
+      {displayCaption && (
         <p style={{
           fontSize: '0.8rem',
           color: 'var(--text-secondary)',
@@ -174,7 +186,7 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
           fontStyle: 'italic',
           margin: '0.1rem 0 0.3rem 0'
         }}>
-          "{caption}"
+          "{displayCaption}"
         </p>
       )}
 
@@ -187,7 +199,6 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
           Decrypting audio memory...
         </div>
       ) : (
-        /* Player Controls */
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <button
             type="button"
@@ -212,7 +223,6 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
             {isPlaying ? <IconPause size={14} /> : <IconPlay size={14} />}
           </button>
 
-          {/* Progress Seek Bar */}
           <input
             type="range"
             min="0"
@@ -229,7 +239,6 @@ export function AudioPlayer({ src = null, attachment = null, caption = '', title
             }}
           />
 
-          {/* Mute Button */}
           <button
             type="button"
             onClick={toggleMute}

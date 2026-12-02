@@ -196,6 +196,8 @@ export function ThemeProvider({ children }) {
             if (pref.accentColor) setAccentColorState(pref.accentColor);
             if (pref.fontSize) setFontSizeState(pref.fontSize);
             if (pref.pageStyle) setPageStyleState(pref.pageStyle);
+            if (pref.fontFamily) setFontFamilyState(pref.fontFamily);
+            if (pref.decorationsEnabled !== undefined) setDecorationsEnabledState(Boolean(pref.decorationsEnabled));
             if (pref.wallpaperConfig) {
               try {
                 const parsedWp = normalizeWallpaper(JSON.parse(pref.wallpaperConfig));
@@ -259,7 +261,9 @@ export function ThemeProvider({ children }) {
           theme: updates.theme !== undefined ? updates.theme : theme,
           accentColor: updates.accentColor !== undefined ? updates.accentColor : accentColor,
           fontSize: updates.fontSize !== undefined ? updates.fontSize : fontSize,
-          pageStyle: updates.pageStyle !== undefined ? updates.pageStyle : pageStyle
+          pageStyle: updates.pageStyle !== undefined ? updates.pageStyle : pageStyle,
+          fontFamily: updates.fontFamily !== undefined ? updates.fontFamily : fontFamily,
+          decorationsEnabled: updates.decorationsEnabled !== undefined ? updates.decorationsEnabled : decorationsEnabled
         });
       } catch (err) {
         console.error('Failed to sync preferences to backend:', err.message);

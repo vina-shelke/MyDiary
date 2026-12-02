@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { useAuth, AuthProvider } from './contexts/AuthContext';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { VaultProvider, useVault } from './contexts/VaultContext';
 import { api } from './services/api';
 import { Header } from './components/Header';
@@ -13,6 +17,9 @@ import { ThemeStudioModal } from './components/ThemeStudioModal';
 import { ThemePreviewBanner } from './components/ThemePreviewBanner';
 import { WallpaperLayer } from './components/WallpaperLayer';
 import { AuthModal } from './components/AuthModal';
+import { VaultLockedBanner } from './components/VaultLockedBanner';
+import { VaultUnlockModal } from './components/VaultUnlockModal';
+import { VaultSetupModal } from './components/VaultSetupModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { OnThisDayBanner } from './components/OnThisDayBanner';
 import { MoodGarden } from './components/MoodGarden';
@@ -28,7 +35,7 @@ import { formatMonthYear, calculateStreak } from './utils/date';
 import { toggleChecklistAtLine } from './utils/markdown';
 import { parseEntryMetadata, embedMetadataComments } from './utils/entryMetadata';
 import { listOfflineOutbox, flushOfflineOutbox } from './utils/offlineOutbox';
-import { loadReminderSettings, showDiaryNotification } from './utils/reminders';
+import { loadReminderSettings, showDiaryNotification, syncNativeReminderSchedule } from './utils/reminders';
 import {
   DEFAULT_FILTERS,
   normalizeFilters,
@@ -79,6 +86,7 @@ const SAMPLE_PREVIEW_ENTRIES = [
 
 function DiaryContent() {
   const { currentUser, isAuthenticated, loading: authLoading } = useAuth();
+  const { currentThemeObj } = useTheme();
   const {
     isUnlocked,
     decryptEntryData,
@@ -119,6 +127,8 @@ function DiaryContent() {
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [isRecoveryKitOpen, setIsRecoveryKitOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isVaultUnlockOpen, setIsVaultUnlockOpen] = useState(false);
+  const [isVaultSetupOpen, setIsVaultSetupOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [isPrivacyCurtainOpen, setIsPrivacyCurtainOpen] = useState(false);
   const [blurOnTabHide, setBlurOnTabHide] = useState(() => {
@@ -305,6 +315,125 @@ function DiaryContent() {
       setOnThisDayMemories([]);
     }
   }, [isAuthenticated, vaultStatus, isUnlocked, loadEntries]);
+
+  // Automatically present VaultUnlockModal when local vault exists and is locked
+  useEffect(() => {
+    if (isAuthenticated && !studioPreviewMode && vaultStatus === 'locked' && !isAuthOpen) {
+      setIsVaultUnlockOpen(true);
+    } else if (vaultStatus === 'unlocked') {
+      setIsVaultUnlockOpen(false);
+      setIsVaultSetupOpen(false);
+    }
+  }, [isAuthenticated, studioPreviewMode, vaultStatus, isAuthOpen]);
+
+  // One-time legacy browser data migration & native reminder sync
+  useEffect(() => {
+    if (isAuthenticated && isUnlocked && currentUser?.id) {
+      api.migrateLegacyBrowserData(currentUser.id).catch(() => {});
+    }
+    syncNativeReminderSchedule(loadReminderSettings()).catch(() => {});
+  }, [isAuthenticated, isUnlocked, currentUser?.id]);
+
+  // Native Android SplashScreen, StatusBar, and Hardware Back Button handling
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    if (!authLoading) {
+      SplashScreen.hide().catch(() => {});
+    }
+  }, [authLoading]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const isDark = Boolean(currentThemeObj?.isDark);
+    StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+    StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
+    StatusBar.setBackgroundColor({ color: isDark ? '#1A1513' : '#FAF7F2' }).catch(() => {});
+  }, [currentThemeObj]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let backHandle = null;
+    CapApp.addListener('backButton', () => {
+      if (isPrivacyCurtainOpen) {
+        setIsPrivacyCurtainOpen(false);
+        return;
+      }
+      if (confirmDeleteId) {
+        setConfirmDeleteId(null);
+        return;
+      }
+      if (isVaultUnlockOpen) {
+        setIsVaultUnlockOpen(false);
+        return;
+      }
+      if (isVaultSetupOpen) {
+        setIsVaultSetupOpen(false);
+        return;
+      }
+      if (isAuthOpen) {
+        setIsAuthOpen(false);
+        return;
+      }
+      if (isRecoveryKitOpen) {
+        setIsRecoveryKitOpen(false);
+        return;
+      }
+      if (isGalleryOpen) {
+        setIsGalleryOpen(false);
+        return;
+      }
+      if (isInsightsOpen) {
+        setIsInsightsOpen(false);
+        return;
+      }
+      if (isKeepsakeBookOpen) {
+        setIsKeepsakeBookOpen(false);
+        return;
+      }
+      if (isThemeStudioOpen) {
+        setIsThemeStudioOpen(false);
+        return;
+      }
+      if (isSettingsOpen) {
+        setIsSettingsOpen(false);
+        return;
+      }
+      if (isEditorOpen) {
+        setIsEditorOpen(false);
+        return;
+      }
+      if (selectedEntry) {
+        setSelectedEntry(null);
+        return;
+      }
+      if (currentView !== 'timeline') {
+        setCurrentView('timeline');
+        return;
+      }
+      CapApp.exitApp();
+    }).then(handle => {
+      backHandle = handle;
+    }).catch(() => {});
+
+    return () => {
+      if (backHandle) backHandle.remove().catch(() => {});
+    };
+  }, [
+    isPrivacyCurtainOpen,
+    confirmDeleteId,
+    isVaultUnlockOpen,
+    isVaultSetupOpen,
+    isAuthOpen,
+    isRecoveryKitOpen,
+    isGalleryOpen,
+    isInsightsOpen,
+    isKeepsakeBookOpen,
+    isThemeStudioOpen,
+    isSettingsOpen,
+    isEditorOpen,
+    selectedEntry,
+    currentView
+  ]);
 
   // Refresh offline outbox count
   const refreshOutboxCount = useCallback(() => {
@@ -725,6 +854,8 @@ function DiaryContent() {
             onOpenGallery={() => setIsGalleryOpen(true)}
             onActivatePrivacyCurtain={() => setIsPrivacyCurtainOpen(true)}
             onOpenAuth={() => setIsAuthOpen(true)}
+            onOpenSetupVault={() => setIsVaultSetupOpen(true)}
+            onOpenUnlockVault={() => setIsVaultUnlockOpen(true)}
             favoriteCount={favoriteCount}
             streak={streak}
             isPreviewAuth={studioPreviewMode}
@@ -792,6 +923,12 @@ function DiaryContent() {
         ) : (
           /* Authenticated Diary View */
           <>
+            {isAuthenticated && !studioPreviewMode && (vaultStatus === 'locked' || vaultStatus === 'uninitialized') && (
+              <VaultLockedBanner
+                onOpenUnlock={() => setIsVaultUnlockOpen(true)}
+                onOpenSetup={() => setIsVaultSetupOpen(true)}
+              />
+            )}
             {currentView === 'garden' ? (
               /* Mood Garden View (supports Custom Filters) */
               <div style={{ maxWidth: '880px', margin: '0 auto' }}>
@@ -1047,6 +1184,18 @@ function DiaryContent() {
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
+      />
+
+      <VaultUnlockModal
+        isOpen={isVaultUnlockOpen}
+        onClose={() => setIsVaultUnlockOpen(false)}
+        onUnlockSuccess={loadEntries}
+      />
+
+      <VaultSetupModal
+        isOpen={isVaultSetupOpen}
+        onClose={() => setIsVaultSetupOpen(false)}
+        onSetupComplete={loadEntries}
       />
 
       <ConfirmDialog

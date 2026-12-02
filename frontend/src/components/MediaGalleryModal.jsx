@@ -29,6 +29,9 @@ export function MediaGalleryModal({ isOpen, onClose, entries = [], onSelectEntry
       <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1080 }}>
         <div
           className="modal-content"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Polaroid and Sketch Gallery"
           onClick={e => e.stopPropagation()}
           style={{
             maxWidth: '960px',
@@ -125,6 +128,7 @@ export function MediaGalleryModal({ isOpen, onClose, entries = [], onSelectEntry
                       isEncrypted={att.isEncrypted}
                       nonce={att.nonce}
                       mimeType={att.mimeType}
+                      encryptedMetadata={att.encryptedMetadata}
                       style={{
                         width: '100%',
                         height: '175px',

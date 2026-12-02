@@ -11,7 +11,25 @@ target/
 
 # Generated and local files
 backend/.mvn/wrapper/maven-wrapper.jar
-.DS_Store
 
 # User-uploaded photos and private diary files
 backend/uploads/
+/MyDiary/
+/backups/
+*.enc
+*.zip
+*.apk
+*.aab
+
+# Android keystores, signing keys, and machine-local config
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+google-services.json
+frontend/android/local.properties
+
+# Local scratch scripts, tests, and visual editor draft state
+/scratch/
+tools/visual-editor/.draft.json

@@ -18,15 +18,34 @@ export function decodeUtf8(bytes) {
 }
 
 export function bytesToBase64(bytes) {
-  const binString = Array.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), (byte) =>
-    String.fromCharCode(byte)
-  ).join('');
-  return btoa(binString);
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const CHUNK_SIZE = 0x8000;
+  const parts = [];
+  for (let i = 0; i < u8.length; i += CHUNK_SIZE) {
+    const slice = u8.subarray(i, i + CHUNK_SIZE);
+    parts.push(String.fromCharCode.apply(null, slice));
+  }
+  return btoa(parts.join(''));
 }
 
 export function base64ToBytes(base64) {
   const binString = atob(base64);
-  return Uint8Array.from(binString, (m) => m.charCodeAt(0));
+  const len = binString.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binString.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export async function sha256Hex(input) {
+  const bytes = typeof input === 'string'
+    ? encodeUtf8(input)
+    : (input instanceof Uint8Array ? input : new Uint8Array(input));
+  const hashBuffer = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 export function generateRandomBytes(length) {

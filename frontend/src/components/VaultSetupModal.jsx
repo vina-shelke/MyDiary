@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useVault } from '../contexts/VaultContext';
 import { useAuth } from '../contexts/AuthContext';
+import { exportOrShareFile } from '../utils/nativeShare';
 import { IconX, IconShield, IconEye, IconEyeOff, IconCheck, IconDownload, IconLock } from './Icons';
 
 // Word list for high-entropy secure passphrase generation
@@ -62,7 +63,7 @@ export function VaultSetupModal({ isOpen, onClose, onSetupComplete }) {
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const handleDownloadCard = () => {
+  const handleDownloadCard = async () => {
     const content = `=====================================================
 MYDIARY PRIVATE VAULT - EMERGENCY RECOVERY CARD
 =====================================================
@@ -80,17 +81,16 @@ SECURITY DETAILS:
 - Zero-Knowledge Architecture
 
 IMPORTANT WARNING:
-Keep this document safe and offline. MyDiary administrators cannot
-recover your diary entries or reset your vault if you lose this passphrase.
+Keep this document safe and offline. MyDiary does not store plaintext
+passphrases and cannot recover your diary entries if you lose this key.
 =====================================================`;
 
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `mydiary-recovery-card-${new Date().toISOString().split('T')[0]}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    await exportOrShareFile({
+      filename: `mydiary-recovery-card-${new Date().toISOString().split('T')[0]}.txt`,
+      text: content,
+      mimeType: 'text/plain',
+      title: 'MyDiary Emergency Recovery Card'
+    });
   };
 
   const handlePrint = () => {

@@ -154,6 +154,7 @@ export function OnThisDayBanner({ memory, memories = [], onSelect, onRandomMemor
               isEncrypted={active.photos[0].isEncrypted}
               nonce={active.photos[0].nonce}
               mimeType={active.photos[0].mimeType}
+              encryptedMetadata={active.photos[0].encryptedMetadata}
               alt="Memory throwback"
               style={{
                 width: '64px',

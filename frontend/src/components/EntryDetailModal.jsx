@@ -422,6 +422,7 @@ export function EntryDetailModal({
                         isEncrypted={photo.isEncrypted}
                         nonce={photo.nonce}
                         mimeType={photo.mimeType}
+                        encryptedMetadata={photo.encryptedMetadata}
                         style={{
                           width: '100%',
                           height: photoAttachments.length === 1 ? '300px' : '180px',
@@ -487,6 +488,7 @@ export function EntryDetailModal({
                         isEncrypted={draw.isEncrypted}
                         nonce={draw.nonce}
                         mimeType={draw.mimeType || 'image/png'}
+                        encryptedMetadata={draw.encryptedMetadata}
                         style={{
                           width: '100%',
                           height: drawingAttachments.length === 1 ? '300px' : '190px',
@@ -551,6 +553,7 @@ export function EntryDetailModal({
                         isEncrypted={diag.isEncrypted}
                         nonce={diag.nonce}
                         mimeType={diag.mimeType || 'image/png'}
+                        encryptedMetadata={diag.encryptedMetadata}
                         style={{
                           width: '100%',
                           height: diagramAttachments.length === 1 ? '300px' : '190px',

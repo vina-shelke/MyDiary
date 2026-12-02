@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
+import { isNativeApp } from '../utils/nativeShare';
 import {
   IconPlus,
   IconStar,
@@ -78,6 +79,7 @@ export function Header({
       backgroundColor: 'var(--bg-card)',
       position: 'relative',
       zIndex: 100,
+      paddingTop: 'env(safe-area-inset-top, 0px)',
       boxShadow: 'var(--shadow-subtle)'
     }}>
       <div className="header-container" style={{
@@ -161,12 +163,12 @@ export function Header({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
           {isAuthed ? (
             <>
-              {(!isOnline || outboxCount > 0) && (
+              {outboxCount > 0 && (
                 <button
                   type="button"
                   onClick={() => onSyncOutbox && onSyncOutbox()}
                   className="btn-ghost"
-                  title={isOnline ? `Sync ${outboxCount} queued offline entries` : `Offline mode (${outboxCount} queued)`}
+                  title={`Sync ${outboxCount} queued legacy entries`}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -174,13 +176,13 @@ export function Header({
                     fontSize: '0.78rem',
                     padding: '0.38rem 0.6rem',
                     borderRadius: 'var(--radius-pill)',
-                    backgroundColor: !isOnline ? 'rgba(245, 158, 11, 0.14)' : 'var(--accent-tint)',
-                    color: !isOnline ? '#B45309' : 'var(--accent-primary)',
+                    backgroundColor: 'var(--accent-tint)',
+                    color: 'var(--accent-primary)',
                     fontWeight: 600
                   }}
                 >
                   <IconRefresh size={14} />
-                  <span>{!isOnline ? `Offline${outboxCount ? ` (${outboxCount})` : ''}` : `Sync (${outboxCount})`}</span>
+                  <span>{`Sync (${outboxCount})`}</span>
                 </button>
               )}
 
@@ -305,7 +307,7 @@ export function Header({
                 </button>
               )}
 
-              {import.meta.env.DEV && (
+              {import.meta.env.DEV && !isNativeApp() && (
                 <a
                   href="http://127.0.0.1:5188"
                   target="_blank"
@@ -447,7 +449,7 @@ export function Header({
                       </span>
                     </button>
 
-                    {import.meta.env.DEV && (
+                    {import.meta.env.DEV && !isNativeApp() && (
                       <a
                         href="http://127.0.0.1:5188"
                         target="_blank"

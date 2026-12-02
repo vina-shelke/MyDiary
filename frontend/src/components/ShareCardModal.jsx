@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { formatEntryDate } from '../utils/date';
 import { parseEntryMetadata } from '../utils/entryMetadata';
 import { markdownToPlainPreview } from '../utils/markdown';
+import { exportOrShareFile } from '../utils/nativeShare';
 import { IconClose, IconDownload, IconShare } from './Icons';
 
 const CARD_THEMES = [
@@ -101,13 +102,15 @@ export function ShareCardModal({ isOpen, onClose, entry }) {
 
   const handleDownloadPng = () => {
     if (!canvasRef.current) return;
-    const url = canvasRef.current.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `mydiary-card-${entry.entryDate || 'memory'}.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    canvasRef.current.toBlob(async (blob) => {
+      if (!blob) return;
+      await exportOrShareFile({
+        filename: `mydiary-card-${entry.entryDate || 'memory'}.png`,
+        blob,
+        mimeType: 'image/png',
+        title: 'MyDiary Keepsake Card'
+      });
+    }, 'image/png');
   };
 
   return (

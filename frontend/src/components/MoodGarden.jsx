@@ -12,6 +12,19 @@ const MOODS = [
   { id: 'hopeful', label: 'Hopeful', color: 'var(--mood-hopeful)' }
 ];
 
+function hashEntrySeed(idVal, fallbackIndex) {
+  if (typeof idVal === 'number' && Number.isFinite(idVal)) {
+    return Math.abs(idVal);
+  }
+  const str = String(idVal ?? fallbackIndex);
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h >>> 0);
+}
+
 export function MoodGarden({ entries = [], onSelectEntry }) {
   const [selectedMoodFilter, setSelectedMoodFilter] = useState('all');
   const [hoveredEntry, setHoveredEntry] = useState(null);
@@ -28,8 +41,8 @@ export function MoodGarden({ entries = [], onSelectEntry }) {
   // Generate deterministic layout coordinates for each flower blossom
   const flowers = useMemo(() => {
     return gardenEntries.map((entry, index) => {
-      // Deterministic pseudo-random jitter based on entry.id or index
-      const seed = ((entry.id || index) * 9301 + 49297) % 233280;
+      // Deterministic pseudo-random jitter based on string or numeric entry.id
+      const seed = (hashEntrySeed(entry.id, index) * 9301 + 49297) % 233280;
       const rnd = seed / 233280;
       const stemHeight = 45 + Math.floor(rnd * 40); // 45px to 85px
       const petalCount = 5 + (index % 3); // 5 to 7 petals

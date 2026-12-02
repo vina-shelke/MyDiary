@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm soft circle emblem -->
+    <path
+        android:fillColor="#F5DCE3"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z" />
+    <!-- Minimal Diary Cover -->
+    <path
+        android:fillColor="#C78C9C"
+        android:pathData="M37,32 L67,32 C69.76,32 72,34.24 72,37 L72,71 C72,73.76 69.76,76 67,76 L37,76 C35.34,76 34,74.66 34,73 L34,35 C34,33.34 35.34,32 37,32 Z" />
+    <!-- Spine Binding -->
+    <path
+        android:fillColor="#946F7A"
+        android:pathData="M34,35 C34,33.34 35.34,32 37,32 L41,32 L41,76 L37,76 C35.34,76 34,74.66 34,73 Z" />
+    <!-- Cream Page Edge -->
+    <path
+        android:fillColor="#FFF9F5"
+        android:pathData="M45,42 L64,42 L64,45 L45,45 Z M45,49 L62,49 L62,52 L45,52 Z M45,56 L58,56 L58,59 L45,59 Z" />
+    <!-- Bookmark Ribbon -->
+    <path
+        android:fillColor="#352C32"
+        android:pathData="M59,32 L64,32 L64,41 L61.5,38.5 L59,41 Z" />
+</vector>

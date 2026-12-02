@@ -11,6 +11,7 @@ import {
   showDiaryNotification,
   generateRitualIcs
 } from '../utils/reminders';
+import { exportOrShareFile, isNativeApp } from '../utils/nativeShare';
 import { api } from '../services/api';
 import {
   IconClose,
@@ -44,8 +45,14 @@ export function SettingsModal({
     vaultMetadata,
     autoLockMinutes,
     setAutoLockMinutes,
+    lockOnBackground,
+    setLockOnBackground,
+    hasPin,
+    setupPin,
+    removePin,
     isBiometricsAvailable,
     hasRegisteredBiometrics,
+    hasRegisteredBiometricsAsync,
     enableBiometricUnlock,
     disableBiometricUnlock
   } = useVault();
@@ -53,6 +60,11 @@ export function SettingsModal({
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState(null);
+  const [pendingRestore, setPendingRestore] = useState(null); // { file, inspection }
+
+  const [pinInput, setPinInput] = useState('');
+  const [pinStatusMsg, setPinStatusMsg] = useState('');
+
   const [deleteConfirmPassword, setDeleteConfirmPassword] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -61,7 +73,7 @@ export function SettingsModal({
   const [bioStatusMsg, setBioStatusMsg] = useState('');
   const [reminderSettings, setReminderSettings] = useState(() => loadReminderSettings() || DEFAULT_REMINDER);
   const [notifPermission, setNotifPermission] = useState(() =>
-    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+    typeof Notification !== 'undefined' ? Notification.permission : 'default'
   );
   const [reminderMsg, setReminderMsg] = useState('');
 
@@ -72,12 +84,19 @@ export function SettingsModal({
           setBioSupported(!!avail);
         });
       }
-      if (currentUser?.id && typeof hasRegisteredBiometrics === 'function') {
-        setBioActive(hasRegisteredBiometrics(currentUser.id));
+      if (currentUser?.id) {
+        if (typeof hasRegisteredBiometricsAsync === 'function') {
+          hasRegisteredBiometricsAsync(currentUser.id).then(active => setBioActive(Boolean(active)));
+        } else if (typeof hasRegisteredBiometrics === 'function') {
+          setBioActive(hasRegisteredBiometrics(currentUser.id));
+        }
       }
       setBioStatusMsg('');
+      setPinStatusMsg('');
+      setPinInput('');
+      setPendingRestore(null);
     }
-  }, [isOpen, currentUser?.id, isBiometricsAvailable, hasRegisteredBiometrics]);
+  }, [isOpen, currentUser?.id, isBiometricsAvailable, hasRegisteredBiometrics, hasRegisteredBiometricsAsync]);
 
   const handleToggleBiometrics = async () => {
     if (!currentUser?.id) return;
@@ -86,15 +105,19 @@ export function SettingsModal({
       if (bioActive) {
         disableBiometricUnlock(currentUser.id);
         setBioActive(false);
-        setBioStatusMsg('Touch ID / Face ID quick unlock disabled.');
+        setBioStatusMsg('Biometric quick unlock disabled.');
       } else {
         if (!isUnlocked) {
-          setBioStatusMsg('Please unlock your journal first before registering Touch ID / Face ID.');
+          setBioStatusMsg('Please unlock your journal first before registering biometrics.');
           return;
         }
         await enableBiometricUnlock(currentUser.id);
         setBioActive(true);
-        setBioStatusMsg('Touch ID / Face ID successfully enabled for this device!');
+        setBioStatusMsg(
+          isNativeApp()
+            ? 'Fingerprint / Biometric unlock sealed with Android Keystore!'
+            : 'Biometric quick unlock enabled for this device!'
+        );
       }
     } catch (err) {
       setBioStatusMsg(`Biometrics setup notice: ${err.message}`);
@@ -105,20 +128,39 @@ export function SettingsModal({
 
   const handleExport = async () => {
     setExporting(true);
+    setRestoreMessage(null);
     try {
-      const blob = await api.exportBackup();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `mydiary-backup-${new Date().toISOString().split('T')[0]}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      a.remove();
+      const { blob, filename, backupRelPath } = await api.exportBackupDetailed();
+      await exportOrShareFile({
+        filename,
+        blob,
+        mimeType: 'application/zip',
+        title: 'MyDiary Encrypted Backup'
+      });
+      setRestoreMessage(`Backup created (${filename}) and saved locally in ${backupRelPath}.`);
     } catch (err) {
-      alert("Failed to export backup: " + err.message);
+      alert('Failed to export backup: ' + err.message);
     } finally {
       setExporting(false);
+    }
+  };
+
+  const executeRestore = async (file, conflictStrategy) => {
+    setRestoring(true);
+    setRestoreMessage(null);
+    try {
+      const result = await api.restoreBackup(file, { conflictStrategy });
+      const parts = [`Restored ${result.restoredEntries} entries and ${result.restoredPhotos} attachments`];
+      if (result.skippedDuplicates > 0) {
+        parts.push(`(${result.skippedDuplicates} duplicates skipped)`);
+      }
+      setRestoreMessage(`${parts.join(' ')}.`);
+      setPendingRestore(null);
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      setRestoreMessage(`Restore failed: ${err.message}`);
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -126,23 +168,51 @@ export function SettingsModal({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.endsWith('.zip')) {
-      alert("Please choose a valid MyDiary ZIP archive.");
+    if (!file.name.toLowerCase().endsWith('.zip')) {
+      alert('Please choose a valid MyDiary ZIP archive.');
+      e.target.value = '';
       return;
     }
 
     setRestoring(true);
     setRestoreMessage(null);
+    setPendingRestore(null);
 
     try {
-      const result = await api.restoreBackup(file);
-      setRestoreMessage(`Restored ${result.restoredEntries} entries and ${result.restoredPhotos} photos successfully!`);
-      if (onDataChanged) onDataChanged();
+      const inspection = await api.inspectBackup(file);
+      if (inspection.duplicateCount > 0) {
+        setPendingRestore({ file, inspection });
+        setRestoring(false);
+      } else {
+        await executeRestore(file, 'skip');
+      }
     } catch (err) {
       setRestoreMessage(`Restore failed: ${err.message}`);
-    } finally {
       setRestoring(false);
+    } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleSavePin = async (e) => {
+    e.preventDefault();
+    setPinStatusMsg('');
+    try {
+      await setupPin(pinInput);
+      setPinInput('');
+      setPinStatusMsg('Quick PIN saved and wrapped with PBKDF2-HMAC-SHA256!');
+    } catch (err) {
+      setPinStatusMsg(err.message || 'Could not save Quick PIN.');
+    }
+  };
+
+  const handleRemovePin = async () => {
+    setPinStatusMsg('');
+    try {
+      await removePin();
+      setPinStatusMsg('Quick PIN removed.');
+    } catch (err) {
+      setPinStatusMsg(err.message || 'Could not remove Quick PIN.');
     }
   };
 
@@ -155,7 +225,7 @@ export function SettingsModal({
       await deleteAccount(deleteConfirmPassword);
       onClose();
     } catch (err) {
-      alert("Account deletion failed: " + err.message);
+      alert('Account deletion failed: ' + err.message);
       setIsDeleting(false);
     }
   };
@@ -164,7 +234,10 @@ export function SettingsModal({
     <div className="modal-overlay" onClick={onClose}>
       <div
         className="modal-content"
-        style={{ maxWidth: '540px', width: '95vw', maxHeight: '90vh', overflowY: 'auto', padding: 'clamp(1.25rem, 3vw, 2rem)' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings and Data Management"
+        style={{ maxWidth: '540px', width: '95vw', maxHeight: '90vh', maxHeight: '90dvh', overflowY: 'auto', padding: 'clamp(1.25rem, 3vw, 2rem)' }}
         onClick={e => e.stopPropagation()}
       >
         <div style={{
@@ -180,7 +253,7 @@ export function SettingsModal({
               Settings & Data Management
             </h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
-              Manage backups, restore memories, and account access
+              Manage local backups, restore memories, and device security
             </p>
           </div>
           <button onClick={onClose} className="btn-ghost" aria-label="Close settings" style={{ padding: '0.35rem' }}>
@@ -235,7 +308,7 @@ export function SettingsModal({
             Backup & Restoration
           </h4>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.15rem', lineHeight: '1.6' }}>
-            Export your entire diary as an offline ZIP archive containing all memories, timestamps, tags, and attached photographs.
+            Export your entire encrypted diary as an offline ZIP archive containing all memories, timestamps, tags, photos, and voice notes.
           </p>
 
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -253,13 +326,64 @@ export function SettingsModal({
               <IconUpload size={16} /> {restoring ? 'Restoring...' : 'Restore from Backup'}
               <input
                 type="file"
-                accept=".zip"
+                accept=".zip,application/zip"
                 onChange={handleRestore}
                 disabled={restoring}
                 style={{ display: 'none' }}
               />
             </label>
           </div>
+
+          {pendingRestore && (
+            <div style={{
+              marginTop: '1rem',
+              padding: '0.95rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--accent-primary)'
+            }}>
+              <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                Duplicate Entries Detected ({pendingRestore.inspection.duplicateCount} of {pendingRestore.inspection.totalEntries})
+              </div>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.45 }}>
+                Choose how to handle entries that already exist in your diary. Existing entries are never overwritten unless you confirm.
+              </p>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => executeRestore(pendingRestore.file, 'skip')}
+                  className="btn-primary"
+                  style={{ fontSize: '0.78rem', padding: '0.38rem 0.8rem' }}
+                >
+                  Skip Duplicates
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeRestore(pendingRestore.file, 'duplicate')}
+                  className="btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '0.38rem 0.8rem' }}
+                >
+                  Keep Both Copies
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeRestore(pendingRestore.file, 'overwrite')}
+                  className="btn-danger"
+                  style={{ fontSize: '0.78rem', padding: '0.38rem 0.8rem' }}
+                >
+                  Overwrite Existing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingRestore(null)}
+                  className="btn-ghost"
+                  style={{ fontSize: '0.78rem', padding: '0.38rem 0.7rem' }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           {restoreMessage && (
             <p style={{
@@ -282,8 +406,10 @@ export function SettingsModal({
               </h4>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, maxWidth: '380px', lineHeight: 1.5 }}>
                 {bioSupported
-                  ? 'Unlock your encrypted journal instantly with Touch ID, Face ID, or Windows Hello on this device.'
-                  : 'WebAuthn platform biometrics is not detected on this browser/hardware.'}
+                  ? (isNativeApp()
+                      ? 'Seal your vault key inside hardware-backed Android Keystore and unlock with your fingerprint or face.'
+                      : 'Unlock your encrypted journal instantly with Touch ID, Face ID, or Windows Hello on this device.')
+                  : 'Biometric authentication is not enrolled or unavailable on this device.'}
               </p>
             </div>
             {bioSupported && (
@@ -298,7 +424,7 @@ export function SettingsModal({
                   border: bioActive ? '1px solid var(--border-light)' : 'none'
                 }}
               >
-                {bioActive ? 'Disable Biometrics' : 'Enable Touch ID / Face ID'}
+                {bioActive ? 'Disable Biometrics' : 'Enable Biometric Unlock'}
               </button>
             )}
           </div>
@@ -314,16 +440,65 @@ export function SettingsModal({
           )}
         </section>
 
-        {/* Section 2b: Vault Security, Auto-Lock & Privacy Curtain */}
+        {/* Section 2b: Vault Security, Quick PIN, Auto-Lock & Privacy Curtain */}
         <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem', marginBottom: '2rem' }}>
           <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <IconShield size={18} /> Vault Security &amp; Privacy Curtain
           </h4>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: '1.5' }}>
-            Configure automatic vault locking, tab-switch privacy curtain, and printable Zero-Knowledge recovery backup.
+            Configure Quick PIN unlock, automatic vault locking, privacy curtain, and your Zero-Knowledge recovery backup.
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {/* Quick PIN setup */}
+            <div style={{
+              padding: '0.85rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Quick Unlock PIN {hasPin ? '· Active' : '· Not Set'}
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    4–8 digit PIN wrapped with PBKDF2-HMAC-SHA256 (600,000 rounds).
+                  </div>
+                </div>
+                {hasPin && (
+                  <button type="button" onClick={handleRemovePin} className="btn-ghost" style={{ fontSize: '0.78rem', color: '#B23B3B' }}>
+                    Remove PIN
+                  </button>
+                )}
+              </div>
+              <form onSubmit={handleSavePin} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={pinInput}
+                  onChange={e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  placeholder={hasPin ? 'New 4–8 digit PIN' : 'Set 4–8 digit PIN'}
+                  disabled={!isUnlocked}
+                  style={{ flex: 1, minWidth: '140px', padding: '0.4rem 0.7rem', fontSize: '0.84rem' }}
+                />
+                <button
+                  type="submit"
+                  disabled={!isUnlocked || pinInput.length < 4}
+                  className="btn-secondary"
+                  style={{ fontSize: '0.8rem', padding: '0.4rem 0.85rem' }}
+                >
+                  {hasPin ? 'Update PIN' : 'Set PIN'}
+                </button>
+              </form>
+              {pinStatusMsg && (
+                <p style={{ margin: '0.45rem 0 0', fontSize: '0.78rem', color: 'var(--accent-primary)', fontWeight: 500 }}>
+                  {pinStatusMsg}
+                </p>
+              )}
+            </div>
+
             {/* Auto-lock selector */}
             <div style={{
               display: 'flex',
@@ -360,11 +535,45 @@ export function SettingsModal({
                 }}
               >
                 <option value="0">Never (Manual Lock)</option>
+                <option value="1">1 minute</option>
                 <option value="5">5 minutes</option>
                 <option value="15">15 minutes</option>
                 <option value="30">30 minutes</option>
                 <option value="60">60 minutes</option>
               </select>
+            </div>
+
+            {/* Lock on app background */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              padding: '0.85rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                <IconLock size={16} />
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Lock Vault on App Switch
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    Require PIN, biometrics, or passphrase when returning from background.
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLockOnBackground(!lockOnBackground)}
+                className={lockOnBackground ? 'btn-primary' : 'btn-secondary'}
+                style={{ fontSize: '0.8rem', padding: '0.35rem 0.8rem' }}
+              >
+                {lockOnBackground ? 'Enabled' : 'Disabled'}
+              </button>
             </div>
 
             {/* Auto-blur on tab switch */}
@@ -421,7 +630,7 @@ export function SettingsModal({
                     Zero-Knowledge Vault &amp; Recovery Kit
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    AES-256-GCM · PBKDF2-SHA256 ({vaultMetadata?.iterations || 250000} rounds) · {isUnlocked ? 'Unlocked' : 'Locked'}
+                    AES-256-GCM · PBKDF2-SHA256 ({vaultMetadata?.kdfIterations || 600000} rounds) · {isUnlocked ? 'Unlocked' : 'Locked'}
                   </div>
                 </div>
               </div>
@@ -448,7 +657,7 @@ export function SettingsModal({
             <IconClock size={18} /> Daily Reflection Reminders
           </h4>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: '1.5' }}>
-            Set a quiet evening nudge in this browser or download a recurring <code>.ics</code> calendar ritual.
+            Schedule a quiet offline daily notification on your device or export a recurring <code>.ics</code> calendar ritual.
           </p>
 
           <div style={{
@@ -469,7 +678,7 @@ export function SettingsModal({
                     const next = { ...reminderSettings, enabled: e.target.checked };
                     setReminderSettings(next);
                     saveReminderSettings(next);
-                    setReminderMsg(next.enabled ? 'Daily reminder scheduled while app tab is open.' : 'Browser reminder paused.');
+                    setReminderMsg(next.enabled ? 'Daily offline reminder scheduled.' : 'Daily reminder paused.');
                   }}
                 />
                 <span>Enable daily reminder</span>
@@ -500,7 +709,7 @@ export function SettingsModal({
                     const next = { ...reminderSettings, enabled: true };
                     setReminderSettings(next);
                     saveReminderSettings(next);
-                    setReminderMsg('Notifications enabled!');
+                    setReminderMsg('Notifications enabled & scheduled!');
                   } else {
                     setReminderMsg(`Notification permission is "${res}". In-app toast nudges still work.`);
                   }
@@ -508,14 +717,14 @@ export function SettingsModal({
                 className="btn-secondary"
                 style={{ fontSize: '0.8rem', padding: '0.38rem 0.8rem' }}
               >
-                {notifPermission === 'granted' ? 'Notifications Allowed ✓' : 'Allow Browser Notifications'}
+                {notifPermission === 'granted' ? 'Notifications Allowed ✓' : 'Allow Notifications'}
               </button>
 
               <button
                 type="button"
                 onClick={() => {
                   const shown = showDiaryNotification('MyDiary Reflection', reminderSettings.message || 'Take a quiet moment to record today.');
-                  setReminderMsg(shown ? 'Test notification sent!' : 'Browser blocked notifications; in-app reminder will still appear.');
+                  setReminderMsg(shown ? 'Test notification sent!' : 'Notifications blocked; in-app reminder still works.');
                 }}
                 className="btn-ghost"
                 style={{ fontSize: '0.8rem', padding: '0.38rem 0.75rem' }}
@@ -525,19 +734,18 @@ export function SettingsModal({
 
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const ics = generateRitualIcs({
                     time: reminderSettings.time || '20:30',
                     title: 'MyDiary Evening Reflection'
                   });
-                  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = 'mydiary-reflection-ritual.ics';
-                  a.click();
-                  URL.revokeObjectURL(url);
-                  setReminderMsg('Downloaded mydiary-reflection-ritual.ics');
+                  await exportOrShareFile({
+                    filename: 'mydiary-reflection-ritual.ics',
+                    text: ics,
+                    mimeType: 'text/calendar',
+                    title: 'MyDiary Daily Ritual (.ics)'
+                  });
+                  setReminderMsg('Exported mydiary-reflection-ritual.ics');
                 }}
                 className="btn-secondary"
                 style={{ fontSize: '0.8rem', padding: '0.38rem 0.8rem', gap: '0.35rem' }}
@@ -558,10 +766,10 @@ export function SettingsModal({
         {currentUser && (
           <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem' }}>
             <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
-              Account & Privacy
+              Local Profile & Privacy
             </h4>
             <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '1.15rem' }}>
-              <div>Logged in as: <strong>{currentUser.displayName}</strong> ({currentUser.email})</div>
+              <div>Local keeper: <strong>{currentUser.displayName}</strong> ({currentUser.email})</div>
             </div>
 
             {!showDeleteConfirm ? (
@@ -571,7 +779,7 @@ export function SettingsModal({
                 className="btn-ghost"
                 style={{ color: '#B23B3B', fontSize: '0.85rem', padding: '0.4rem 0' }}
               >
-                <IconTrash size={16} /> Delete Account & Clear Memories
+                <IconTrash size={16} /> Delete Local Diary & Clear Memories
               </button>
             ) : (
               <form onSubmit={handleDeleteAccount} style={{
@@ -581,12 +789,12 @@ export function SettingsModal({
                 padding: '1.15rem'
               }}>
                 <p style={{ fontSize: '0.85rem', color: '#B23B3B', marginBottom: '0.85rem', lineHeight: '1.5' }}>
-                  This will permanently delete your account, encrypted diary entries, and all attached photos. Enter your password to confirm:
+                  This will permanently delete your encrypted diary files, attached photos, and voice notes from this device. Enter your master passphrase to confirm:
                 </p>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <input
                     type="password"
-                    placeholder="Current password"
+                    placeholder="Master passphrase"
                     required
                     value={deleteConfirmPassword}
                     onChange={e => setDeleteConfirmPassword(e.target.value)}

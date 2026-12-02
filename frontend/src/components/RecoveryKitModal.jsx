@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useVault } from '../contexts/VaultContext';
-import { IconClose, IconKey, IconPrinter, IconShield } from './Icons';
+import { exportOrShareFile } from '../utils/nativeShare';
+import { IconClose, IconKey, IconPrinter, IconShield, IconDownload } from './Icons';
 
 export function RecoveryKitModal({ isOpen, onClose }) {
   const { currentUser } = useAuth();
   const { isUnlocked, vaultMetadata, exportActiveVaultKeyForRecovery } = useVault();
   const [recoveryKeyB64, setRecoveryKeyB64] = useState('');
   const [error, setError] = useState('');
+  const [generatedDate] = useState(() => new Date().toLocaleDateString());
 
   if (!isOpen) return null;
 
@@ -19,6 +21,34 @@ export function RecoveryKitModal({ isOpen, onClose }) {
     } catch (err) {
       setError(err.message || 'Unable to export vault key.');
     }
+  };
+
+  const handleDownloadKit = async () => {
+    if (!recoveryKeyB64) return;
+    const text = [
+      '=====================================================',
+      'MYDIARY ZERO-KNOWLEDGE RECOVERY KIT',
+      '=====================================================',
+      `Account: ${currentUser?.email || 'Local Device Diary'}`,
+      `Generated On: ${generatedDate}`,
+      `Cipher & KDF: AES-256-GCM / ${vaultMetadata?.kdfAlgorithm || 'PBKDF2-HMAC-SHA256'} (${vaultMetadata?.kdfIterations || 600000} rounds)`,
+      '',
+      '256-BIT VAULT ENCRYPTION KEY (BASE64):',
+      recoveryKeyB64,
+      '',
+      'CONSEQUENCES OF LOSING YOUR ENCRYPTION KEY:',
+      'All diary entries, photos, and voice notes are encrypted locally with AES-256-GCM.',
+      'MyDiary does not store plaintext passphrases or raw keys anywhere.',
+      'If you lose both your passphrase/PIN AND this Recovery Key, your encrypted entries are permanently unrecoverable.',
+      '====================================================='
+    ].join('\n');
+
+    await exportOrShareFile({
+      filename: `mydiary-recovery-kit-${new Date().toISOString().split('T')[0]}.txt`,
+      text,
+      mimeType: 'text/plain',
+      title: 'MyDiary Emergency Recovery Kit'
+    });
   };
 
   return (
@@ -66,17 +96,17 @@ export function RecoveryKitModal({ isOpen, onClose }) {
             <strong style={{ fontSize: '1.05rem' }}>MyDiary Emergency Recovery Sheet</strong>
           </div>
           <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.55, marginBottom: '1rem' }}>
-            Store this sheet offline in a safe place. MyDiary servers never store your plaintext passphrase or vault encryption key.
+            Store this sheet offline in a safe place. MyDiary encrypts all entries locally and never stores your plaintext passphrase or raw vault encryption key. If you lose both your passphrase/PIN and this recovery key, your encrypted entries cannot be decrypted by anyone.
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '0.75rem', fontSize: '0.82rem', marginBottom: '1.1rem' }}>
             <div>
               <div style={{ color: 'var(--text-muted)' }}>Account</div>
-              <strong>{currentUser?.email || 'Local Session'}</strong>
+              <strong>{currentUser?.email || 'Local Device Diary'}</strong>
             </div>
             <div>
               <div style={{ color: 'var(--text-muted)' }}>Generated On</div>
-              <strong>{new Date().toLocaleDateString()}</strong>
+              <strong>{generatedDate}</strong>
             </div>
             <div>
               <div style={{ color: 'var(--text-muted)' }}>Cipher &amp; KDF</div>
@@ -98,7 +128,7 @@ export function RecoveryKitModal({ isOpen, onClose }) {
             }}>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '0.65rem' }}>
                 {isUnlocked
-                  ? 'Reveal your raw 256-bit Vault Encryption Key to print or store offline.'
+                  ? 'Reveal your raw 256-bit Vault Encryption Key to save, share offline, or print.'
                   : 'Unlock your Vault first to reveal your recovery key.'}
               </p>
               <button
@@ -138,7 +168,12 @@ export function RecoveryKitModal({ isOpen, onClose }) {
           )}
         </div>
 
-        <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '1.25rem' }}>
+        <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
+          {recoveryKeyB64 && (
+            <button type="button" onClick={handleDownloadKit} className="btn-secondary" style={{ fontSize: '0.84rem', gap: '0.35rem' }}>
+              <IconDownload size={15} /> Save / Share Key (.txt)
+            </button>
+          )}
           <button type="button" onClick={() => window.print()} className="btn-secondary" style={{ fontSize: '0.84rem' }}>
             <IconPrinter size={15} /> Print / Save PDF
           </button>
