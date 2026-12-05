@@ -83,26 +83,41 @@ export function base64ToUint8Array(base64) {
 // ---------------------------------------------------------------------------
 // Capacitor Filesystem Driver (Android App-Private Directory.Data)
 // ---------------------------------------------------------------------------
-async function capEnsureDir(relDir) {
+let capDirQueue = Promise.resolve();
+
+async function capEnsureDirSingle(relDir) {
   if (!relDir) return;
-  try {
-    await Filesystem.mkdir({
-      path: relDir,
-      directory: Directory.Data,
-      recursive: true
-    });
-  } catch (err) {
-    // Ignore "already exists" errors across Android OS versions
-    const msg = String(err?.message || '').toLowerCase();
-    if (!msg.includes('exist')) {
-      // Verify via stat before rethrowing
+  const parts = String(relDir).split('/').filter(Boolean);
+  let current = '';
+  for (const part of parts) {
+    current = current ? `${current}/${part}` : part;
+    try {
+      await Filesystem.stat({ path: current, directory: Directory.Data });
+      continue;
+    } catch {
+      // Directory does not exist yet; create this segment cleanly
+    }
+    try {
+      await Filesystem.mkdir({
+        path: current,
+        directory: Directory.Data,
+        recursive: true
+      });
+    } catch (err) {
       try {
-        await Filesystem.stat({ path: relDir, directory: Directory.Data });
+        await Filesystem.stat({ path: current, directory: Directory.Data });
       } catch {
         throw err;
       }
     }
   }
+}
+
+async function capEnsureDir(relDir) {
+  if (!relDir) return;
+  const run = capDirQueue.then(() => capEnsureDirSingle(relDir), () => capEnsureDirSingle(relDir));
+  capDirQueue = run.catch(() => {});
+  return run;
 }
 
 async function capWriteTextAtomic(fullPath, text) {
@@ -114,7 +129,8 @@ async function capWriteTextAtomic(fullPath, text) {
       path: tmpPath,
       data: text,
       directory: Directory.Data,
-      encoding: Encoding.UTF8
+      encoding: Encoding.UTF8,
+      recursive: true
     });
     await Filesystem.rename({
       from: tmpPath,
@@ -139,7 +155,8 @@ async function capWriteBytesAtomic(fullPath, u8) {
     await Filesystem.writeFile({
       path: tmpPath,
       data: uint8ArrayToBase64(u8),
-      directory: Directory.Data
+      directory: Directory.Data,
+      recursive: true
     });
     await Filesystem.rename({
       from: tmpPath,

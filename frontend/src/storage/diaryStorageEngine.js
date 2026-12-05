@@ -114,15 +114,18 @@ async function verifyEnvelope(obj) {
 }
 
 async function ensureAllDirectories() {
-  await Promise.all([
-    localFileStore.ensureDir(PATHS.entriesDir),
-    localFileStore.ensureDir(PATHS.photosDir),
-    localFileStore.ensureDir(PATHS.voiceDir),
-    localFileStore.ensureDir(PATHS.attachmentsDir),
-    localFileStore.ensureDir(PATHS.metadataDir),
-    localFileStore.ensureDir(PATHS.wallpapersDir),
-    localFileStore.ensureDir(PATHS.backupsDir)
-  ]);
+  const dirs = [
+    PATHS.entriesDir,
+    PATHS.photosDir,
+    PATHS.voiceDir,
+    PATHS.attachmentsDir,
+    PATHS.metadataDir,
+    PATHS.wallpapersDir,
+    PATHS.backupsDir
+  ];
+  for (const dir of dirs) {
+    await localFileStore.ensureDir(dir);
+  }
 }
 
 async function checkLowStorageWarning() {
