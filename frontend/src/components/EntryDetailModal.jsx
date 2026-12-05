@@ -255,6 +255,24 @@ export function EntryDetailModal({
               </div>
             ) : (
               <>
+                {effectiveWaxSeal && (
+                  <div className="unsealed-letter-banner">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <div className={`wax-seal-realistic wax-seal-${effectiveWaxSeal}`} style={{ width: '38px', height: '38px', flexShrink: 0 }}>
+                        <IconWaxSeal size={17} />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-serif)' }}>
+                          Unsealed Letter
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                          Stamped with {effectiveWaxSeal} wax · {formatEntryDate(entry.entryDate)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {entry.isEncrypted && (
                   <div style={{
                     display: 'inline-flex',

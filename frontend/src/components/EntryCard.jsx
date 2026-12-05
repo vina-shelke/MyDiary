@@ -87,65 +87,245 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
         />
       </div>
 
-      {/* Keepsake Notebook Page Card or Vintage Wax-Sealed Envelope */}
+      {/* Keepsake Notebook Page Card or Realistic Wax-Sealed Vintage Envelope */}
       <article
         onClick={() => onSelect(entry)}
         className={`notebook-page${isEnvelope ? ' wax-sealed-envelope' : ''}`}
         style={{
           flex: 1,
-          padding: isEnvelope ? '0 clamp(0.95rem, 2.5vw, 1.35rem) clamp(1rem, 2.5vw, 1.35rem)' : 'clamp(0.95rem, 2.5vw, 1.35rem)',
+          padding: isEnvelope ? 0 : 'clamp(0.95rem, 2.5vw, 1.35rem)',
           cursor: 'pointer',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
           overflow: 'hidden'
         }}
-        onMouseEnter={e => {
+        onMouseEnter={isEnvelope ? undefined : (e => {
           e.currentTarget.style.transform = 'translateY(-2px)';
           e.currentTarget.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04)';
           e.currentTarget.style.borderColor = 'var(--border-subtle)';
-        }}
-        onMouseLeave={e => {
+        })}
+        onMouseLeave={isEnvelope ? undefined : (e => {
           e.currentTarget.style.transform = 'translateY(0)';
           e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.05)';
           e.currentTarget.style.borderColor = 'var(--border-light)';
-        }}
+        })}
       >
-        {isScrapbook && !isEnvelope && <div className="washi-tape-strip" />}
-
-        {isEnvelope && (
-          <div className="envelope-flap-wrap" aria-hidden="true">
+        {isEnvelope ? (
+          <>
+            {/* Classic Folded Stationery Envelope Geometry (Side, Bottom & Deep Top Flap) */}
             <svg
-              className="envelope-flap-svg"
-              viewBox="0 0 400 54"
+              className="envelope-geometry-svg"
+              viewBox="0 0 600 260"
               preserveAspectRatio="none"
+              aria-hidden="true"
             >
+              {/* Left & Right Side Flaps */}
               <polygon
-                points="0,0 400,0 200,50"
-                fill="rgba(166, 138, 100, 0.14)"
+                points="0,0 286,126 0,260"
+                style={{
+                  fill: 'color-mix(in srgb, var(--paper) 90%, #CEBA9B 10%)',
+                  stroke: 'rgba(134, 96, 62, 0.22)',
+                  strokeWidth: 1
+                }}
               />
-              <polyline
-                points="0,0 200,50 400,0"
-                fill="none"
-                stroke="rgba(140, 108, 72, 0.42)"
-                strokeWidth="1.6"
+              <polygon
+                points="600,0 314,126 600,260"
+                style={{
+                  fill: 'color-mix(in srgb, var(--paper) 88%, #C6B190 12%)',
+                  stroke: 'rgba(134, 96, 62, 0.22)',
+                  strokeWidth: 1
+                }}
               />
-            </svg>
-            <div
-              className={
-                effectiveWaxSeal
-                  ? `wax-seal wax-seal-${effectiveWaxSeal} wax-seal-md envelope-flap-seal`
-                  : 'wax-seal wax-seal-md envelope-flap-seal'
-              }
-              title={sealed ? 'Time Capsule Wax Seal' : `Wax Seal (${effectiveWaxSeal})`}
-            >
-              <IconWaxSeal size={20} />
-            </div>
-          </div>
-        )}
 
-        {/* Card Body: Left Date Badge + Right Entry Content */}
-        <div style={{ display: 'flex', gap: 'clamp(0.75rem, 2vw, 1.15rem)', alignItems: 'flex-start' }}>
+              {/* Bottom Upward Trapezoid Flap */}
+              <path
+                d="M 0,260 L 278,124 Q 300,116 322,124 L 600,260 Z"
+                style={{
+                  fill: 'color-mix(in srgb, var(--paper) 95%, #DFCFAF 5%)',
+                  stroke: 'rgba(134, 96, 62, 0.24)',
+                  strokeWidth: 1.1
+                }}
+              />
+
+              {/* Deep Overlapping Top Triangular Flap */}
+              <g className="envelope-top-flap-group">
+                <path
+                  d="M 0,0 L 600,0 L 315,134 Q 300,143 285,134 Z"
+                  style={{
+                    fill: 'color-mix(in srgb, var(--paper) 97%, #EAE0CA 3%)',
+                    stroke: 'rgba(134, 96, 62, 0.3)',
+                    strokeWidth: 1.15
+                  }}
+                />
+                <path
+                  className="envelope-flap-sheen"
+                  d="M 4,1.5 L 287,132 Q 300,140 313,132 L 596,1.5"
+                  fill="none"
+                  strokeWidth="1"
+                />
+              </g>
+            </svg>
+
+            {/* Discreet Corner Status & Memory Box Star */}
+            <div className="envelope-corner-controls">
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', pointerEvents: 'auto' }}>
+                {isHidden && (
+                  <span style={{
+                    fontSize: '0.62rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    padding: '0.1rem 0.38rem',
+                    borderRadius: 'var(--radius-xs)',
+                    backgroundColor: 'color-mix(in srgb, var(--bg-secondary) 85%, transparent)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-muted)'
+                  }}>
+                    Hidden
+                  </span>
+                )}
+                {entry.isEncrypted && (
+                  <span
+                    title={entry.isDecrypted ? 'End-to-End Encrypted (Decrypted)' : 'End-to-End Encrypted (Locked)'}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      color: entry.isDecrypted ? '#16a34a' : '#d97706'
+                    }}
+                  >
+                    {entry.isDecrypted ? <IconUnlock size={13} /> : <IconLock size={13} />}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite(entry.id);
+                }}
+                className="btn-ghost"
+                title={entry.isFavorite ? 'Remove from Memory Box' : 'Save to Memory Box'}
+                style={{
+                  pointerEvents: 'auto',
+                  padding: '0.28rem',
+                  borderRadius: 'var(--radius-pill)',
+                  color: entry.isFavorite ? 'var(--accent-primary)' : 'var(--text-faint)',
+                  transition: 'transform var(--transition-fast)'
+                }}
+              >
+                <IconStar size={16} filled={entry.isFavorite} />
+              </button>
+            </div>
+
+            {/* Center Sculpted Molten Wax Seal on Flap Tip */}
+            <div className="envelope-center-wax" aria-hidden="true">
+              <div
+                className={`wax-seal-realistic wax-seal-${effectiveWaxSeal || 'ruby'}`}
+                title={sealed ? 'Time Capsule Wax Seal' : `Wax Seal (${effectiveWaxSeal})`}
+              >
+                <IconWaxSeal size={24} />
+              </div>
+            </div>
+
+            {/* Short, Clean Envelope Caption */}
+            <div className="envelope-lower-caption">
+              <h3
+                className="envelope-ruled-title"
+                style={{
+                  color: entry.title ? 'var(--text-primary)' : 'var(--text-muted)',
+                  fontStyle: entry.title ? 'normal' : 'italic'
+                }}
+              >
+                {entry.title || 'A sealed letter'}
+              </h3>
+
+              <div className="envelope-short-meta">
+                {sealed ? (
+                  <span style={{ color: '#B91C1C', fontWeight: 600 }}>
+                    Opens {formatEntryDate(entry.sealedUntil)} · {formatRelativeCountdown(entry.sealedUntil)}
+                  </span>
+                ) : (
+                  <span>
+                    {formatDayNumber(entry.entryDate)} {formatMonthShort(entry.entryDate)} · Tap to open
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Quiet Bottom Pills (Mood, Stickers, Tags & Media Counts) */}
+            {(entry.mood || subMoods.length > 0 || stickers.length > 0 || (entry.tags && entry.tags.length > 0) || (entry.photos && entry.photos.length > 0)) && (
+              <div className="envelope-footer-bar">
+                {entry.mood && (
+                  <span
+                    className="badge-mood"
+                    style={{
+                      backgroundColor: 'color-mix(in srgb, var(--bg-secondary) 75%, transparent)',
+                      borderColor: 'rgba(134, 96, 62, 0.24)',
+                      color: moodColor,
+                      fontWeight: 600
+                    }}
+                  >
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: moodColor }} />
+                    {entry.mood}
+                  </span>
+                )}
+                {subMoods.slice(0, 2).map(sm => (
+                  <span key={sm} className="badge-mood" style={{ fontSize: '0.72rem', opacity: 0.85 }}>
+                    {sm}
+                  </span>
+                ))}
+                {stickers.length > 0 && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem', fontSize: '0.85rem' }}>
+                    {stickers.slice(0, 3).map(id => {
+                      const st = getStickerById(id);
+                      return st ? <span key={id} title={st.label}>{st.emoji}</span> : null;
+                    })}
+                  </span>
+                )}
+                {entry.tags && entry.tags.map(tag => (
+                  <span key={typeof tag === 'string' ? tag : tag.name} className="badge-tag">
+                    #{typeof tag === 'string' ? tag : tag.name}
+                  </span>
+                ))}
+                {entry.photos && entry.photos.length > 0 && (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    {entry.photos.some(p => p.attachmentType === 'audio') && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.1rem 0.36rem', borderRadius: 'var(--radius-xs)', backgroundColor: 'color-mix(in srgb, var(--bg-secondary) 75%, transparent)', border: '1px solid rgba(134, 96, 62, 0.2)' }} title="Audio recordings">
+                        <IconMicrophone size={11} />
+                        {entry.photos.filter(p => p.attachmentType === 'audio').length}
+                      </span>
+                    )}
+                    {entry.photos.some(p => p.attachmentType === 'drawing') && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.1rem 0.36rem', borderRadius: 'var(--radius-xs)', backgroundColor: 'color-mix(in srgb, var(--bg-secondary) 75%, transparent)', border: '1px solid rgba(134, 96, 62, 0.2)' }} title="Drawings">
+                        <IconPencil size={11} />
+                        {entry.photos.filter(p => p.attachmentType === 'drawing').length}
+                      </span>
+                    )}
+                    {entry.photos.some(p => p.attachmentType === 'diagram') && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.1rem 0.36rem', borderRadius: 'var(--radius-xs)', backgroundColor: 'color-mix(in srgb, var(--bg-secondary) 75%, transparent)', border: '1px solid rgba(134, 96, 62, 0.2)' }} title="Diagrams">
+                        <IconDiagram size={11} />
+                        {entry.photos.filter(p => p.attachmentType === 'diagram').length}
+                      </span>
+                    )}
+                    {entry.photos.some(p => !p.attachmentType || p.attachmentType === 'photo') && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', padding: '0.1rem 0.36rem', borderRadius: 'var(--radius-xs)', backgroundColor: 'color-mix(in srgb, var(--bg-secondary) 75%, transparent)', border: '1px solid rgba(134, 96, 62, 0.2)' }} title="Photos">
+                        <IconPhoto size={11} />
+                        {entry.photos.filter(p => !p.attachmentType || p.attachmentType === 'photo').length}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {isScrapbook && <div className="washi-tape-strip" />}
+
+            {/* Card Body: Left Date Badge + Right Entry Content */}
+            <div style={{ display: 'flex', gap: 'clamp(0.75rem, 2vw, 1.15rem)', alignItems: 'flex-start' }}>
           {/* Large Date Badge */}
           <div style={{
             display: 'flex',
@@ -515,6 +695,8 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
             </div>
           )}
         </div>
+          </>
+        )}
       </article>
     </div>
   );
