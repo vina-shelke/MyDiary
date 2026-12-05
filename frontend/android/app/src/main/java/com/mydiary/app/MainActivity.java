@@ -23,6 +23,9 @@ public class MainActivity extends BridgeActivity {
 
         // Enable WebView microphone capture for AudioRecorder.jsx with runtime permission check
         if (this.bridge != null && this.bridge.getWebView() != null) {
+            // Clear HTTP static asset cache on launch so updated APK web bundles always load cleanly
+            // without touching localStorage, IndexedDB, or encrypted diary files.
+            this.bridge.getWebView().clearCache(true);
             this.bridge.getWebView().setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
                 @Override
                 public void onPermissionRequest(final PermissionRequest request) {

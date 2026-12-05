@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mydiary-shell-v2';
+const CACHE_NAME = 'mydiary-shell-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -29,6 +29,22 @@ self.addEventListener('fetch', (event) => {
 
   // Network-only for API requests so encrypted data is always fresh
   if (url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Network-first for HTML document navigations so UI updates apply on refresh
+  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
     return;
   }
 
