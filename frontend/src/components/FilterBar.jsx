@@ -12,7 +12,9 @@ import {
   IconWaxSeal,
   IconLock,
   IconEdit,
-  IconCheck
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp
 } from './Icons';
 import {
   DEFAULT_FILTERS,
@@ -24,15 +26,7 @@ import {
   getActiveFilterSummaryChips,
   getDatePresetRange
 } from '../utils/filters';
-
-const MOODS = [
-  { id: 'happy', label: 'Happy' },
-  { id: 'calm', label: 'Calm' },
-  { id: 'grateful', label: 'Grateful' },
-  { id: 'sad', label: 'Sad' },
-  { id: 'anxious', label: 'Anxious' },
-  { id: 'hopeful', label: 'Hopeful' }
-];
+import { BASE_MOODS } from '../utils/entryMetadata';
 
 const MEDIA_OPTIONS = [
   { id: 'photo', label: 'Photos', Icon: IconPhoto },
@@ -44,8 +38,8 @@ const MEDIA_OPTIONS = [
 
 const DATE_PRESETS = [
   { id: 'today', label: 'Today' },
-  { id: 'last7', label: 'Last 7 days' },
-  { id: 'last30', label: 'Last 30 days' },
+  { id: 'last7', label: '7 days' },
+  { id: 'last30', label: '30 days' },
   { id: 'thisMonth', label: 'This month' },
   { id: 'thisYear', label: 'This year' }
 ];
@@ -59,23 +53,25 @@ const LENGTH_PRESETS = [
 ];
 
 const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'longest', label: 'Longest first' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'oldest', label: 'Oldest' },
+  { value: 'longest', label: 'Longest' },
   { value: 'title', label: 'Title A–Z' },
   { value: 'attachments', label: 'Most media' }
 ];
 
 const SEARCH_SCOPES = [
   { id: 'all', label: 'All fields' },
-  { id: 'title', label: 'Titles only' },
-  { id: 'content', label: 'Body only' },
-  { id: 'tags', label: 'Tags only' }
+  { id: 'title', label: 'Titles' },
+  { id: 'content', label: 'Body' },
+  { id: 'tags', label: 'Tags' }
 ];
 
 export function FilterBar({
   filters = DEFAULT_FILTERS,
   onChangeFilters,
+  onOpenCalendar,
+  customMoods = [],
   availableTags = [],
   savedFilters = [],
   activeSavedFilterId = null,
@@ -88,7 +84,9 @@ export function FilterBar({
   filteredCount = 0,
   totalCount = 0
 }) {
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showSaveForm, setShowSaveForm] = useState(false);
   const [filterName, setFilterName] = useState('');
   const [filterIcon, setFilterIcon] = useState('✨');
   const [editingSavedId, setEditingSavedId] = useState(null);
@@ -98,10 +96,16 @@ export function FilterBar({
   const isFiltered = isAnyFilterActive(filters);
   const customCount = countActiveCustomCriteria(filters);
   const summaryChips = getActiveFilterSummaryChips(filters);
+  const hasDateActive = Boolean(filters.dateFrom || filters.dateTo);
+  const allMoods = [...BASE_MOODS, ...customMoods];
 
-  // Keyboard shortcuts: '/' or Cmd/Ctrl+K focuses search; Cmd/Ctrl+Shift+F toggles Custom Filters
+  // Keyboard shortcuts: Cmd/Ctrl+K or '/' focuses search; Escape closes filter sheet
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isSheetOpen) {
+        setIsSheetOpen(false);
+        return;
+      }
       const tagName = (e.target?.tagName || '').toLowerCase();
       const isTyping = tagName === 'input' || tagName === 'textarea' || tagName === 'select' || e.target?.isContentEditable;
 
@@ -110,27 +114,19 @@ export function FilterBar({
         searchInputRef.current?.focus();
         return;
       }
-
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
-        setIsPanelOpen(prev => !prev);
+        setIsSheetOpen(prev => !prev);
         return;
       }
-
-      if (!isTyping && e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (!isTyping && !isSheetOpen && e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         searchInputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  const singleDateValue =
-    filters.dateFrom && filters.dateFrom === filters.dateTo ? filters.dateFrom : '';
-  const hasDateRange = Boolean(
-    (filters.dateFrom || filters.dateTo) && filters.dateFrom !== filters.dateTo
-  );
+  }, [isSheetOpen]);
 
   const updateField = (patch) => {
     onChangeFilters({ ...filters, ...patch });
@@ -157,11 +153,11 @@ export function FilterBar({
     e.preventDefault();
     const trimmed = filterName.trim();
     if (!trimmed) {
-      setSaveFeedback('Please enter a name for your custom filter.');
+      setSaveFeedback('Enter a name for this filter.');
       return;
     }
     if (!isAnyFilterActive(filters)) {
-      setSaveFeedback('Choose at least one filter criterion before saving.');
+      setSaveFeedback('Select at least one filter before saving.');
       return;
     }
 
@@ -172,10 +168,11 @@ export function FilterBar({
       filters
     });
 
-    setSaveFeedback(editingSavedId ? 'Custom filter updated!' : 'Custom filter saved!');
+    setSaveFeedback(editingSavedId ? 'Filter updated.' : 'Filter saved.');
     setFilterName('');
     setEditingSavedId(null);
-    setTimeout(() => setSaveFeedback(''), 2500);
+    setShowSaveForm(false);
+    setTimeout(() => setSaveFeedback(''), 2200);
   };
 
   const handleStartEditSaved = (sf, e) => {
@@ -184,884 +181,808 @@ export function FilterBar({
     setEditingSavedId(sf.id);
     setFilterName(sf.name);
     setFilterIcon(sf.icon || '✨');
-    setIsPanelOpen(true);
-    setSaveFeedback('');
-  };
-
-  const handleCancelEdit = () => {
-    setEditingSavedId(null);
-    setFilterName('');
-    setFilterIcon('✨');
+    setShowSaveForm(true);
+    setIsSheetOpen(true);
     setSaveFeedback('');
   };
 
   const chipStyle = (active, dangerTint = false) => ({
-    padding: '0.25rem 0.65rem',
-    borderRadius: 'var(--radius-sm)',
+    padding: '0.32rem 0.72rem',
+    minHeight: '34px',
+    borderRadius: 'var(--radius-pill)',
     border: '1px solid',
     borderColor: active ? (dangerTint ? '#B23B3B' : 'var(--accent-primary)') : 'var(--border-light)',
     backgroundColor: active ? (dangerTint ? 'rgba(178, 59, 59, 0.1)' : 'var(--accent-tint)') : 'var(--bg-secondary)',
     color: active ? (dangerTint ? '#B23B3B' : 'var(--accent-primary)') : 'var(--text-secondary)',
-    fontWeight: active ? 600 : 400,
+    fontWeight: active ? 600 : 500,
     fontSize: '0.78rem',
-    flexShrink: 0,
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '0.3rem',
+    gap: '0.35rem',
     cursor: 'pointer',
     transition: 'all var(--transition-fast)'
   });
 
+  // Active chips for timeline strip (including moods, tags, search, and advanced criteria)
+  const timelineActiveChips = [];
+  if (filters.moods?.length > 0) {
+    timelineActiveChips.push({
+      key: 'moods',
+      label: `Mood: ${filters.moods.join(', ')}`,
+      onClear: () => updateField({ moods: [] })
+    });
+  }
+  if (filters.tags?.length > 0) {
+    timelineActiveChips.push({
+      key: 'tags',
+      label: filters.tags.map(t => `#${t}`).join(' '),
+      onClear: () => updateField({ tags: [] })
+    });
+  }
+  for (const chip of summaryChips) {
+    timelineActiveChips.push({
+      key: chip.key,
+      label: chip.label,
+      onClear: () => updateField(chip.clearPatch)
+    });
+  }
+
   return (
-    <div
-      className="filter-bar-card"
-      style={{
-        backgroundColor: 'var(--bg-card)',
-        border: '1px solid var(--border-light)',
-        borderRadius: 'var(--radius-md)',
-        padding: 'clamp(0.75rem, 2vw, 1.15rem)',
-        marginBottom: '1.5rem',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.65rem',
-        boxShadow: 'var(--shadow-subtle)'
-      }}
-    >
-      {/* Top Search, Date & Custom Filters Toggle Row */}
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '0.5rem',
-        alignItems: 'center'
-      }}>
-        {/* Search Box */}
+    <>
+      {/* Minimal Timeline Search & Action Bar */}
+      <div
+        className="filter-bar-card"
+        style={{
+          marginBottom: '1.15rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.5rem'
+        }}
+      >
         <div style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '0.5rem',
-          flex: '1 1 220px',
-          minWidth: 0,
-          backgroundColor: 'var(--bg-secondary)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '0.45rem 0.85rem',
+          gap: '0.45rem',
+          backgroundColor: 'var(--bg-card)',
           border: '1px solid var(--border-light)',
-          transition: 'border-color var(--transition-fast)'
+          borderRadius: 'var(--radius-pill)',
+          padding: '0.22rem 0.35rem 0.22rem 0.85rem',
+          boxShadow: 'var(--shadow-subtle)',
+          minHeight: '44px'
         }}>
-          <IconSearch size={15} className="text-muted" />
+          <IconSearch size={15} className="text-muted" style={{ flexShrink: 0 }} />
           <input
             ref={searchInputRef}
             type="text"
-            placeholder="Search memories (press / or ⌘K)..."
+            placeholder="Search memories..."
+            aria-label="Search memories"
             value={filters.search}
             onChange={e => updateField({ search: e.target.value })}
             style={{
               border: 'none',
               outline: 'none',
-              padding: 0,
-              fontSize: '0.85rem',
-              width: '100%',
+              padding: '0.25rem 0',
+              fontSize: '0.88rem',
+              flex: 1,
+              minWidth: 0,
               backgroundColor: 'transparent',
               boxShadow: 'none'
             }}
           />
+
           {filters.search && (
             <button
               type="button"
               onClick={() => updateField({ search: '' })}
               className="btn-ghost"
-              style={{ padding: '0.15rem', borderRadius: 'var(--radius-xs)' }}
               aria-label="Clear search"
+              style={{
+                minWidth: '34px',
+                minHeight: '34px',
+                padding: '0.2rem',
+                borderRadius: '50%'
+              }}
             >
-              <IconClose size={13} />
+              <IconClose size={14} />
             </button>
           )}
-        </div>
 
-        {/* Single-Day Date Box or Date Range Pill */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.45rem',
-          backgroundColor: 'var(--bg-secondary)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '0.45rem 0.75rem',
-          border: '1px solid',
-          borderColor: (singleDateValue || hasDateRange) ? 'var(--accent-primary)' : 'var(--border-light)',
-          flexShrink: 0
-        }}>
-          <IconCalendar size={14} className="text-muted" />
-          {hasDateRange ? (
+          {/* Compact Calendar Popup / Bottom Sheet Trigger */}
+          {onOpenCalendar && (
             <button
               type="button"
-              onClick={() => setIsPanelOpen(true)}
-              style={{
-                fontSize: '0.8rem',
-                color: 'var(--accent-primary)',
-                fontWeight: 600,
-                padding: 0,
-                border: 'none',
-                background: 'none'
-              }}
-              title="Edit date range in Custom Filters"
-            >
-              {filters.dateFrom || 'Any'} &rarr; {filters.dateTo || 'Today'}
-            </button>
-          ) : (
-            <input
-              type="date"
-              value={singleDateValue}
-              onChange={e => {
-                const v = e.target.value;
-                updateField({ dateFrom: v, dateTo: v });
-              }}
-              title="Filter by memory date"
-              style={{
-                border: 'none',
-                outline: 'none',
-                padding: 0,
-                fontSize: '0.825rem',
-                backgroundColor: 'transparent',
-                color: 'var(--text-secondary)',
-                boxShadow: 'none'
-              }}
-            />
-          )}
-          {(singleDateValue || hasDateRange) && (
-            <button
-              type="button"
-              onClick={() => updateField({ dateFrom: '', dateTo: '' })}
+              onClick={onOpenCalendar}
               className="btn-ghost"
-              style={{ padding: '0.15rem', borderRadius: 'var(--radius-xs)' }}
-              aria-label="Clear date filter"
+              aria-label="Open calendar"
+              title={hasDateActive ? 'Calendar (date filter active)' : 'Open calendar'}
+              style={{
+                minWidth: '36px',
+                minHeight: '36px',
+                padding: '0.35rem',
+                borderRadius: '50%',
+                backgroundColor: hasDateActive ? 'var(--accent-tint)' : 'transparent',
+                color: hasDateActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                flexShrink: 0
+              }}
             >
-              <IconClose size={13} />
+              <IconCalendar size={17} />
             </button>
           )}
-        </div>
 
-        {/* Custom Filters Builder Toggle */}
-        <button
-          type="button"
-          onClick={() => setIsPanelOpen(prev => !prev)}
-          aria-expanded={isPanelOpen}
-          className={isPanelOpen ? 'btn-primary' : 'btn-secondary'}
-          title="Open Custom Filters builder (⌘⇧F)"
-          style={{
-            padding: '0.45rem 0.85rem',
-            fontSize: '0.82rem',
-            gap: '0.4rem',
-            flexShrink: 0,
-            borderColor: !isPanelOpen && customCount > 0 ? 'var(--accent-primary)' : undefined
-          }}
-        >
-          <IconSliders size={14} />
-          <span>Custom Filters</span>
-          {customCount > 0 && (
-            <span style={{
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              padding: '0.05rem 0.42rem',
-              borderRadius: 'var(--radius-pill)',
-              backgroundColor: isPanelOpen ? 'rgba(255,255,255,0.22)' : 'var(--accent-tint)',
-              color: isPanelOpen ? 'var(--accent-text)' : 'var(--accent-primary)',
-              lineHeight: 1.3
-            }}>
-              {customCount}
-            </span>
-          )}
-        </button>
-
-        {/* Clear Filters Button */}
-        {isFiltered && (
+          {/* Compact Filters Sheet Trigger */}
           <button
             type="button"
-            onClick={onClear}
+            onClick={() => setIsSheetOpen(true)}
+            aria-label="Open filters"
+            aria-expanded={isSheetOpen}
             className="btn-ghost"
             style={{
-              fontSize: '0.8rem',
-              color: 'var(--accent-primary)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.35rem 0.65rem',
-              backgroundColor: 'var(--accent-tint)',
-              flexShrink: 0
-            }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
-
-      {/* Quick Mood & Tag chip row */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: '0.35rem',
-          paddingTop: '0.5rem',
-          paddingBottom: '0.2rem',
-          borderTop: '1px solid var(--border-light)',
-          fontSize: '0.8rem'
-        }}
-      >
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500, marginRight: '0.2rem', flexShrink: 0 }}>
-          Mood:
-        </span>
-        <button
-          type="button"
-          onClick={() => updateField({ moods: [] })}
-          style={chipStyle(filters.moods.length === 0)}
-        >
-          All
-        </button>
-        {MOODS.map(m => {
-          const active = filters.moods.includes(m.id);
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => toggleArrayItem('moods', m.id)}
-              style={{ ...chipStyle(active), textTransform: 'capitalize' }}
-            >
-              {m.label}
-            </button>
-          );
-        })}
-
-        {availableTags.length > 0 && (
-          <>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500, marginLeft: '0.4rem', marginRight: '0.2rem', flexShrink: 0 }}>
-              Tag:
-            </span>
-            {availableTags.slice(0, 8).map(t => {
-              const active = filters.tags.includes(t);
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => toggleArrayItem('tags', t)}
-                  style={{
-                    ...chipStyle(active),
-                    color: active ? 'var(--accent-primary)' : 'var(--text-muted)'
-                  }}
-                >
-                  #{t}
-                </button>
-              );
-            })}
-          </>
-        )}
-      </div>
-
-      {/* Active Custom Summary Chips (when panel is collapsed) */}
-      {!isPanelOpen && summaryChips.length > 0 && (
-        <div
-          className="touch-scroll-x"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            paddingTop: '0.45rem',
-            borderTop: '1px solid var(--border-light)',
-            fontSize: '0.75rem'
-          }}
-        >
-          <span style={{ color: 'var(--text-muted)', fontWeight: 500, flexShrink: 0 }}>Active:</span>
-          {summaryChips.map(chip => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => updateField(chip.clearPatch)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.16rem 0.55rem',
-                borderRadius: 'var(--radius-pill)',
-                backgroundColor: 'var(--accent-tint)',
-                color: 'var(--accent-primary)',
-                border: '1px solid var(--accent-primary)',
-                fontSize: '0.74rem',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Click to remove this filter"
-            >
-              <span>{chip.label}</span>
-              <IconClose size={11} />
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Saved Custom Filters Strip + Smart Quick Presets */}
-      <div
-        className="touch-scroll-x"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.4rem',
-          paddingTop: '0.5rem',
-          borderTop: '1px solid var(--border-light)',
-          fontSize: '0.78rem'
-        }}
-      >
-        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500, marginRight: '0.15rem', flexShrink: 0 }}>
-          {savedFilters.length > 0 ? 'Saved Filters:' : 'Quick Presets:'}
-        </span>
-
-        {savedFilters.length > 0 ? (
-          savedFilters.map((sf, idx) => {
-            const isActive = activeSavedFilterId === sf.id;
-            return (
-              <div
-                key={sf.id}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  borderRadius: 'var(--radius-pill)',
-                  border: '1px solid',
-                  borderColor: isActive ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                  backgroundColor: isActive ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                  color: isActive ? 'var(--accent-primary)' : 'var(--text-primary)',
-                  padding: '0.2rem 0.35rem 0.2rem 0.6rem',
-                  gap: '0.28rem',
-                  flexShrink: 0,
-                  transition: 'all var(--transition-fast)'
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => onApplySavedFilter(sf)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.28rem',
-                    fontSize: '0.78rem',
-                    fontWeight: isActive ? 600 : 500,
-                    padding: 0
-                  }}
-                  title={`Apply custom filter "${sf.name}"`}
-                >
-                  <span>{sf.icon || '✨'}</span>
-                  <span>{sf.name}</span>
-                </button>
-
-                {onTogglePinSavedFilter && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onTogglePinSavedFilter(sf.id);
-                    }}
-                    className="btn-ghost"
-                    style={{
-                      padding: '0.1rem 0.2rem',
-                      borderRadius: '50%',
-                      fontSize: '0.68rem',
-                      color: sf.pinned ? 'var(--accent-primary)' : 'var(--text-faint)'
-                    }}
-                    title={sf.pinned ? 'Unpin default startup filter' : 'Pin as default startup filter'}
-                    aria-label={sf.pinned ? `Unpin ${sf.name}` : `Pin ${sf.name}`}
-                  >
-                    📌
-                  </button>
-                )}
-
-                {onReorderSavedFilter && savedFilters.length > 1 && isActive && (
-                  <>
-                    {idx > 0 && (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onReorderSavedFilter(sf.id, 'left'); }}
-                        className="btn-ghost"
-                        style={{ padding: '0.08rem 0.2rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}
-                        title="Move left"
-                        aria-label={`Move ${sf.name} left`}
-                      >
-                        &lsaquo;
-                      </button>
-                    )}
-                    {idx < savedFilters.length - 1 && (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); onReorderSavedFilter(sf.id, 'right'); }}
-                        className="btn-ghost"
-                        style={{ padding: '0.08rem 0.2rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}
-                        title="Move right"
-                        aria-label={`Move ${sf.name} right`}
-                      >
-                        &rsaquo;
-                      </button>
-                    )}
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  onClick={(e) => handleStartEditSaved(sf, e)}
-                  className="btn-ghost"
-                  style={{ padding: '0.12rem', borderRadius: '50%', color: 'var(--text-muted)' }}
-                  title={`Edit "${sf.name}"`}
-                  aria-label={`Edit custom filter ${sf.name}`}
-                >
-                  <IconEdit size={11} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (editingSavedId === sf.id) handleCancelEdit();
-                    onDeleteSavedFilter(sf.id);
-                  }}
-                  className="btn-ghost"
-                  style={{ padding: '0.12rem', borderRadius: '50%', color: 'var(--text-muted)' }}
-                  title={`Delete "${sf.name}"`}
-                  aria-label={`Delete custom filter ${sf.name}`}
-                >
-                  <IconClose size={11} />
-                </button>
-              </div>
-            );
-          })
-        ) : (
-          SMART_FILTER_PRESETS.map(preset => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => onChangeFilters(preset.getFilters())}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.2rem 0.65rem',
-                borderRadius: 'var(--radius-pill)',
-                border: '1px solid var(--border-subtle)',
-                backgroundColor: 'var(--bg-secondary)',
-                color: 'var(--text-secondary)',
-                fontSize: '0.76rem',
-                flexShrink: 0
-              }}
-              title={`Try "${preset.name}" preset`}
-            >
-              <span>{preset.icon}</span>
-              <span>{preset.name}</span>
-            </button>
-          ))
-        )}
-
-        {isFiltered && !activeSavedFilterId && !isPanelOpen && (
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(true)}
-            style={{
-              padding: '0.22rem 0.65rem',
+              minWidth: '38px',
+              minHeight: '36px',
+              padding: customCount > 0 ? '0.32rem 0.65rem' : '0.35rem',
               borderRadius: 'var(--radius-pill)',
-              border: '1px dashed var(--accent-primary)',
-              color: 'var(--accent-primary)',
-              fontSize: '0.76rem',
-              fontWeight: 500,
+              backgroundColor: customCount > 0 ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+              color: customCount > 0 ? 'var(--accent-primary)' : 'var(--text-primary)',
+              gap: '0.3rem',
+              fontSize: '0.78rem',
+              fontWeight: 600,
               flexShrink: 0
             }}
+            title="Custom Filters"
           >
-            + Save as custom filter
+            <IconSliders size={16} />
+            {customCount > 0 && <span>{customCount}</span>}
           </button>
-        )}
-      </div>
+        </div>
 
-      {/* Expandable Custom Filter Builder Panel */}
-      {isPanelOpen && (
-        <div
-          className="custom-filter-panel"
-          style={{
-            marginTop: '0.25rem',
-            paddingTop: '0.95rem',
-            borderTop: '1px solid var(--border-subtle)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.95rem'
-          }}
-        >
-          {/* Grid of Filter Dimensions */}
+        {/* Active Filter Summary Strip (only visible when filters/search are active) */}
+        {isFiltered && (timelineActiveChips.length > 0 || filters.search) && (
           <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
-            gap: '1rem'
-          }}>
-            {/* 1. Date Range & Quick Window */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Date Range
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                <input
-                  type="date"
-                  value={filters.dateFrom}
-                  onChange={e => updateField({ dateFrom: e.target.value })}
-                  aria-label="Filter from date"
-                  style={{ flex: '1 1 110px', padding: '0.35rem 0.55rem', fontSize: '0.8rem', backgroundColor: 'var(--bg-secondary)' }}
-                />
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>to</span>
-                <input
-                  type="date"
-                  value={filters.dateTo}
-                  onChange={e => updateField({ dateTo: e.target.value })}
-                  aria-label="Filter to date"
-                  style={{ flex: '1 1 110px', padding: '0.35rem 0.55rem', fontSize: '0.8rem', backgroundColor: 'var(--bg-secondary)' }}
-                />
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
-                {DATE_PRESETS.map(p => {
-                  const range = getDatePresetRange(p.id);
-                  const active = filters.dateFrom === range.dateFrom && filters.dateTo === range.dateTo;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => updateField(active ? { dateFrom: '', dateTo: '' } : range)}
-                      style={{ ...chipStyle(active), fontSize: '0.72rem', padding: '0.18rem 0.5rem' }}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2. Attachments / Media Type */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Attachments &amp; Media
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                {MEDIA_OPTIONS.map(({ id, label, Icon }) => {
-                  const active = filters.mediaTypes.includes(id);
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => toggleArrayItem('mediaTypes', id)}
-                      style={chipStyle(active)}
-                    >
-                      {Icon && <Icon size={12} />}
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.2rem' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', alignSelf: 'center' }}>Search in:</span>
-                {SEARCH_SCOPES.map(sc => (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    onClick={() => updateField({ searchScope: sc.id })}
-                    style={{ ...chipStyle(filters.searchScope === sc.id), fontSize: '0.71rem', padding: '0.16rem 0.48rem' }}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. Keepsake Traits, Wax Seal Types & Time Capsules */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Memory Traits &amp; Wax Seals
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                <button
-                  type="button"
-                  onClick={() => updateField({ favoriteOnly: !filters.favoriteOnly })}
-                  style={chipStyle(filters.favoriteOnly)}
-                >
-                  <IconStar size={12} filled={filters.favoriteOnly} />
-                  <span>Favorites Only</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateField({ hasWaxSeal: !filters.hasWaxSeal })}
-                  style={chipStyle(filters.hasWaxSeal)}
-                >
-                  <IconWaxSeal size={12} />
-                  <span>Any Wax Seal</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateField({ hasStickers: !filters.hasStickers })}
-                  style={chipStyle(!!filters.hasStickers)}
-                >
-                  <span>🏷️</span>
-                  <span>Has Stickers</span>
-                </button>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
-                {WAX_SEAL_TYPES.map(ws => {
-                  const active = filters.waxSealTypes.includes(ws.id);
-                  return (
-                    <button
-                      key={ws.id}
-                      type="button"
-                      onClick={() => toggleArrayItem('waxSealTypes', ws.id)}
-                      style={{ ...chipStyle(active), fontSize: '0.71rem', padding: '0.16rem 0.48rem' }}
-                    >
-                      <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: ws.color }} />
-                      <span>{ws.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.1rem' }}>
-                {[
-                  { id: 'all', label: 'All Entries' },
-                  { id: 'sealed', label: 'Time Capsules' },
-                  { id: 'unsealed', label: 'Open Entries' }
-                ].map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updateField({ capsuleStatus: opt.id })}
-                    style={{ ...chipStyle(filters.capsuleStatus === opt.id), fontSize: '0.72rem', padding: '0.18rem 0.5rem' }}
-                  >
-                    {opt.id === 'sealed' && <IconLock size={11} />}
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.1rem' }}>
-                {[
-                  { id: 'hide', label: 'Hide Extra-Private' },
-                  { id: 'include', label: 'Include Private' },
-                  { id: 'only', label: 'Private Only' }
-                ].map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updateField({ hiddenVisibility: opt.id })}
-                    style={{ ...chipStyle((filters.hiddenVisibility || 'hide') === opt.id), fontSize: '0.71rem', padding: '0.16rem 0.48rem' }}
-                  >
-                    <IconLock size={11} />
-                    <span>{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 4. Length & Sort Order */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Entry Length &amp; Sort
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
-                {LENGTH_PRESETS.map(opt => {
-                  const active = filters.minWords === opt.minWords && filters.maxWords === opt.maxWords;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => updateField({ minWords: opt.minWords, maxWords: opt.maxWords })}
-                      style={{ ...chipStyle(active), fontSize: '0.73rem', padding: '0.18rem 0.5rem' }}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.15rem' }}>
-                {SORT_OPTIONS.map(opt => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => updateField({ sortBy: opt.value })}
-                    style={{ ...chipStyle(filters.sortBy === opt.value), fontSize: '0.73rem', padding: '0.18rem 0.5rem' }}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Exclude Moods (Negation) */}
-          <div style={{
-            paddingTop: '0.65rem',
-            borderTop: '1px solid var(--border-light)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '0.35rem'
+            gap: '0.35rem',
+            paddingLeft: '0.2rem'
           }}>
-            <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '0.2rem' }}>
-              Exclude Moods:
-            </span>
-            {MOODS.map(m => (
+            {timelineActiveChips.map(chip => (
               <button
-                key={m.id}
+                key={chip.key}
                 type="button"
-                onClick={() => toggleArrayItem('excludeMoods', m.id)}
-                style={{ ...chipStyle(filters.excludeMoods.includes(m.id), true), fontSize: '0.72rem', padding: '0.18rem 0.5rem' }}
+                onClick={chip.onClear}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  padding: '0.2rem 0.58rem',
+                  borderRadius: 'var(--radius-pill)',
+                  backgroundColor: 'var(--accent-tint)',
+                  color: 'var(--accent-primary)',
+                  border: '1px solid var(--accent-primary)',
+                  fontSize: '0.74rem',
+                  fontWeight: 500,
+                  cursor: 'pointer'
+                }}
               >
-                &minus; {m.label}
+                <span>{chip.label}</span>
+                <IconClose size={11} />
               </button>
             ))}
+            <button
+              type="button"
+              onClick={onClear}
+              className="btn-ghost"
+              style={{
+                fontSize: '0.74rem',
+                padding: '0.2rem 0.55rem',
+                borderRadius: 'var(--radius-pill)',
+                color: 'var(--text-muted)'
+              }}
+            >
+              Clear All
+            </button>
           </div>
+        )}
+      </div>
 
-          {/* Full Tag Multi-Select, Exclude Tags & Match Mode */}
-          {availableTags.length > 0 && (
-            <div style={{
-              paddingTop: '0.65rem',
-              borderTop: '1px solid var(--border-light)',
+      {/* Redesigned Custom Filters Bottom Sheet / Dialog */}
+      {isSheetOpen && (
+        <div
+          className="modal-overlay bottom-sheet-overlay"
+          onClick={() => setIsSheetOpen(false)}
+          style={{ zIndex: 1100 }}
+        >
+          <div
+            className="modal-content bottom-sheet-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Custom Filters"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '640px',
+              width: '100%',
+              maxHeight: '90dvh',
               display: 'flex',
               flexDirection: 'column',
-              gap: '0.5rem'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Include Tags ({availableTags.length})
-                </label>
-                <div className="segmented-control" style={{ padding: '2px' }}>
-                  <button
-                    type="button"
-                    onClick={() => updateField({ tagMatchMode: 'any' })}
-                    className={`segmented-item ${filters.tagMatchMode === 'any' ? 'active' : ''}`}
-                    style={{ padding: '0.18rem 0.55rem', fontSize: '0.74rem' }}
-                  >
-                    Match Any Tag
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateField({ tagMatchMode: 'all' })}
-                    className={`segmented-item ${filters.tagMatchMode === 'all' ? 'active' : ''}`}
-                    style={{ padding: '0.18rem 0.55rem', fontSize: '0.74rem' }}
-                  >
-                    Match All Tags
-                  </button>
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                {availableTags.map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => toggleArrayItem('tags', t)}
-                    style={chipStyle(filters.tags.includes(t))}
-                  >
-                    #{t}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', marginTop: '0.15rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.15rem' }}>
-                  Exclude Tags:
-                </span>
-                {availableTags.map(t => (
-                  <button
-                    key={`ex-${t}`}
-                    type="button"
-                    onClick={() => toggleArrayItem('excludeTags', t)}
-                    style={{ ...chipStyle(filters.excludeTags.includes(t), true), fontSize: '0.72rem', padding: '0.16rem 0.48rem' }}
-                  >
-                    &minus; #{t}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Save Custom Filter Form */}
-          <form
-            onSubmit={handleSaveSubmit}
-            style={{
-              paddingTop: '0.75rem',
-              borderTop: '1px solid var(--border-light)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.65rem'
+              overflow: 'hidden',
+              padding: 0
             }}
           >
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem', flex: '1 1 min(100%, 320px)' }}>
-              {/* Icon Picker */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', flexWrap: 'wrap' }}>
-                {FILTER_ICONS.map(ic => (
-                  <button
-                    key={ic}
-                    type="button"
-                    onClick={() => setFilterIcon(ic)}
-                    style={{
-                      width: '26px',
-                      height: '26px',
-                      borderRadius: 'var(--radius-xs)',
-                      border: '1px solid',
-                      borderColor: filterIcon === ic ? 'var(--accent-primary)' : 'transparent',
-                      backgroundColor: filterIcon === ic ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                      fontSize: '0.82rem',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                    title={`Use ${ic} icon`}
-                  >
-                    {ic}
-                  </button>
-                ))}
+            <div className="bottom-sheet-handle" style={{ marginTop: '0.65rem', marginBottom: 0 }} aria-hidden="true" />
+
+            {/* Sticky Sheet Header */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0.85rem 1.2rem',
+              borderBottom: '1px solid var(--border-light)',
+              flexShrink: 0
+            }}>
+              <div>
+                <h2 style={{ fontSize: '1.1rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                  Filters
+                </h2>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  {filteredCount} of {totalCount} {totalCount === 1 ? 'memory' : 'memories'}
+                </span>
               </div>
-
-              <input
-                type="text"
-                value={filterName}
-                onChange={e => setFilterName(e.target.value)}
-                placeholder={editingSavedId ? 'Rename custom filter...' : 'Name this custom filter (e.g., Travel Photos)'}
-                maxLength={32}
-                style={{
-                  flex: '1 1 180px',
-                  padding: '0.38rem 0.7rem',
-                  fontSize: '0.82rem',
-                  backgroundColor: 'var(--bg-secondary)'
-                }}
-              />
-
               <button
-                type="submit"
-                className="btn-primary"
-                style={{ padding: '0.4rem 0.85rem', fontSize: '0.8rem' }}
+                type="button"
+                onClick={() => setIsSheetOpen(false)}
+                className="btn-ghost"
+                aria-label="Close filters"
+                style={{ minWidth: '40px', minHeight: '40px', padding: '0.4rem' }}
               >
-                <IconCheck size={14} />
-                <span>{editingSavedId ? 'Update Filter' : 'Save Filter'}</span>
+                <IconClose size={18} />
               </button>
+            </div>
 
-              {editingSavedId && (
+            {/* Scrollable Categories */}
+            <div style={{
+              overflowY: 'auto',
+              padding: '1rem 1.2rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1.15rem',
+              flex: 1
+            }}>
+              {/* Category 1: Saved Filters & Quick Views */}
+              <section>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                    {savedFilters.length > 0 ? 'Saved & Quick Views' : 'Quick Views'}
+                  </span>
+                  {isFiltered && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSaveForm(prev => !prev)}
+                      className="btn-ghost"
+                      style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', padding: '0.15rem 0.45rem' }}
+                    >
+                      {showSaveForm ? 'Cancel' : '+ Save Current'}
+                    </button>
+                  )}
+                </div>
+
+                {savedFilters.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                    {savedFilters.map((sf, idx) => {
+                      const active = activeSavedFilterId === sf.id;
+                      return (
+                        <div
+                          key={sf.id}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            borderRadius: 'var(--radius-pill)',
+                            border: '1px solid',
+                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                            backgroundColor: active ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                            color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                            padding: '0.2rem 0.4rem 0.2rem 0.65rem',
+                            gap: '0.25rem'
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onApplySavedFilter(sf)}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', fontWeight: active ? 600 : 500, padding: 0 }}
+                          >
+                            <span>{sf.icon || '✨'}</span>
+                            <span>{sf.name}</span>
+                          </button>
+                          {onTogglePinSavedFilter && (
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); onTogglePinSavedFilter(sf.id); }}
+                              className="btn-ghost"
+                              style={{ padding: '0.1rem 0.18rem', fontSize: '0.68rem', opacity: sf.pinned ? 1 : 0.45 }}
+                              title={sf.pinned ? 'Unpin' : 'Pin as default'}
+                            >
+                              📌
+                            </button>
+                          )}
+                          {onReorderSavedFilter && savedFilters.length > 1 && active && idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); onReorderSavedFilter(sf.id, 'left'); }}
+                              className="btn-ghost"
+                              style={{ padding: '0.1rem 0.18rem', fontSize: '0.72rem' }}
+                              aria-label="Move left"
+                            >
+                              &lsaquo;
+                            </button>
+                          )}
+                          {onReorderSavedFilter && savedFilters.length > 1 && active && idx < savedFilters.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); onReorderSavedFilter(sf.id, 'right'); }}
+                              className="btn-ghost"
+                              style={{ padding: '0.1rem 0.18rem', fontSize: '0.72rem' }}
+                              aria-label="Move right"
+                            >
+                              &rsaquo;
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => handleStartEditSaved(sf, e)}
+                            className="btn-ghost"
+                            style={{ padding: '0.15rem', color: 'var(--text-muted)' }}
+                            aria-label={`Edit ${sf.name}`}
+                          >
+                            <IconEdit size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); onDeleteSavedFilter(sf.id); }}
+                            className="btn-ghost"
+                            style={{ padding: '0.15rem', color: 'var(--text-muted)' }}
+                            aria-label={`Delete ${sf.name}`}
+                          >
+                            <IconClose size={11} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem' }}>
+                  {SMART_FILTER_PRESETS.map(preset => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => onChangeFilters(preset.getFilters())}
+                      style={chipStyle(false)}
+                    >
+                      <span>{preset.icon}</span>
+                      <span>{preset.name}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {showSaveForm && (
+                  <form
+                    onSubmit={handleSaveSubmit}
+                    style={{
+                      marginTop: '0.65rem',
+                      padding: '0.75rem',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: 'var(--bg-secondary)',
+                      border: '1px solid var(--border-light)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.5rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+                      {FILTER_ICONS.map(ic => (
+                        <button
+                          key={ic}
+                          type="button"
+                          onClick={() => setFilterIcon(ic)}
+                          style={{
+                            width: '28px',
+                            height: '28px',
+                            borderRadius: 'var(--radius-xs)',
+                            border: '1px solid',
+                            borderColor: filterIcon === ic ? 'var(--accent-primary)' : 'transparent',
+                            backgroundColor: filterIcon === ic ? 'var(--accent-tint)' : 'var(--bg-card)',
+                            fontSize: '0.84rem'
+                          }}
+                        >
+                          {ic}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <input
+                        type="text"
+                        value={filterName}
+                        onChange={e => setFilterName(e.target.value)}
+                        placeholder="Filter name..."
+                        maxLength={32}
+                        style={{ flex: 1, minWidth: '140px', padding: '0.4rem 0.65rem', fontSize: '0.84rem' }}
+                      />
+                      <button type="submit" className="btn-primary" style={{ padding: '0.4rem 0.85rem', fontSize: '0.8rem' }}>
+                        <IconCheck size={14} /> {editingSavedId ? 'Update' : 'Save'}
+                      </button>
+                    </div>
+                    {saveFeedback && (
+                      <span style={{ fontSize: '0.76rem', color: 'var(--accent-primary)' }}>{saveFeedback}</span>
+                    )}
+                  </form>
+                )}
+              </section>
+
+              {/* Category 2: Moods & Tags */}
+              <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.95rem' }}>
+                <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                  Moods
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => updateField({ moods: [] })}
+                    style={chipStyle(filters.moods.length === 0)}
+                  >
+                    All
+                  </button>
+                  {allMoods.map(m => {
+                    const active = filters.moods.includes(m.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => toggleArrayItem('moods', m.id)}
+                        style={{ ...chipStyle(active), textTransform: 'capitalize' }}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {availableTags.length > 0 && (
+                  <div style={{ marginTop: '0.85rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                        Tags
+                      </span>
+                      <div className="segmented-control" style={{ padding: '2px' }}>
+                        <button
+                          type="button"
+                          onClick={() => updateField({ tagMatchMode: 'any' })}
+                          className={`segmented-item ${filters.tagMatchMode === 'any' ? 'active' : ''}`}
+                          style={{ padding: '0.16rem 0.5rem', fontSize: '0.72rem' }}
+                        >
+                          Any
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateField({ tagMatchMode: 'all' })}
+                          className={`segmented-item ${filters.tagMatchMode === 'all' ? 'active' : ''}`}
+                          style={{ padding: '0.16rem 0.5rem', fontSize: '0.72rem' }}
+                        >
+                          All
+                        </button>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                      {availableTags.map(t => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => toggleArrayItem('tags', t)}
+                          style={chipStyle(filters.tags.includes(t))}
+                        >
+                          #{t}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Category 3: Media, Highlights & Sort */}
+              <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.95rem' }}>
+                <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                  Attachments &amp; Highlights
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem', marginBottom: '0.65rem' }}>
+                  {MEDIA_OPTIONS.map(({ id, label, Icon }) => {
+                    const active = filters.mediaTypes.includes(id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => toggleArrayItem('mediaTypes', id)}
+                        style={chipStyle(active)}
+                      >
+                        {Icon && <Icon size={13} />}
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => updateField({ favoriteOnly: !filters.favoriteOnly })}
+                    style={chipStyle(filters.favoriteOnly)}
+                  >
+                    <IconStar size={13} filled={filters.favoriteOnly} />
+                    <span>Favorites</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateField({ hasWaxSeal: !filters.hasWaxSeal })}
+                    style={chipStyle(filters.hasWaxSeal)}
+                  >
+                    <IconWaxSeal size={13} />
+                    <span>Wax Seal</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateField({ hasStickers: !filters.hasStickers })}
+                    style={chipStyle(!!filters.hasStickers)}
+                  >
+                    <span>Decorated</span>
+                  </button>
+                </div>
+
+                <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', marginBottom: '0.45rem' }}>
+                  Sort By
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem' }}>
+                  {SORT_OPTIONS.map(opt => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => updateField({ sortBy: opt.value })}
+                      style={chipStyle(filters.sortBy === opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* Category 4: Expandable Advanced Filters */}
+              <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.85rem' }}>
                 <button
                   type="button"
-                  onClick={handleCancelEdit}
-                  className="btn-ghost"
-                  style={{ padding: '0.38rem 0.65rem', fontSize: '0.78rem' }}
+                  onClick={() => setShowAdvanced(prev => !prev)}
+                  aria-expanded={showAdvanced}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.35rem 0',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: 'var(--text-primary)'
+                  }}
                 >
-                  Cancel
+                  <span>Advanced Filters</span>
+                  {showAdvanced ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
                 </button>
-              )}
+
+                {showAdvanced && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', marginTop: '0.75rem' }}>
+                    {/* Date Window */}
+                    <div>
+                      <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                        Date Range
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                        <input
+                          type="date"
+                          value={filters.dateFrom}
+                          onChange={e => updateField({ dateFrom: e.target.value })}
+                          aria-label="Filter from date"
+                          style={{ flex: '1 1 120px', padding: '0.35rem 0.55rem', fontSize: '0.8rem' }}
+                        />
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>to</span>
+                        <input
+                          type="date"
+                          value={filters.dateTo}
+                          onChange={e => updateField({ dateTo: e.target.value })}
+                          aria-label="Filter to date"
+                          style={{ flex: '1 1 120px', padding: '0.35rem 0.55rem', fontSize: '0.8rem' }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                        {DATE_PRESETS.map(p => {
+                          const range = getDatePresetRange(p.id);
+                          const active = filters.dateFrom === range.dateFrom && filters.dateTo === range.dateTo;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => updateField(active ? { dateFrom: '', dateTo: '' } : range)}
+                              style={chipStyle(active)}
+                            >
+                              {p.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Privacy & Time Capsules */}
+                    <div>
+                      <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                        Private Content &amp; Locks
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.4rem' }}>
+                        {[
+                          { id: 'hide', label: 'Hide Private' },
+                          { id: 'include', label: 'Include Private' },
+                          { id: 'only', label: 'Private Only' }
+                        ].map(opt => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateField({ hiddenVisibility: opt.id })}
+                            style={chipStyle((filters.hiddenVisibility || 'hide') === opt.id)}
+                          >
+                            <IconLock size={12} />
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                        {[
+                          { id: 'all', label: 'All Capsules' },
+                          { id: 'sealed', label: 'Locked Capsules' },
+                          { id: 'unsealed', label: 'Unlocked Only' }
+                        ].map(opt => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateField({ capsuleStatus: opt.id })}
+                            style={chipStyle(filters.capsuleStatus === opt.id)}
+                          >
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Wax Seal Types */}
+                    <div>
+                      <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                        Wax Seal Style
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                        {WAX_SEAL_TYPES.map(ws => {
+                          const active = filters.waxSealTypes.includes(ws.id);
+                          return (
+                            <button
+                              key={ws.id}
+                              type="button"
+                              onClick={() => toggleArrayItem('waxSealTypes', ws.id)}
+                              style={chipStyle(active)}
+                            >
+                              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: ws.color }} />
+                              <span>{ws.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Length & Search Scope */}
+                    <div>
+                      <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                        Length &amp; Search Scope
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.4rem' }}>
+                        {LENGTH_PRESETS.map(opt => {
+                          const active = filters.minWords === opt.minWords && filters.maxWords === opt.maxWords;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updateField({ minWords: opt.minWords, maxWords: opt.maxWords })}
+                              style={chipStyle(active)}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                        {SEARCH_SCOPES.map(sc => (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            onClick={() => updateField({ searchScope: sc.id })}
+                            style={chipStyle(filters.searchScope === sc.id)}
+                          >
+                            {sc.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Exclude Moods / Tags */}
+                    <div>
+                      <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                        Exclude Moods
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                        {BASE_MOODS.map(m => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => toggleArrayItem('excludeMoods', m.id)}
+                            style={chipStyle(filters.excludeMoods.includes(m.id), true)}
+                          >
+                            &minus; {m.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {availableTags.length > 0 && (
+                      <div>
+                        <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+                          Exclude Tags
+                        </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                          {availableTags.map(t => (
+                            <button
+                              key={`ex-${t}`}
+                              type="button"
+                              onClick={() => toggleArrayItem('excludeTags', t)}
+                              style={chipStyle(filters.excludeTags.includes(t), true)}
+                            >
+                              &minus; #{t}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
             </div>
 
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-              Showing {filteredCount} of {totalCount} {totalCount === 1 ? 'memory' : 'memories'}
-            </div>
-          </form>
-
-          {saveFeedback && (
+            {/* Sticky Bottom Sheet Action Bar */}
             <div style={{
-              fontSize: '0.78rem',
-              fontWeight: 500,
-              color: saveFeedback.includes('Please') || saveFeedback.includes('Choose')
-                ? '#B23B3B'
-                : 'var(--accent-primary)'
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              padding: '0.85rem 1.2rem',
+              paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom, 0px))',
+              borderTop: '1px solid var(--border-light)',
+              backgroundColor: 'var(--bg-card)',
+              flexShrink: 0
             }}>
-              {saveFeedback}
+              <button
+                type="button"
+                onClick={onClear}
+                disabled={!isFiltered}
+                className="btn-secondary"
+                style={{ minHeight: '44px', padding: '0.5rem 1rem', fontSize: '0.86rem' }}
+              >
+                Clear All
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSheetOpen(false)}
+                className="btn-primary"
+                style={{ flex: 1, minHeight: '44px', padding: '0.5rem 1.2rem', fontSize: '0.9rem' }}
+              >
+                Apply Filters ({filteredCount})
+              </button>
             </div>
-          )}
+          </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

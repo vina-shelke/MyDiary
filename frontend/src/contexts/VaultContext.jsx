@@ -327,6 +327,29 @@ export function VaultProvider({ children }) {
     return true;
   };
 
+  // Pattern lock setup / unlock / disable
+  const setupPattern = async (patternSeq) => {
+    if (!vaultKeyRef.current) {
+      throw new Error('Unlock your diary first before setting a Pattern lock.');
+    }
+    await api.setupPatternLock(patternSeq, vaultKeyRef.current);
+    const updatedMeta = await api.getVault();
+    setVaultMetadata(updatedMeta);
+    return true;
+  };
+
+  const removePattern = async () => {
+    await api.disablePatternLock();
+    const updatedMeta = await api.getVault();
+    setVaultMetadata(updatedMeta);
+  };
+
+  const unlockWithPattern = async (patternSeq) => {
+    const vek = await api.unlockWithPatternLock(patternSeq);
+    adoptUnlockedKey(vek);
+    return true;
+  };
+
   // Emergency Recovery Key unlock (with optional passphrase reset)
   const unlockWithRecoveryKey = async (rawBase64Key, newPassphrase = '') => {
     const cleanKey = String(rawBase64Key || '').trim();
@@ -611,6 +634,8 @@ export function VaultProvider({ children }) {
     isUnlocked: vaultStatus === 'unlocked' && hasKey,
     hasPin: Boolean(vaultMetadata?.hasPin),
     pinLength: vaultMetadata?.pinLength || null,
+    hasPattern: Boolean(vaultMetadata?.hasPattern),
+    patternLength: vaultMetadata?.patternLength || null,
     autoInitializeVault,
     autoUnlockVault,
     setupVault,
@@ -618,6 +643,9 @@ export function VaultProvider({ children }) {
     unlockWithPin,
     setupPin,
     removePin,
+    unlockWithPattern,
+    setupPattern,
+    removePattern,
     unlockWithRecoveryKey,
     lockVault,
     rewrapVault,

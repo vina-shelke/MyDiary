@@ -258,7 +258,8 @@ export async function saveVaultMetadata(vaultPayload) {
     return {
       hasVault: true,
       ...updated.vault,
-      hasPin: Boolean(updated.pinVault?.enabled)
+      hasPin: Boolean(updated.pinVault?.enabled),
+      hasPattern: Boolean(updated.patternVault?.enabled)
     };
   });
 }
@@ -266,85 +267,132 @@ export async function saveVaultMetadata(vaultPayload) {
 export async function getVaultMetadata() {
   const profile = await readProfile().catch(() => null);
   if (!profile || !profile.vault?.encryptedVaultKey) {
-    return { hasVault: false, hasPin: Boolean(profile?.pinVault?.enabled) };
+    return {
+      hasVault: false,
+      hasPin: Boolean(profile?.pinVault?.enabled),
+      hasPattern: Boolean(profile?.patternVault?.enabled)
+    };
   }
   return {
     hasVault: true,
     ...profile.vault,
     hasPin: Boolean(profile.pinVault?.enabled),
-    pinLength: profile.pinVault?.pinLength || null
+    pinLength: profile.pinVault?.pinLength || null,
+    hasPattern: Boolean(profile.patternVault?.enabled),
+    patternLength: profile.patternVault?.patternLength || null
   };
 }
 
-export async function setupQuickPin(pin, vaultKey) {
-  const cleanPin = String(pin || '').trim();
-  if (!/^\d{4,8}$/.test(cleanPin)) {
-    throw new Error('PIN must be 4 to 8 digits.');
+const QUICK_UNLOCK_CONFIG = {
+  pin: {
+    vaultField: 'pinVault',
+    lockoutField: 'pinLockout',
+    lengthField: 'pinLength',
+    label: 'PIN',
+    validate: (raw) => {
+      const clean = String(raw || '').trim();
+      if (!/^\d{4,8}$/.test(clean)) {
+        throw new Error('PIN must be 4 to 8 digits.');
+      }
+      return { clean, length: clean.length };
+    }
+  },
+  pattern: {
+    vaultField: 'patternVault',
+    lockoutField: 'patternLockout',
+    lengthField: 'patternLength',
+    label: 'Pattern',
+    validate: (raw) => {
+      const nodes = Array.isArray(raw)
+        ? raw.map(n => Number(n))
+        : String(raw || '')
+            .split('-')
+            .filter(Boolean)
+            .map(n => Number(n));
+      const unique = new Set(nodes);
+      if (
+        nodes.length < 4 ||
+        nodes.length > 9 ||
+        unique.size !== nodes.length ||
+        nodes.some(n => !Number.isInteger(n) || n < 0 || n > 8)
+      ) {
+        throw new Error('Pattern must connect at least 4 unique dots.');
+      }
+      return { clean: `pattern:${nodes.join('-')}`, length: nodes.length };
+    }
   }
+};
+
+async function setupQuickSecret(kind, secret, vaultKey) {
+  const cfg = QUICK_UNLOCK_CONFIG[kind];
+  const { clean, length } = cfg.validate(secret);
   if (!vaultKey) {
-    throw new Error('Unlock your vault before setting a Quick PIN.');
+    throw new Error(`Unlock your vault before setting a ${cfg.label}.`);
   }
   return enqueueWrite(async () => {
     const profile = await readProfile();
     if (!profile) throw new Error('Local profile not found.');
 
-    const pinSalt = generateSalt(32);
-    const pinKek = await deriveKeyFromPassphrase(cleanPin, pinSalt, 600000);
-    const wrappedPin = await wrapVaultKey(vaultKey, pinKek);
+    const salt = generateSalt(32);
+    const kek = await deriveKeyFromPassphrase(clean, salt, 600000);
+    const wrapped = await wrapVaultKey(vaultKey, kek);
 
     await writeProfile({
       ...profile,
-      pinVault: {
+      [cfg.vaultField]: {
         enabled: true,
-        encryptedVaultKey: wrappedPin.encryptedVaultKey,
-        keyNonce: wrappedPin.keyNonce,
-        kdfSalt: pinSalt,
+        encryptedVaultKey: wrapped.encryptedVaultKey,
+        keyNonce: wrapped.keyNonce,
+        kdfSalt: salt,
         kdfAlgorithm: 'PBKDF2-HMAC-SHA256',
         kdfIterations: 600000,
-        pinLength: cleanPin.length
+        [cfg.lengthField]: length
       },
-      pinLockout: { failedAttempts: 0, lockedUntil: 0 }
+      [cfg.lockoutField]: { failedAttempts: 0, lockedUntil: 0 }
     });
     return true;
   });
 }
 
-export async function disableQuickPin() {
+async function disableQuickSecret(kind) {
+  const cfg = QUICK_UNLOCK_CONFIG[kind];
   return enqueueWrite(async () => {
     const profile = await readProfile();
     if (!profile) return;
     await writeProfile({
       ...profile,
-      pinVault: null,
-      pinLockout: { failedAttempts: 0, lockedUntil: 0 }
+      [cfg.vaultField]: null,
+      [cfg.lockoutField]: { failedAttempts: 0, lockedUntil: 0 }
     });
   });
 }
 
-export async function unlockWithQuickPin(pin) {
-  const cleanPin = String(pin || '').trim();
+async function unlockWithQuickSecret(kind, secret) {
+  const cfg = QUICK_UNLOCK_CONFIG[kind];
+  const { clean } = cfg.validate(secret);
   const profile = await readProfile();
-  if (!profile || !profile.pinVault?.enabled) {
-    throw new Error('Quick PIN is not configured.');
+  const vaultObj = profile?.[cfg.vaultField];
+  if (!profile || !vaultObj?.enabled) {
+    throw new Error(`${cfg.label} lock is not configured.`);
   }
 
   const now = Date.now();
-  const lockout = profile.pinLockout || { failedAttempts: 0, lockedUntil: 0 };
+  const lockout = profile[cfg.lockoutField] || { failedAttempts: 0, lockedUntil: 0 };
   if (lockout.lockedUntil && now < lockout.lockedUntil) {
     const secs = Math.ceil((lockout.lockedUntil - now) / 1000);
-    throw new Error(`Too many incorrect PIN attempts. Try again in ${secs}s.`);
+    throw new Error(`Too many incorrect ${cfg.label} attempts. Try again in ${secs}s.`);
   }
 
   try {
-    const pinKek = await deriveKeyFromPassphrase(
-      cleanPin,
-      profile.pinVault.kdfSalt,
-      profile.pinVault.kdfIterations || 600000
+    const kek = await deriveKeyFromPassphrase(
+      clean,
+      vaultObj.kdfSalt,
+      vaultObj.kdfIterations || 600000
     );
     const vek = await unwrapVaultKey(
-      profile.pinVault.encryptedVaultKey,
-      profile.pinVault.keyNonce,
-      pinKek
+      vaultObj.encryptedVaultKey,
+      vaultObj.keyNonce,
+      kek
     );
 
     if (lockout.failedAttempts > 0) {
@@ -353,7 +401,7 @@ export async function unlockWithQuickPin(pin) {
         if (latest) {
           await writeProfile({
             ...latest,
-            pinLockout: { failedAttempts: 0, lockedUntil: 0 }
+            [cfg.lockoutField]: { failedAttempts: 0, lockedUntil: 0 }
           });
         }
       });
@@ -367,7 +415,7 @@ export async function unlockWithQuickPin(pin) {
       if (latest) {
         await writeProfile({
           ...latest,
-          pinLockout: {
+          [cfg.lockoutField]: {
             failedAttempts: nextAttempts >= MAX_PIN_ATTEMPTS ? 0 : nextAttempts,
             lockedUntil
           }
@@ -375,10 +423,34 @@ export async function unlockWithQuickPin(pin) {
       }
     });
     if (lockedUntil > 0) {
-      throw new Error('Too many incorrect PIN attempts. Locked for 60 seconds.');
+      throw new Error(`Too many incorrect ${cfg.label} attempts. Locked for 60 seconds.`);
     }
-    throw new Error(`Incorrect PIN (${MAX_PIN_ATTEMPTS - nextAttempts} attempts remaining before cooldown).`);
+    throw new Error(`Incorrect ${cfg.label} (${MAX_PIN_ATTEMPTS - nextAttempts} attempts remaining before cooldown).`);
   }
+}
+
+export async function setupQuickPin(pin, vaultKey) {
+  return setupQuickSecret('pin', pin, vaultKey);
+}
+
+export async function disableQuickPin() {
+  return disableQuickSecret('pin');
+}
+
+export async function unlockWithQuickPin(pin) {
+  return unlockWithQuickSecret('pin', pin);
+}
+
+export async function setupPatternLock(patternSeq, vaultKey) {
+  return setupQuickSecret('pattern', patternSeq, vaultKey);
+}
+
+export async function disablePatternLock() {
+  return disableQuickSecret('pattern');
+}
+
+export async function unlockWithPatternLock(patternSeq) {
+  return unlockWithQuickSecret('pattern', patternSeq);
 }
 
 export async function deleteAllLocalData(password) {

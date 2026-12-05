@@ -1,27 +1,36 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useVault } from '../contexts/VaultContext';
 import { useAuth } from '../contexts/AuthContext';
+import { PatternLockPad } from './PatternLockPad';
 import { IconX, IconLock, IconUnlock, IconEye, IconEyeOff, IconFingerprint, IconKey } from './Icons';
 
 export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
   const {
     unlockVault,
     unlockWithPin,
+    unlockWithPattern,
     unlockWithBiometric,
     unlockWithRecoveryKey,
     hasPin,
+    hasPattern,
     hasRegisteredBiometrics,
     hasRegisteredBiometricsAsync
   } = useVault();
   const { currentUser } = useAuth();
 
-  // Mode: 'pin' | 'passphrase' | 'recovery'
-  const [mode, setMode] = useState(hasPin ? 'pin' : 'passphrase');
+  // Mode: 'pin' | 'password' | 'pattern' | 'recovery'
+  const getInitialMethod = useCallback(() => {
+    if (hasPin) return 'pin';
+    if (hasPattern) return 'pattern';
+    return 'password';
+  }, [hasPin, hasPattern]);
+
+  const [mode, setMode] = useState(getInitialMethod);
   const [pin, setPin] = useState('');
-  const [passphrase, setPassphrase] = useState('');
+  const [password, setPassword] = useState('');
   const [recoveryKey, setRecoveryKey] = useState('');
-  const [newPassphrase, setNewPassphrase] = useState('');
-  const [showPassphrase, setShowPassphrase] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [hasBiometrics, setHasBiometrics] = useState(false);
@@ -29,11 +38,11 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
   useEffect(() => {
     if (isOpen) {
       setPin('');
-      setPassphrase('');
+      setPassword('');
       setRecoveryKey('');
-      setNewPassphrase('');
+      setNewPassword('');
       setError('');
-      setMode(hasPin ? 'pin' : 'passphrase');
+      setMode(getInitialMethod());
 
       if (currentUser?.id) {
         setHasBiometrics(hasRegisteredBiometrics(currentUser.id));
@@ -46,7 +55,7 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
         setHasBiometrics(false);
       }
     }
-  }, [isOpen, currentUser?.id, hasPin, hasRegisteredBiometrics, hasRegisteredBiometricsAsync]);
+  }, [isOpen, currentUser?.id, getInitialMethod, hasRegisteredBiometrics, hasRegisteredBiometricsAsync]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -59,15 +68,39 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
 
   if (!isOpen) return null;
 
+  const completeUnlock = () => {
+    if (onUnlockSuccess) onUnlockSuccess();
+    onClose();
+  };
+
   const handleBiometricUnlock = async () => {
     try {
       setLoading(true);
       setError('');
       await unlockWithBiometric(currentUser?.id);
-      if (onUnlockSuccess) onUnlockSuccess();
-      onClose();
+      completeUnlock();
     } catch (err) {
-      setError(err.message || 'Biometric authentication was cancelled or failed.');
+      setError(err.message || 'Biometric unlock was cancelled or failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePatternComplete = async (patternSeq, resetPad) => {
+    if (!hasPattern) {
+      setError('Pattern lock is not set yet. Unlock first, then enable Pattern in Privacy & Security.');
+      resetPad?.();
+      return;
+    }
+    try {
+      setLoading(true);
+      setError('');
+      await unlockWithPattern(patternSeq);
+      resetPad?.();
+      completeUnlock();
+    } catch (err) {
+      setError(err.message || 'Incorrect pattern. Please try again.');
+      resetPad?.();
     } finally {
       setLoading(false);
     }
@@ -80,305 +113,374 @@ export function VaultUnlockModal({ isOpen, onClose, onUnlockSuccess }) {
     try {
       setLoading(true);
       if (mode === 'pin') {
+        if (!hasPin) {
+          setError('PIN lock is not set yet. Unlock with Password first, then set a PIN in Privacy & Security.');
+          return;
+        }
         if (!pin.trim() || pin.trim().length < 4) {
-          setError('Please enter your Quick PIN.');
-          setLoading(false);
+          setError('Enter your 4–8 digit PIN.');
           return;
         }
         await unlockWithPin(pin.trim());
         setPin('');
       } else if (mode === 'recovery') {
         if (!recoveryKey.trim()) {
-          setError('Please paste your 256-bit Base64 Recovery Key.');
-          setLoading(false);
+          setError('Enter your 256-bit Base64 Recovery Key.');
           return;
         }
-        if (newPassphrase.trim() && newPassphrase.trim().length < 6) {
-          setError('New passphrase must be at least 6 characters.');
-          setLoading(false);
+        if (newPassword.trim() && newPassword.trim().length < 6) {
+          setError('New password must be at least 6 characters.');
           return;
         }
-        await unlockWithRecoveryKey(recoveryKey.trim(), newPassphrase.trim());
+        await unlockWithRecoveryKey(recoveryKey.trim(), newPassword.trim());
         setRecoveryKey('');
-        setNewPassphrase('');
+        setNewPassword('');
       } else {
-        if (!passphrase.trim()) {
-          setError('Please enter your passphrase.');
-          setLoading(false);
+        if (!password.trim()) {
+          setError('Enter your text password.');
           return;
         }
-        await unlockVault(passphrase.trim());
-        setPassphrase('');
+        await unlockVault(password.trim());
+        setPassword('');
       }
 
-      if (onUnlockSuccess) onUnlockSuccess();
-      onClose();
+      completeUnlock();
     } catch (err) {
-      setError(err.message || 'Could not unlock private vault. Please try again.');
+      setError(err.message || 'Could not unlock your vault. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
+  const primaryMethods = [
+    { id: 'pin', label: 'PIN', configured: hasPin },
+    { id: 'password', label: 'Password', configured: true },
+    { id: 'pattern', label: 'Pattern', configured: hasPattern }
+  ];
+
   return (
-    <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
+    <div className="modal-overlay bottom-sheet-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
       <div
-        className="modal-content"
+        className="modal-content bottom-sheet-card"
         role="dialog"
         aria-modal="true"
-        aria-label="Unlock Private Vault"
+        aria-label="Private Vault"
         onClick={(e) => e.stopPropagation()}
         style={{
-          maxWidth: '460px',
-          width: '92%',
-          maxHeight: '90dvh',
-          overflowY: 'auto',
+          maxWidth: '420px',
+          width: '100%',
           backgroundColor: 'var(--bg-card)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-elevated)',
-          padding: 'clamp(1.25rem, 3.5vw, 2rem)',
+          padding: 'clamp(1.25rem, 4vw, 1.85rem)',
           position: 'relative'
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <IconLock size={20} />
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-              Unlock Private Vault
-            </h2>
+        <div className="bottom-sheet-handle" aria-hidden="true" />
+
+        {/* Minimal Header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <div style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--accent-tint)',
+              color: 'var(--accent-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <IconLock size={17} />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                Private Vault
+              </h2>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
+                Encrypted locally on this device
+              </p>
+            </div>
           </div>
           <button
             type="button"
             className="btn-ghost"
             onClick={onClose}
             aria-label="Close"
-            style={{ padding: '0.4rem' }}
+            style={{ minWidth: '40px', minHeight: '40px', padding: '0.4rem' }}
           >
-            <IconX size={20} />
+            <IconX size={19} />
           </button>
         </div>
 
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '1.15rem', lineHeight: 1.5 }}>
-          <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '0.2rem' }}>
-            Only you can read this. Stored encrypted on your device.
-          </strong>
-          Your diary entries, photos, and voice notes are protected by AES-256-GCM encryption.
-        </p>
+        {/* Biometric Quick Button */}
+        {hasBiometrics && mode !== 'recovery' && (
+          <button
+            type="button"
+            onClick={handleBiometricUnlock}
+            disabled={loading}
+            className="btn-primary"
+            style={{
+              width: '100%',
+              minHeight: '46px',
+              marginBottom: '0.9rem',
+              gap: '0.55rem',
+              fontSize: '0.92rem'
+            }}
+          >
+            <IconFingerprint size={19} />
+            <span>{loading ? 'Verifying...' : 'Unlock with Fingerprint'}</span>
+          </button>
+        )}
+
+        {/* Primary Unlock Method Selector: PIN | Password | Pattern */}
+        {mode !== 'recovery' && (
+          <div
+            className="segmented-control"
+            role="tablist"
+            aria-label="Unlock method"
+            style={{ width: '100%', marginBottom: '1.1rem' }}
+          >
+            {primaryMethods.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.id}
+                onClick={() => { setMode(m.id); setError(''); }}
+                className={`segmented-item ${mode === m.id ? 'active' : ''}`}
+                style={{
+                  flex: 1,
+                  minHeight: '38px',
+                  justifyContent: 'center',
+                  fontSize: '0.84rem'
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {error && (
           <div style={{
-            padding: '0.75rem 1rem',
-            marginBottom: '1rem',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
+            padding: '0.65rem 0.85rem',
+            marginBottom: '0.9rem',
+            backgroundColor: 'rgba(239, 68, 68, 0.09)',
+            border: '1px solid rgba(239, 68, 68, 0.28)',
             borderRadius: 'var(--radius-sm)',
-            color: 'var(--color-danger, #ef4444)',
-            fontSize: '0.85rem'
+            color: 'var(--color-danger, #dc2626)',
+            fontSize: '0.82rem',
+            lineHeight: 1.4
           }}>
             {error}
           </div>
         )}
 
-        {hasBiometrics && mode !== 'recovery' && (
-          <div style={{ marginBottom: '1.25rem' }}>
-            <button
-              type="button"
-              onClick={handleBiometricUnlock}
-              disabled={loading}
-              className="btn-primary"
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.6rem',
-                padding: '0.75rem 1rem',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                boxShadow: 'var(--shadow-sm)'
-              }}
-            >
-              <IconFingerprint size={20} />
-              <span>{loading ? 'Authenticating...' : 'Unlock with Biometrics'}</span>
-            </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '1.1rem' }}>
-              <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light)' }}></div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                or unlock manually
-              </span>
-              <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light)' }}></div>
-            </div>
-          </div>
-        )}
-
-        {/* Unlock Method Switcher */}
-        <div className="segmented-control" style={{ width: '100%', marginBottom: '1.1rem', justifyContent: 'center' }}>
-          {hasPin && (
-            <button
-              type="button"
-              onClick={() => { setMode('pin'); setError(''); }}
-              className={`segmented-item ${mode === 'pin' ? 'active' : ''}`}
-              style={{ flex: 1, justifyContent: 'center', fontSize: '0.8rem' }}
-            >
-              Quick PIN
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => { setMode('passphrase'); setError(''); }}
-            className={`segmented-item ${mode === 'passphrase' ? 'active' : ''}`}
-            style={{ flex: 1, justifyContent: 'center', fontSize: '0.8rem' }}
-          >
-            Passphrase
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode('recovery'); setError(''); }}
-            className={`segmented-item ${mode === 'recovery' ? 'active' : ''}`}
-            style={{ flex: 1, justifyContent: 'center', fontSize: '0.8rem' }}
-          >
-            Recovery Key
-          </button>
-        </div>
-
-        <form onSubmit={handleUnlock}>
-          {mode === 'pin' && (
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
-                Enter Quick PIN
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={8}
-                value={pin}
-                onChange={(e) => {
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 8));
-                  setError('');
-                }}
-                placeholder="••••"
-                autoFocus
+        {/* Selected Unlock Interface */}
+        {mode === 'pattern' ? (
+          <div style={{ marginBottom: '0.95rem' }}>
+            {hasPattern ? (
+              <PatternLockPad
+                onComplete={handlePatternComplete}
                 disabled={loading}
-                style={{
-                  width: '100%',
-                  textAlign: 'center',
-                  letterSpacing: '0.45rem',
-                  fontSize: '1.25rem',
-                  padding: '0.75rem 1rem',
-                  borderRadius: 'var(--radius-sm)'
-                }}
+                error={Boolean(error)}
+                helperText="Draw your unlock pattern"
               />
-            </div>
-          )}
-
-          {mode === 'passphrase' && (
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
-                Master Passphrase
-              </label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  type={showPassphrase ? 'text' : 'password'}
-                  value={passphrase}
-                  onChange={(e) => {
-                    setPassphrase(e.target.value);
-                    setError('');
-                  }}
-                  placeholder="Enter passphrase..."
-                  autoFocus
-                  disabled={loading}
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem 2.5rem 0.75rem 0.85rem',
-                    borderRadius: 'var(--radius-sm)',
-                    fontFamily: showPassphrase ? 'monospace' : 'inherit'
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassphrase(!showPassphrase)}
-                  style={{
-                    position: 'absolute',
-                    right: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)'
-                  }}
-                  title={showPassphrase ? 'Hide' : 'Show'}
-                >
-                  {showPassphrase ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {mode === 'recovery' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '1.25rem' }}>
+            ) : (
               <div style={{
-                padding: '0.7rem 0.85rem',
-                borderRadius: 'var(--radius-sm)',
+                padding: '1rem',
+                borderRadius: 'var(--radius-md)',
                 backgroundColor: 'var(--bg-secondary)',
                 border: '1px solid var(--border-light)',
-                fontSize: '0.78rem',
-                color: 'var(--text-secondary)',
-                lineHeight: 1.45
+                textAlign: 'center'
               }}>
-                <IconKey size={13} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
-                Zero-knowledge warning: If you lose both your passphrase/PIN and your 256-bit Recovery Key, encrypted entries cannot be recovered by anyone.
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0 0 0.7rem', lineHeight: 1.45 }}>
+                  Pattern lock has not been set up yet. Unlock with your Password first, then set a Pattern in <strong>Privacy &amp; Security</strong>.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => { setMode('password'); setError(''); }}
+                  className="btn-secondary"
+                  style={{ fontSize: '0.82rem', padding: '0.45rem 0.9rem' }}
+                >
+                  Use Password Instead
+                </button>
               </div>
-              <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
-                  256-Bit Vault Recovery Key (Base64)
-                </label>
-                <input
-                  type="text"
-                  value={recoveryKey}
-                  onChange={(e) => { setRecoveryKey(e.target.value); setError(''); }}
-                  placeholder="Paste your Recovery Kit Base64 key..."
-                  disabled={loading}
-                  style={{ width: '100%', fontFamily: 'monospace', fontSize: '0.85rem' }}
-                />
+            )}
+          </div>
+        ) : (
+          <form onSubmit={handleUnlock}>
+            {mode === 'pin' && (
+              <div style={{ marginBottom: '1rem' }}>
+                {hasPin ? (
+                  <>
+                    <label
+                      htmlFor="vault-pin-input"
+                      style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem', color: 'var(--text-secondary)' }}
+                    >
+                      Enter PIN
+                    </label>
+                    <input
+                      id="vault-pin-input"
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={8}
+                      value={pin}
+                      onChange={(e) => {
+                        setPin(e.target.value.replace(/\D/g, '').slice(0, 8));
+                        setError('');
+                      }}
+                      placeholder="••••"
+                      autoFocus
+                      disabled={loading}
+                      style={{
+                        width: '100%',
+                        minHeight: '48px',
+                        textAlign: 'center',
+                        letterSpacing: '0.5rem',
+                        fontSize: '1.25rem',
+                        borderRadius: 'var(--radius-sm)'
+                      }}
+                    />
+                  </>
+                ) : (
+                  <div style={{
+                    padding: '1rem',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'var(--bg-secondary)',
+                    border: '1px solid var(--border-light)',
+                    textAlign: 'center'
+                  }}>
+                    <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: '0 0 0.7rem', lineHeight: 1.45 }}>
+                      Quick PIN is not set yet. Unlock with Password, then enable PIN in <strong>Privacy &amp; Security</strong>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { setMode('password'); setError(''); }}
+                      className="btn-secondary"
+                      style={{ fontSize: '0.82rem', padding: '0.45rem 0.9rem' }}
+                    >
+                      Use Password Instead
+                    </button>
+                  </div>
+                )}
               </div>
-              <div>
-                <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
-                  Set New Master Passphrase <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(Optional)</span>
-                </label>
-                <input
-                  type="password"
-                  value={newPassphrase}
-                  onChange={(e) => { setNewPassphrase(e.target.value); setError(''); }}
-                  placeholder="Optional: reset passphrase (6+ chars)"
-                  disabled={loading}
-                  style={{ width: '100%' }}
-                />
-              </div>
-            </div>
-          )}
+            )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+            {mode === 'password' && (
+              <div style={{ marginBottom: '1rem' }}>
+                <label
+                  htmlFor="vault-password-input"
+                  style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem', color: 'var(--text-secondary)' }}
+                >
+                  Text Password
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    id="vault-password-input"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setError('');
+                    }}
+                    placeholder="Enter password"
+                    autoFocus
+                    disabled={loading}
+                    style={{
+                      width: '100%',
+                      minHeight: '46px',
+                      padding: '0.65rem 2.75rem 0.65rem 0.85rem',
+                      borderRadius: 'var(--radius-sm)'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: '6px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      minWidth: '36px',
+                      minHeight: '36px',
+                      color: 'var(--text-muted)'
+                    }}
+                  >
+                    {showPassword ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {mode === 'recovery' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, display: 'block', marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                    256-Bit Recovery Key (Base64)
+                  </label>
+                  <input
+                    type="text"
+                    value={recoveryKey}
+                    onChange={(e) => { setRecoveryKey(e.target.value); setError(''); }}
+                    placeholder="Paste Recovery Key..."
+                    disabled={loading}
+                    style={{ width: '100%', fontFamily: 'monospace', fontSize: '0.84rem' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 600, display: 'block', marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                    New Password <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(Optional)</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => { setNewPassword(e.target.value); setError(''); }}
+                    placeholder="Optional new password (6+ chars)"
+                    disabled={loading}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {((mode === 'pin' && hasPin) || mode === 'password' || mode === 'recovery') && (
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={loading || (mode === 'pin' ? pin.length < 4 : mode === 'recovery' ? !recoveryKey.trim() : !password.trim())}
+                style={{ width: '100%', minHeight: '46px', gap: '0.4rem', fontSize: '0.94rem' }}
+              >
+                <IconUnlock size={16} />
+                <span>{loading ? 'Unlocking...' : 'Unlock'}</span>
+              </button>
+            )}
+          </form>
+        )}
+
+        {/* Discreet Recovery Toggle */}
+        <div style={{ marginTop: '0.85rem', textAlign: 'center' }}>
+          {mode === 'recovery' ? (
             <button
               type="button"
+              onClick={() => { setMode(getInitialMethod()); setError(''); }}
               className="btn-ghost"
-              onClick={onClose}
-              disabled={loading}
+              style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
             >
-              Cancel
+              &larr; Back to PIN / Password / Pattern
             </button>
+          ) : (
             <button
-              type="submit"
-              className="btn-primary"
-              disabled={loading || (mode === 'pin' ? pin.length < 4 : mode === 'recovery' ? !recoveryKey.trim() : !passphrase.trim())}
-              style={{ gap: '0.35rem' }}
+              type="button"
+              onClick={() => { setMode('recovery'); setError(''); }}
+              className="btn-ghost"
+              style={{ fontSize: '0.78rem', color: 'var(--text-muted)', gap: '0.35rem' }}
             >
-              <IconUnlock size={14} />
-              <span>{loading ? 'Unwrapping Key...' : 'Unlock Vault'}</span>
+              <IconKey size={13} />
+              <span>Forgot unlock method? Use Recovery Key</span>
             </button>
-          </div>
-        </form>
+          )}
+        </div>
       </div>
     </div>
   );

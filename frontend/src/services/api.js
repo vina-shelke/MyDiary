@@ -206,6 +206,9 @@ export const api = {
   setupQuickPin: (pin, vek) => storage.setupQuickPin(pin, vek),
   disableQuickPin: () => storage.disableQuickPin(),
   unlockWithQuickPin: (pin) => storage.unlockWithQuickPin(pin),
+  setupPatternLock: (patternSeq, vek) => storage.setupPatternLock(patternSeq, vek),
+  disablePatternLock: () => storage.disablePatternLock(),
+  unlockWithPatternLock: (patternSeq) => storage.unlockWithPatternLock(patternSeq),
 
   // Preferences
   getPreferences: () => storage.readPreferences(),

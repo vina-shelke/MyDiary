@@ -312,9 +312,14 @@ export function EntryDetailModal({
                     </span>
                   ) : null;
                 })}
+                {effectiveWaxSeal && (
+                  <span className="badge-tag" style={{ borderColor: 'color-mix(in srgb, var(--accent-primary) 45%, transparent)', color: 'var(--accent-primary)' }}>
+                    Wax-Sealed Letter
+                  </span>
+                )}
                 {isHidden && (
                   <span className="badge-tag" style={{ borderColor: 'var(--accent-primary)', color: 'var(--accent-primary)' }}>
-                    Vault-Hidden
+                    Hidden from Timeline
                   </span>
                 )}
                 {entry.tags && entry.tags.map(tag => (

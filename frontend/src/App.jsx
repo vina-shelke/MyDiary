@@ -8,6 +8,7 @@ import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { VaultProvider, useVault } from './contexts/VaultContext';
 import { api } from './services/api';
 import { Header } from './components/Header';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { FilterBar } from './components/FilterBar';
 import { EntryCard } from './components/EntryCard';
 import { EntryDetailModal } from './components/EntryDetailModal';
@@ -26,14 +27,14 @@ import { MoodGarden } from './components/MoodGarden';
 import { MoodHeatmap } from './components/MoodHeatmap';
 import { EmptyState } from './components/EmptyState';
 import { KeepsakeBookModal } from './components/KeepsakeBookModal';
-import { CalendarView } from './components/CalendarView';
+import { CalendarSheetModal } from './components/CalendarSheetModal';
 import { JournalInsightsModal } from './components/JournalInsightsModal';
 import { MediaGalleryModal } from './components/MediaGalleryModal';
 import { RecoveryKitModal } from './components/RecoveryKitModal';
 import { IconUser, IconBook, IconPlus, IconStar, IconFlower, IconCalendar, IconEyeOff, IconLock } from './components/Icons';
 import { formatMonthYear, calculateStreak } from './utils/date';
 import { toggleChecklistAtLine } from './utils/markdown';
-import { parseEntryMetadata, embedMetadataComments } from './utils/entryMetadata';
+import { parseEntryMetadata, embedMetadataComments, loadCustomMoods } from './utils/entryMetadata';
 import { listOfflineOutbox, flushOfflineOutbox } from './utils/offlineOutbox';
 import { loadReminderSettings, showDiaryNotification, syncNativeReminderSchedule } from './utils/reminders';
 import {
@@ -126,6 +127,7 @@ function DiaryContent() {
   const [isInsightsOpen, setIsInsightsOpen] = useState(false);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [isRecoveryKitOpen, setIsRecoveryKitOpen] = useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isVaultUnlockOpen, setIsVaultUnlockOpen] = useState(false);
   const [isVaultSetupOpen, setIsVaultSetupOpen] = useState(false);
@@ -378,6 +380,10 @@ function DiaryContent() {
         setIsRecoveryKitOpen(false);
         return;
       }
+      if (isCalendarOpen) {
+        setIsCalendarOpen(false);
+        return;
+      }
       if (isGalleryOpen) {
         setIsGalleryOpen(false);
         return;
@@ -425,6 +431,7 @@ function DiaryContent() {
     isVaultSetupOpen,
     isAuthOpen,
     isRecoveryKitOpen,
+    isCalendarOpen,
     isGalleryOpen,
     isInsightsOpen,
     isKeepsakeBookOpen,
@@ -836,34 +843,57 @@ function DiaryContent() {
   return (
     <>
       <WallpaperLayer />
-      <div style={{ position: 'relative', zIndex: 1, minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
-          <ThemePreviewBanner
-            onOpenStudio={() => openThemeStudio('gallery')}
-            onOpenWallpaper={() => openThemeStudio('wallpaper')}
-          />
-          <Header
-            currentView={currentView}
-            onViewChange={(view) => { setCurrentView(view); handleClearFilters(); }}
-            onNewEntry={handleNewEntry}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            onOpenThemeStudio={() => openThemeStudio('gallery')}
-            onOpenWallpaper={() => openThemeStudio('wallpaper')}
-            onOpenKeepsakeBook={() => setIsKeepsakeBookOpen(true)}
-            onOpenInsights={() => setIsInsightsOpen(true)}
-            onOpenGallery={() => setIsGalleryOpen(true)}
-            onActivatePrivacyCurtain={() => setIsPrivacyCurtainOpen(true)}
-            onOpenAuth={() => setIsAuthOpen(true)}
-            onOpenSetupVault={() => setIsVaultSetupOpen(true)}
-            onOpenUnlockVault={() => setIsVaultUnlockOpen(true)}
-            favoriteCount={favoriteCount}
-            streak={streak}
-            isPreviewAuth={studioPreviewMode}
-            isOnline={isOnline}
-            outboxCount={outboxCount}
-            onSyncOutbox={handleSyncOutbox}
-          />
-        </div>
+      <div className="app-shell-layout">
+        <DesktopSidebar
+          currentView={currentView}
+          onViewChange={(view) => { setCurrentView(view); handleClearFilters(); }}
+          onNewEntry={handleNewEntry}
+          onOpenCalendar={() => setIsCalendarOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenThemeStudio={() => openThemeStudio('gallery')}
+          onOpenWallpaper={() => openThemeStudio('wallpaper')}
+          onOpenKeepsakeBook={() => setIsKeepsakeBookOpen(true)}
+          onOpenInsights={() => setIsInsightsOpen(true)}
+          onOpenGallery={() => setIsGalleryOpen(true)}
+          onActivatePrivacyCurtain={() => setIsPrivacyCurtainOpen(true)}
+          onOpenAuth={() => setIsAuthOpen(true)}
+          favoriteCount={favoriteCount}
+          isCalendarOpen={isCalendarOpen}
+          isPreviewAuth={studioPreviewMode}
+          isOnline={isOnline}
+          outboxCount={outboxCount}
+          onSyncOutbox={handleSyncOutbox}
+        />
+
+        <div className="desktop-main-shell">
+          <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
+            <ThemePreviewBanner
+              onOpenStudio={() => openThemeStudio('gallery')}
+              onOpenWallpaper={() => openThemeStudio('wallpaper')}
+            />
+            <Header
+              currentView={currentView}
+              onViewChange={(view) => { setCurrentView(view); handleClearFilters(); }}
+              onOpenCalendar={() => setIsCalendarOpen(true)}
+              onNewEntry={handleNewEntry}
+              onOpenSettings={() => setIsSettingsOpen(true)}
+              onOpenThemeStudio={() => openThemeStudio('gallery')}
+              onOpenWallpaper={() => openThemeStudio('wallpaper')}
+              onOpenKeepsakeBook={() => setIsKeepsakeBookOpen(true)}
+              onOpenInsights={() => setIsInsightsOpen(true)}
+              onOpenGallery={() => setIsGalleryOpen(true)}
+              onActivatePrivacyCurtain={() => setIsPrivacyCurtainOpen(true)}
+              onOpenAuth={() => setIsAuthOpen(true)}
+              onOpenSetupVault={() => setIsVaultSetupOpen(true)}
+              onOpenUnlockVault={() => setIsVaultUnlockOpen(true)}
+              favoriteCount={favoriteCount}
+              streak={streak}
+              isPreviewAuth={studioPreviewMode}
+              isOnline={isOnline}
+              outboxCount={outboxCount}
+              onSyncOutbox={handleSyncOutbox}
+            />
+          </div>
 
       <main className="container" style={{ flex: 1, paddingTop: 'clamp(1.15rem, 3vw, 2.5rem)', paddingBottom: 'clamp(1.5rem, 3.5vw, 2.5rem)' }}>
         {!effectiveAuth ? (
@@ -935,6 +965,8 @@ function DiaryContent() {
                 <FilterBar
                   filters={filters}
                   onChangeFilters={handleChangeFilters}
+                  onOpenCalendar={() => setIsCalendarOpen(true)}
+                  customMoods={loadCustomMoods(currentUser?.id || null)}
                   availableTags={availableTags}
                   savedFilters={savedFilters}
                   activeSavedFilterId={activeSavedFilterId}
@@ -960,15 +992,6 @@ function DiaryContent() {
                   }}
                 />
               </div>
-            ) : currentView === 'calendar' ? (
-              /* Monthly Calendar View */
-              <div style={{ maxWidth: '920px', margin: '0 auto' }}>
-                <CalendarView
-                  entries={effectiveEntries}
-                  onSelectEntry={(entry) => setSelectedEntry(entry)}
-                  onNewEntryForDate={handleNewEntryForDate}
-                />
-              </div>
             ) : (
               /* Timeline or Memory Box View */
               <>
@@ -981,49 +1004,42 @@ function DiaryContent() {
                   />
                 )}
 
-                {/* View Heading & Filter bar */}
+                {/* Minimal View Heading */}
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  alignItems: 'baseline',
+                  alignItems: 'center',
                   flexWrap: 'wrap',
-                  gap: '0.75rem',
-                  marginBottom: '1.25rem'
+                  gap: '0.6rem',
+                  marginBottom: '0.85rem'
                 }}>
-                  <div>
-                    <h2 style={{ fontSize: '1.65rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                      {currentView === 'timeline' ? 'Timeline' : 'Memory Box'}
-                    </h2>
-                    <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
-                      {currentView === 'timeline'
-                        ? 'All your thoughts and moments in chronological order'
-                        : 'Your starred and favorite memories'}
-                    </p>
-                  </div>
+                  <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                    {currentView === 'timeline' ? 'Timeline' : 'Memory Box'}
+                  </h2>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                     {effectiveEntries.length > 1 && currentView === 'timeline' && (
                       <button
                         type="button"
                         onClick={handleRandomMemory}
                         className="btn-secondary"
                         style={{
-                          fontSize: '0.78rem',
-                          padding: '0.28rem 0.7rem',
+                          fontSize: '0.76rem',
+                          padding: '0.26rem 0.65rem',
                           borderRadius: 'var(--radius-pill)',
-                          gap: '0.35rem'
+                          gap: '0.3rem'
                         }}
                         title="Open a random past memory"
                       >
-                        <span>🎲</span> Random Memory
+                        <span>🎲</span> Random
                       </button>
                     )}
 
                     {filteredEntries.length > 0 && (
                       <span className="badge-tag" style={{
-                        fontSize: '0.8rem',
+                        fontSize: '0.78rem',
                         fontWeight: 600,
-                        padding: '0.25rem 0.75rem'
+                        padding: '0.22rem 0.65rem'
                       }}>
                         {filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}
                       </span>
@@ -1031,10 +1047,12 @@ function DiaryContent() {
                   </div>
                 </div>
 
-                {/* Filter & Custom Filters Toolbar */}
+                {/* Compact Search, Calendar Popup Trigger & Custom Filters Bar */}
                 <FilterBar
                   filters={filters}
                   onChangeFilters={handleChangeFilters}
+                  onOpenCalendar={() => setIsCalendarOpen(true)}
+                  customMoods={loadCustomMoods(currentUser?.id || null)}
                   availableTags={availableTags}
                   savedFilters={savedFilters}
                   activeSavedFilterId={activeSavedFilterId}
@@ -1143,9 +1161,30 @@ function DiaryContent() {
         onOpenThemeStudio={() => openThemeStudio('gallery')}
         onOpenWallpaper={() => openThemeStudio('wallpaper')}
         onOpenRecoveryKit={() => setIsRecoveryKitOpen(true)}
+        onActivatePrivacyCurtain={() => setIsPrivacyCurtainOpen(true)}
         blurOnTabHide={blurOnTabHide}
         onToggleBlurOnTabHide={handleToggleBlurOnTabHide}
+        hiddenVisibility={filters.hiddenVisibility || 'hide'}
+        onChangeHiddenVisibility={(vis) => handleChangeFilters({ ...filters, hiddenVisibility: vis })}
+        onOpenSealedEntries={() => {
+          handleChangeFilters({ ...filters, capsuleStatus: 'sealed' });
+          setCurrentView('timeline');
+        }}
         onDataChanged={loadEntries}
+      />
+
+      <CalendarSheetModal
+        isOpen={isCalendarOpen}
+        onClose={() => setIsCalendarOpen(false)}
+        entries={effectiveEntries}
+        activeDate={filters.dateFrom && filters.dateFrom === filters.dateTo ? filters.dateFrom : ''}
+        onSelectEntry={(entry) => setSelectedEntry(entry)}
+        onNewEntryForDate={handleNewEntryForDate}
+        onFilterByDate={(d) => {
+          handleChangeFilters({ ...DEFAULT_FILTERS, dateFrom: d, dateTo: d });
+          setCurrentView('timeline');
+        }}
+        onClearDateFilter={() => handleChangeFilters({ ...filters, dateFrom: '', dateTo: '' })}
       />
 
       <ThemeStudioModal
@@ -1250,10 +1289,10 @@ function DiaryContent() {
               <IconEyeOff size={24} />
             </div>
             <h3 style={{ margin: '0 0 0.45rem', fontFamily: 'var(--font-serif)', fontSize: '1.35rem' }}>
-              Sanctuary Privacy Curtain
+              Privacy Screen Veil
             </h3>
             <p style={{ margin: '0 0 1.4rem', fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              Your journal pages are veiled from shoulder-surfing. Press <code>Cmd/Ctrl+Shift+H</code> or click below to resume.
+              Your diary pages are hidden from shoulder-surfing. Press <code>Cmd/Ctrl+Shift+H</code> or tap below to resume.
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
               <button
@@ -1274,7 +1313,7 @@ function DiaryContent() {
                   className="btn-secondary"
                   style={{ padding: '0.55rem 1rem', fontSize: '0.88rem', gap: '0.35rem' }}
                 >
-                  <IconLock size={14} /> Lock Vault Key
+                  <IconLock size={14} /> Lock App Now
                 </button>
               )}
             </div>
@@ -1326,7 +1365,7 @@ function DiaryContent() {
       )}
 
       {/* Mobile Bottom Navigation Bar (< 640px) */}
-      {effectiveAuth && !(isEditorOpen || !!selectedEntry || isSettingsOpen || isThemeStudioOpen || isKeepsakeBookOpen || isInsightsOpen || isGalleryOpen || isRecoveryKitOpen || isAuthOpen || isVaultUnlockOpen || isVaultSetupOpen || isPrivacyCurtainOpen || !!confirmDeleteId) && (
+      {effectiveAuth && !(isEditorOpen || !!selectedEntry || isSettingsOpen || isThemeStudioOpen || isKeepsakeBookOpen || isInsightsOpen || isGalleryOpen || isRecoveryKitOpen || isCalendarOpen || isAuthOpen || isVaultUnlockOpen || isVaultSetupOpen || isPrivacyCurtainOpen || !!confirmDeleteId) && (
         <nav className="mobile-bottom-nav" aria-label="Mobile Diary Navigation">
           <button
             type="button"
@@ -1392,15 +1431,15 @@ function DiaryContent() {
 
           <button
             type="button"
-            onClick={() => { setCurrentView('calendar'); handleClearFilters(); }}
-            aria-current={currentView === 'calendar' ? 'page' : undefined}
-            className={`mobile-nav-item ${currentView === 'calendar' ? 'active' : ''}`}
+            onClick={() => setIsCalendarOpen(true)}
+            className={`mobile-nav-item ${isCalendarOpen ? 'active' : ''}`}
           >
             <IconCalendar size={18} />
             <span>Calendar</span>
           </button>
         </nav>
       )}
+        </div>
       </div>
     </>
   );

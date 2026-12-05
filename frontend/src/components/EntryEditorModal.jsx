@@ -17,7 +17,8 @@ import {
   parseEntryMetadata,
   embedMetadataComments,
   loadCustomMoods,
-  saveCustomMood
+  saveCustomMood,
+  deleteCustomMood
 } from '../utils/entryMetadata';
 import {
   BUILTIN_TEMPLATES,
@@ -39,7 +40,6 @@ import {
   IconChevronUp,
   IconChevronDown,
   IconBook,
-  IconFileText,
   IconHeart,
   IconSparkles,
   IconRefresh,
@@ -51,7 +51,8 @@ import {
   IconVolume,
   IconClock,
   IconLink,
-  IconLock
+  IconLock,
+  IconTag
 } from './Icons';
 
 const WAX_SEAL_OPTIONS = [
@@ -123,9 +124,12 @@ export function EntryEditorModal({
   // Pending attachments: [{ fileOrBlob, previewUrl, title, caption, attachmentType, mimeType, duration }]
   const [pendingAttachments, setPendingAttachments] = useState([]);
 
-  // Modals for audio recorder and drawing/diagram studio
+  // Modals / compact drawers
   const [isAudioOpen, setIsAudioOpen] = useState(false);
   const [drawingMode, setDrawingMode] = useState(null); // 'sketch' | 'diagram' | null
+  const [isMoodPickerOpen, setIsMoodPickerOpen] = useState(false);
+  const [isDecorationsOpen, setIsDecorationsOpen] = useState(false);
+  const [showSecondaryDetails, setShowSecondaryDetails] = useState(false);
 
   // Saving state
   const [saveStatus, setSaveStatus] = useState('idle');
@@ -192,6 +196,9 @@ export function EntryEditorModal({
       setIsDirty(false);
       setIsFullscreen(false);
       setIsTemplatesOpen(false);
+      setIsMoodPickerOpen(false);
+      setIsDecorationsOpen(false);
+      setShowSecondaryDetails(false);
       setDictationNotice('');
     }
 
@@ -269,13 +276,21 @@ export function EntryEditorModal({
     };
   }, []);
 
-  // Handle ESC key for exiting Focus Mode or closing modal cleanly
+  // Handle ESC key for exiting Focus Mode or nested sheets or closing modal cleanly
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
       if (e.key !== 'Escape') return;
       if (isFullscreen) {
         setIsFullscreen(false);
+        return;
+      }
+      if (isDecorationsOpen) {
+        setIsDecorationsOpen(false);
+        return;
+      }
+      if (isMoodPickerOpen) {
+        setIsMoodPickerOpen(false);
         return;
       }
       if (!isAudioOpen && !drawingMode) {
@@ -286,7 +301,7 @@ export function EntryEditorModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isFullscreen, isAudioOpen, drawingMode, isDirty, onClose]);
+  }, [isOpen, isFullscreen, isDecorationsOpen, isMoodPickerOpen, isAudioOpen, drawingMode, isDirty, onClose]);
 
   const handleToggleAmbientChannel = (type) => {
     if (type === 'none') {
@@ -975,99 +990,131 @@ export function EntryEditorModal({
       <div className="modal-overlay modal-overlay-top" onClick={handleClose}>
         <div
           className="diary-editor-container"
+          role="dialog"
+          aria-modal="true"
+          aria-label={entry ? 'Edit Memory' : 'New Memory'}
           style={{ position: 'relative' }}
           onClick={e => e.stopPropagation()}
         >
-          {/* Header Bar */}
+          {/* Compact Header Bar */}
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            flexWrap: 'wrap',
             gap: '0.5rem',
-            padding: 'clamp(0.75rem, 2vw, 1rem) clamp(1rem, 3vw, 1.75rem)',
+            padding: 'clamp(0.7rem, 2vw, 0.95rem) clamp(1rem, 3vw, 1.5rem)',
             borderBottom: '1px solid var(--border-light)',
             backgroundColor: 'var(--bg-secondary)',
             flexShrink: 0
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', minWidth: 0 }}>
-              <IconBook size={18} className="text-muted" />
-              <h3 style={{ fontSize: 'clamp(1.05rem, 3vw, 1.2rem)', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+              <IconShield size={15} style={{ color: '#16a34a', flexShrink: 0 }} title="AES-256-GCM Encrypted" />
+              <h3 style={{ fontSize: '1.08rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                 {entry ? 'Edit Memory' : 'New Memory'}
               </h3>
-              <span
-                title="AES-256-GCM Encrypted"
-                style={{
-                  fontSize: '0.72rem',
-                  color: '#16a34a',
-                  backgroundColor: 'rgba(22, 163, 74, 0.08)',
-                  padding: '0.15rem 0.5rem',
-                  borderRadius: 'var(--radius-pill)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  fontWeight: 600
-                }}
-              >
-                <IconShield size={12} />
-                <span className="hide-mobile show-sm">AES-256-GCM Encrypted</span>
-              </span>
               {saveStatus === 'saving' && (
-                <span className="badge-tag" style={{ color: 'var(--accent-color)', fontWeight: 600 }}>
-                  Saving...
-                </span>
+                <span className="badge-tag" style={{ color: 'var(--accent-color)', fontWeight: 600 }}>Saving...</span>
               )}
               {saveStatus === 'saved' && (
-                <span className="badge-tag" style={{ color: '#16a34a', fontWeight: 600 }}>
-                  Saved
-                </span>
+                <span className="badge-tag" style={{ color: '#16a34a', fontWeight: 600 }}>Saved</span>
               )}
             </div>
 
-            <button type="button" onClick={handleClose} className="btn-ghost" aria-label="Close writing view" style={{ borderRadius: 'var(--radius-pill)', padding: '0.35rem', flexShrink: 0 }}>
-              <IconClose size={18} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => setIsTemplatesOpen(prev => !prev)}
+                className="btn-ghost"
+                title="Templates"
+                aria-label="Entry templates"
+                style={{
+                  minWidth: '36px',
+                  minHeight: '36px',
+                  padding: '0.35rem',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: isTemplatesOpen ? 'var(--accent-tint)' : 'transparent',
+                  color: isTemplatesOpen ? 'var(--accent-primary)' : 'var(--text-secondary)'
+                }}
+              >
+                <IconSparkles size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSoundMenuOpen(prev => !prev)}
+                className="btn-ghost"
+                title="Ambient Soundscape & Timer"
+                aria-label="Soundscape mixer"
+                style={{
+                  minWidth: '36px',
+                  minHeight: '36px',
+                  padding: '0.35rem',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-tint)' : 'transparent',
+                  color: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-primary)' : 'var(--text-secondary)'
+                }}
+              >
+                <IconHeadphones size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsFullscreen(true)}
+                className="btn-ghost"
+                title="Distraction-Free Focus Mode"
+                aria-label="Focus mode"
+                style={{ minWidth: '36px', minHeight: '36px', padding: '0.35rem', borderRadius: 'var(--radius-sm)' }}
+              >
+                <IconMaximize size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="btn-ghost"
+                aria-label="Close writing view"
+                style={{ minWidth: '38px', minHeight: '38px', padding: '0.35rem', borderRadius: 'var(--radius-pill)' }}
+              >
+                <IconClose size={18} />
+              </button>
+            </div>
           </div>
 
-          {/* Daily Reflection Prompt Banner */}
+          {/* Daily Reflection Prompt Banner (Compact) */}
           {currentPrompt && !promptDismissed && !entry && (
             <div style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.5rem 0.75rem',
-              padding: '0.6rem clamp(1rem, 3vw, 1.75rem)',
+              gap: '0.5rem',
+              padding: '0.48rem clamp(1rem, 3vw, 1.5rem)',
               backgroundColor: 'var(--accent-tint)',
               borderBottom: '1px solid var(--border-light)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flex: '1 1 200px', minWidth: 0 }}>
-                <IconSparkles size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-                <span style={{
-                  fontSize: '0.84rem',
-                  color: 'var(--text-primary)',
-                  fontStyle: 'italic',
-                  fontFamily: 'var(--font-serif)',
-                  lineHeight: 1.35
-                }}>
-                  "{currentPrompt.text}"
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+              <span style={{
+                fontSize: '0.8rem',
+                color: 'var(--text-primary)',
+                fontStyle: 'italic',
+                fontFamily: 'var(--font-serif)',
+                flex: 1,
+                minWidth: 0,
+                lineHeight: 1.35
+              }}>
+                “{currentPrompt.text}”
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', flexShrink: 0 }}>
                 <button
                   type="button"
                   onClick={handleUsePrompt}
                   className="btn-ghost"
-                  style={{ fontSize: '0.78rem', color: 'var(--accent-primary)', fontWeight: 600, padding: '0.2rem 0.5rem' }}
+                  style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 600, padding: '0.2rem 0.45rem' }}
                 >
-                  Use Prompt
+                  Use
                 </button>
                 <button
                   type="button"
                   onClick={handleShufflePrompt}
                   className="btn-ghost"
-                  style={{ fontSize: '0.78rem', padding: '0.2rem 0.4rem' }}
-                  title="Shuffle prompt"
+                  style={{ padding: '0.2rem 0.35rem' }}
+                  title="New prompt"
+                  aria-label="Shuffle prompt"
                 >
                   <IconRefresh size={13} />
                 </button>
@@ -1075,8 +1122,9 @@ export function EntryEditorModal({
                   type="button"
                   onClick={() => setPromptDismissed(true)}
                   className="btn-ghost"
-                  style={{ fontSize: '0.78rem', padding: '0.2rem 0.3rem' }}
-                  title="Dismiss"
+                  style={{ padding: '0.2rem 0.35rem' }}
+                  title="Dismiss prompt"
+                  aria-label="Dismiss prompt"
                 >
                   <IconClose size={13} />
                 </button>
@@ -1084,238 +1132,15 @@ export function EntryEditorModal({
             </div>
           )}
 
-          {/* Memory Studio Quick Toolbar (Touch scrollable on mobile, wraps cleanly on tablet/desktop) */}
-          <div
-            className="touch-scroll-x editor-studio-toolbar"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-start',
-              gap: '0.4rem',
-              padding: '0.65rem clamp(1rem, 3vw, 1.75rem)',
-              backgroundColor: 'var(--bg-card)',
-              borderBottom: '1px solid var(--border-light)',
-              overflowX: 'auto',
-              flexShrink: 0
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => textareaRef.current?.focus()}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Focus writing view"
-            >
-              <IconFileText size={14} /> Note
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsAudioOpen(true)}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Record voice note"
-            >
-              <IconMicrophone size={14} /> Voice Note
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDrawingMode('sketch')}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Open drawing & sketch canvas"
-            >
-              <IconPencil size={14} /> Sketch
-            </button>
-
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Attach photos"
-            >
-              <IconPhoto size={14} /> Photos
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDrawingMode('diagram')}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Create mind map or visual diagram"
-            >
-              <IconDiagram size={14} /> Diagram
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsRuled(!isRuled)}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-                backgroundColor: isRuled ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                color: isRuled ? 'var(--accent-primary)' : 'inherit',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Toggle ruled notebook paper"
-            >
-              <IconBook size={14} /> {isRuled ? 'Ruled Paper' : 'Blank Paper'}
-            </button>
-
-            {/* Templates Picker Button */}
-            <button
-              type="button"
-              onClick={() => setIsTemplatesOpen(prev => !prev)}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                borderColor: isTemplatesOpen ? 'var(--accent-primary)' : 'var(--border-light)',
-                backgroundColor: isTemplatesOpen ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                color: isTemplatesOpen ? 'var(--accent-primary)' : 'inherit',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Insert structured journal templates"
-            >
-              <IconSparkles size={14} /> Templates
-            </button>
-
-            {/* Live Voice Dictation Button */}
-            <button
-              type="button"
-              onClick={handleToggleDictation}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                borderColor: isDictating ? '#DC2626' : 'var(--border-light)',
-                backgroundColor: isDictating ? 'rgba(220, 38, 38, 0.1)' : 'var(--bg-secondary)',
-                color: isDictating ? '#DC2626' : 'inherit',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Dictate entry text using your microphone"
-            >
-              <IconMicrophone size={14} /> {isDictating ? 'Listening...' : 'Dictate'}
-            </button>
-
-            {/* Dual-Channel Ambient Sound Sanctuary Mixer Trigger */}
-            <button
-              type="button"
-              onClick={() => setIsSoundMenuOpen(prev => !prev)}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                borderColor: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-primary)' : 'var(--border-light)',
-                backgroundColor: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                color: (ambientChannels.length > 0 || isSoundMenuOpen) ? 'var(--accent-primary)' : 'inherit',
-                fontWeight: 500,
-                flexShrink: 0
-              }}
-              title="Mix up to 2 ambient soundscapes & set writing timer"
-            >
-              <IconHeadphones size={14} />
-              <span>
-                Soundscape
-                {ambientChannels.length > 0
-                  ? `: ${ambientChannels.map(c => c.type).join(' + ')}`
-                  : ''}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(true)}
-              className="btn-ghost"
-              style={{
-                fontSize: '0.825rem',
-                gap: '0.4rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-light)',
-                backgroundColor: 'var(--bg-secondary)',
-                fontWeight: 500,
-                flexShrink: 0,
-                marginLeft: 'auto'
-              }}
-              title="Distraction-Free Fullscreen Focus Mode"
-            >
-              <IconMaximize size={14} /> Focus Mode
-            </button>
-
-            {/* Hidden file input */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={handlePhotoSelect}
-              style={{ display: 'none' }}
-            />
-          </div>
+          {/* Hidden Photo Input */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={handlePhotoSelect}
+            style={{ display: 'none' }}
+          />
 
           {/* Soundscape Mixer Drawer (outside horizontal-scroll toolbar so never clipped on mobile) */}
           {isSoundMenuOpen && (
@@ -1616,34 +1441,26 @@ export function EntryEditorModal({
               </div>
             )}
 
-            {/* Unified Top Metadata & Title Bar */}
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.65rem',
-              marginBottom: '1rem'
-            }}>
-              {/* Metadata Control Row: Date, Quick Today, Mood Pills, Memory Box */}
+            {/* Compact Metadata & Single Combined Mood Row */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '0.85rem' }}>
               <div style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
-                gap: '0.75rem',
-                paddingBottom: '0.75rem',
-                borderBottom: '1px solid var(--border-light)'
+                gap: '0.5rem'
               }}>
-                {/* Date Selector + Today Shortcut */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <IconCalendar size={15} className="text-muted" />
+                {/* Date Picker + Today */}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <IconCalendar size={14} className="text-muted" />
                   <input
                     type="date"
                     required
                     value={entryDate}
                     onChange={e => { setEntryDate(e.target.value); setIsDirty(true); }}
                     style={{
-                      padding: '0.35rem 0.65rem',
-                      fontSize: '0.85rem',
+                      padding: '0.28rem 0.55rem',
+                      fontSize: '0.82rem',
                       borderRadius: 'var(--radius-sm)',
                       border: '1px solid var(--border-light)'
                     }}
@@ -1652,50 +1469,189 @@ export function EntryEditorModal({
                     type="button"
                     onClick={() => { setEntryDate(getTodayString()); setIsDirty(true); }}
                     className="btn-ghost"
-                    style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', fontWeight: 600, padding: '0.2rem 0.45rem' }}
+                    style={{ fontSize: '0.76rem', color: 'var(--accent-primary)', fontWeight: 600, padding: '0.2rem 0.4rem' }}
                   >
                     Today
                   </button>
                 </div>
 
-                {/* Inline Mood & Custom Mood Selector */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginRight: '0.15rem' }}>Mood:</span>
-                  {allMoodOptions.map(m => (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  {/* Single Combined Optional Mood & Custom Mood Selector */}
+                  {(() => {
+                    const selectedMoodObj = allMoodOptions.find(m => m.id === mood);
+                    return (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => setIsMoodPickerOpen(prev => !prev)}
+                          aria-expanded={isMoodPickerOpen}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.4rem',
+                            minHeight: '36px',
+                            padding: '0.28rem 0.72rem',
+                            borderRadius: 'var(--radius-pill)',
+                            border: '1px solid',
+                            borderColor: (mood || isMoodPickerOpen) ? 'var(--accent-primary)' : 'var(--border-light)',
+                            backgroundColor: (mood || isMoodPickerOpen) ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                            color: (mood || isMoodPickerOpen) ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                            fontSize: '0.8rem',
+                            fontWeight: mood ? 600 : 500,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {selectedMoodObj ? (
+                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: selectedMoodObj.color }} />
+                          ) : null}
+                          <span>{selectedMoodObj ? selectedMoodObj.label : 'Mood'}</span>
+                          <IconChevronDown size={13} />
+                        </button>
+                        {mood && (
+                          <button
+                            type="button"
+                            onClick={() => { setMood(''); setIsDirty(true); }}
+                            className="btn-ghost"
+                            aria-label="Clear mood"
+                            style={{ padding: '0.22rem', borderRadius: '50%', color: 'var(--text-muted)' }}
+                          >
+                            <IconClose size={13} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Memory Box Star */}
+                  <button
+                    type="button"
+                    onClick={() => { setIsFavorite(!isFavorite); setIsDirty(true); }}
+                    className="btn-ghost"
+                    aria-label={isFavorite ? 'Remove from Memory Box' : 'Save to Memory Box'}
+                    title={isFavorite ? 'Saved in Memory Box' : 'Save to Memory Box'}
+                    style={{
+                      minWidth: '36px',
+                      minHeight: '36px',
+                      padding: '0.3rem 0.55rem',
+                      borderRadius: 'var(--radius-pill)',
+                      color: isFavorite ? '#E11D48' : 'var(--text-muted)',
+                      gap: '0.3rem',
+                      fontSize: '0.78rem'
+                    }}
+                  >
+                    <IconHeart size={15} filled={isFavorite} />
+                    <span className="hide-mobile show-sm">{isFavorite ? 'Saved' : 'Favorite'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Expanded Single Mood & Custom Mood Selector Drawer */}
+              {isMoodPickerOpen && (
+                <div style={{
+                  padding: '0.8rem',
+                  borderRadius: 'var(--radius-md)',
+                  backgroundColor: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-light)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.65rem'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                      How does this memory feel? (Optional)
+                    </span>
                     <button
-                      key={m.id}
                       type="button"
-                      onClick={() => { setMood(mood === m.id ? '' : m.id); setIsDirty(true); }}
+                      onClick={() => setIsMoodPickerOpen(false)}
+                      className="btn-ghost"
+                      style={{ fontSize: '0.74rem', padding: '0.15rem 0.45rem' }}
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => { setMood(''); setIsDirty(true); setIsMoodPickerOpen(false); }}
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.3rem',
-                        padding: '0.2rem 0.55rem',
-                        fontSize: '0.78rem',
+                        padding: '0.28rem 0.68rem',
                         borderRadius: 'var(--radius-pill)',
                         border: '1px solid',
-                        borderColor: mood === m.id ? 'var(--accent-primary)' : 'var(--border-light)',
-                        backgroundColor: mood === m.id ? 'var(--accent-tint)' : 'var(--bg-secondary)',
-                        color: mood === m.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                        fontWeight: mood === m.id ? 600 : 400,
-                        cursor: 'pointer'
+                        borderColor: !mood ? 'var(--accent-primary)' : 'var(--border-light)',
+                        backgroundColor: !mood ? 'var(--accent-tint)' : 'var(--bg-card)',
+                        color: !mood ? 'var(--accent-primary)' : 'var(--text-muted)',
+                        fontSize: '0.78rem',
+                        fontWeight: !mood ? 600 : 400
                       }}
-                      title={`Select mood: ${m.label}`}
                     >
-                      <span style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '50%',
-                        backgroundColor: m.color,
-                        display: 'inline-block'
-                      }} />
-                      <span>{m.label}</span>
+                      None
                     </button>
-                  ))}
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                    {allMoodOptions.map(m => {
+                      const active = mood === m.id;
+                      const isCustom = !BASE_MOODS.some(b => b.id === m.id);
+                      return (
+                        <div
+                          key={m.id}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            borderRadius: 'var(--radius-pill)',
+                            border: '1px solid',
+                            borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
+                            backgroundColor: active ? 'var(--accent-tint)' : 'var(--bg-card)',
+                            padding: '0.24rem 0.55rem',
+                            gap: '0.32rem'
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMood(active ? '' : m.id);
+                              setIsDirty(true);
+                              setIsMoodPickerOpen(false);
+                            }}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.32rem',
+                              fontSize: '0.78rem',
+                              fontWeight: active ? 600 : 500,
+                              color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                              padding: 0
+                            }}
+                          >
+                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: m.color }} />
+                            <span>{m.label}</span>
+                          </button>
+                          {isCustom && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = deleteCustomMood(currentUser?.id || null, m.id);
+                                setCustomMoods(updated);
+                                if (mood === m.id) {
+                                  setMood('');
+                                  setIsDirty(true);
+                                }
+                              }}
+                              className="btn-ghost"
+                              aria-label={`Delete custom mood ${m.label}`}
+                              style={{ padding: '0.08rem', color: 'var(--text-muted)' }}
+                            >
+                              <IconClose size={11} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Create Custom Mood Directly Inside Selector */}
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', paddingTop: '0.35rem', borderTop: '1px solid var(--border-light)' }}>
                     <input
                       type="text"
-                      placeholder="+ custom mood"
+                      placeholder="Create custom mood..."
                       value={customMoodLabel}
                       onChange={e => setCustomMoodLabel(e.target.value)}
                       onKeyDown={e => {
@@ -1711,35 +1667,37 @@ export function EntryEditorModal({
                               setIsDirty(true);
                             }
                             setCustomMoodLabel('');
+                            setIsMoodPickerOpen(false);
                           }
                         }
                       }}
-                      style={{ width: 'clamp(160px, 44vw, 174px)', minWidth: '160px', padding: '0.2rem 0.6rem', fontSize: '0.76rem', borderRadius: 'var(--radius-pill)' }}
+                      style={{ flex: 1, minWidth: '150px', padding: '0.35rem 0.65rem', fontSize: '0.8rem', borderRadius: 'var(--radius-pill)' }}
                     />
+                    <button
+                      type="button"
+                      disabled={!customMoodLabel.trim()}
+                      onClick={() => {
+                        if (!customMoodLabel.trim()) return;
+                        const next = saveCustomMood(currentUser?.id || null, { label: customMoodLabel.trim() });
+                        setCustomMoods(next);
+                        const created = next[next.length - 1];
+                        if (created) {
+                          setMood(created.id);
+                          setIsDirty(true);
+                        }
+                        setCustomMoodLabel('');
+                        setIsMoodPickerOpen(false);
+                      }}
+                      className="btn-secondary"
+                      style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', borderRadius: 'var(--radius-pill)' }}
+                    >
+                      + Add Mood
+                    </button>
                   </div>
                 </div>
+              )}
 
-                {/* Memory Box favorite star */}
-                <button
-                  type="button"
-                  onClick={() => { setIsFavorite(!isFavorite); setIsDirty(true); }}
-                  className="btn-ghost"
-                  style={{
-                    fontSize: '0.825rem',
-                    color: isFavorite ? '#E11D48' : 'var(--text-muted)',
-                    gap: '0.4rem',
-                    borderRadius: 'var(--radius-pill)',
-                    fontWeight: 500,
-                    padding: '0.25rem 0.65rem'
-                  }}
-                  title={isFavorite ? "Saved in Memory Box" : "Save to Memory Box"}
-                >
-                  <IconHeart size={15} filled={isFavorite} />
-                  <span>{isFavorite ? 'In Memory Box' : 'Memory Box'}</span>
-                </button>
-              </div>
-
-              {/* Title Field - Consistently at the top of the writing surface */}
+              {/* Title Input */}
               <input
                 type="text"
                 placeholder="Title of this memory (optional)..."
@@ -1747,11 +1705,11 @@ export function EntryEditorModal({
                 onChange={e => handleTitleChange(e.target.value)}
                 style={{
                   fontFamily: 'var(--font-serif)',
-                  fontSize: 'clamp(1.2rem, 3.5vw, 1.45rem)',
+                  fontSize: 'clamp(1.22rem, 3.6vw, 1.48rem)',
                   fontWeight: 600,
                   border: 'none',
                   borderBottom: '1px solid var(--border-light)',
-                  padding: '0.5rem 0.15rem',
+                  padding: '0.45rem 0.1rem',
                   color: 'var(--text-primary)',
                   backgroundColor: 'transparent',
                   borderRadius: 0,
@@ -1763,64 +1721,23 @@ export function EntryEditorModal({
               />
             </div>
 
-            {/* Secondary Sub-Feelings Row */}
-            <div className="touch-scroll-x" style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              marginBottom: '0.85rem',
-              fontSize: '0.75rem'
-            }}>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 500, flexShrink: 0 }}>Sub-feelings:</span>
-              {SUB_FEELING_SUGGESTIONS.map(sf => {
-                const active = subMoods.includes(sf);
-                return (
-                  <button
-                    key={sf}
-                    type="button"
-                    onClick={() => {
-                      setSubMoods(prev => (active ? prev.filter(x => x !== sf) : [...prev, sf]));
-                      setIsDirty(true);
-                    }}
-                    style={{
-                      padding: '0.16rem 0.5rem',
-                      borderRadius: 'var(--radius-pill)',
-                      border: '1px solid',
-                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
-                      backgroundColor: active ? 'var(--accent-tint)' : 'transparent',
-                      color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
-                      fontSize: '0.74rem',
-                      textTransform: 'capitalize',
-                      flexShrink: 0
-                    }}
-                  >
-                    {sf}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Markdown Formatting Toolbar */}
+            {/* Minimal Markdown Formatting Bar */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
-              gap: '0.35rem',
-              marginBottom: '0.45rem',
-              padding: '0.3rem 0.5rem',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border-light)'
+              gap: '0.3rem',
+              marginBottom: '0.45rem'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
                 {[
                   { id: 'bold', label: 'B', title: 'Bold (**text**)', style: { fontWeight: 700 } },
                   { id: 'italic', label: 'I', title: 'Italic (*text*)', style: { fontStyle: 'italic' } },
-                  { id: 'heading', label: 'H3', title: 'Section Heading (### )' },
-                  { id: 'quote', label: '“Quote”', title: 'Blockquote (> )' },
-                  { id: 'checklist', label: '☑ Task', title: 'Checklist (- [ ] )' },
-                  { id: 'divider', label: '—', title: 'Horizontal Divider (---)' }
+                  { id: 'heading', label: 'H3', title: 'Heading (### )' },
+                  { id: 'quote', label: '“ ”', title: 'Quote (> )' },
+                  { id: 'checklist', label: '☑', title: 'Checklist (- [ ] )' },
+                  { id: 'divider', label: '—', title: 'Divider (---)' }
                 ].map(fmt => (
                   <button
                     key={fmt.id}
@@ -1829,32 +1746,49 @@ export function EntryEditorModal({
                     className="btn-ghost"
                     title={fmt.title}
                     style={{
-                      padding: '0.18rem 0.5rem',
+                      padding: '0.2rem 0.5rem',
                       fontSize: '0.76rem',
                       borderRadius: 'var(--radius-xs)',
                       border: '1px solid var(--border-light)',
-                      backgroundColor: 'var(--bg-card)',
+                      backgroundColor: 'var(--bg-secondary)',
                       ...fmt.style
                     }}
                   >
                     {fmt.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setIsRuled(!isRuled)}
+                  className="btn-ghost"
+                  title="Toggle ruled lines"
+                  style={{
+                    padding: '0.2rem 0.55rem',
+                    fontSize: '0.74rem',
+                    borderRadius: 'var(--radius-xs)',
+                    border: '1px solid var(--border-light)',
+                    backgroundColor: isRuled ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                    color: isRuled ? 'var(--accent-primary)' : 'var(--text-muted)'
+                  }}
+                >
+                  {isRuled ? 'Ruled' : 'Plain'}
+                </button>
               </div>
               {draftSavedAt && (
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                  Draft auto-saved
+                  Draft saved
                 </span>
               )}
             </div>
 
-            {/* Written Thoughts Area with Paper Styling - Starts directly below Title */}
+            {/* Prioritized Writing Area */}
             <div className={isRuled ? 'notebook-ruled' : `paper-${pageStyle}`} style={{
               borderRadius: 'var(--radius-md)',
               border: '1px solid var(--border-light)',
-              padding: isRuled ? 'clamp(0.9rem, 2.5vw, 1.25rem) clamp(0.9rem, 2.5vw, 1.25rem) clamp(0.9rem, 2.5vw, 1.25rem) clamp(2.85rem, 6vw, 3.25rem)' : 'clamp(0.85rem, 2.5vw, 1.25rem)',
-              marginBottom: '1.5rem',
-              minHeight: 'clamp(190px, 30dvh, 260px)',
+              padding: isRuled ? 'clamp(0.9rem, 2.5vw, 1.25rem) clamp(0.9rem, 2.5vw, 1.25rem) clamp(0.9rem, 2.5vw, 1.25rem) clamp(2.85rem, 6vw, 3.25rem)' : 'clamp(0.9rem, 2.5vw, 1.25rem)',
+              marginBottom: '0.9rem',
+              minHeight: 'clamp(220px, 34dvh, 300px)',
+              flexShrink: 0,
               display: 'flex',
               flexDirection: 'column',
               boxShadow: 'var(--shadow-subtle)',
@@ -1868,7 +1802,8 @@ export function EntryEditorModal({
                 onChange={e => handleContentChange(e.target.value)}
                 style={{
                   width: '100%',
-                  minHeight: '230px',
+                  flex: 1,
+                  minHeight: '205px',
                   border: 'none',
                   background: 'transparent',
                   resize: 'none',
@@ -1886,416 +1821,405 @@ export function EntryEditorModal({
               <div style={{
                 display: 'flex',
                 justifyContent: 'flex-end',
-                gap: '1rem',
-                fontSize: '0.75rem',
+                gap: '0.9rem',
+                fontSize: '0.74rem',
                 color: 'var(--text-muted)',
-                marginTop: '0.5rem',
+                marginTop: '0.4rem',
                 userSelect: 'none'
               }}>
                 <span>{wordCount} words</span>
-                <span>{charCount} characters</span>
+                <span>{charCount} chars</span>
               </div>
             </div>
 
-            {/* Artisanal Wax Seal Palette */}
-            <div style={{
-              marginBottom: '1.25rem',
-              padding: '1rem 1.25rem',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-light)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <IconWaxSeal size={16} />
-                  <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Artisanal Wax Seal Stamp
-                  </span>
-                </div>
-                {waxSeal && (
-                  <button
-                    type="button"
-                    onClick={() => { setWaxSeal(null); setIsDirty(true); }}
-                    className="btn-ghost"
-                    style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '0.15rem 0.4rem' }}
-                  >
-                    Remove Seal
-                  </button>
-                )}
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 140px), 1fr))', gap: '0.5rem' }}>
-                {WAX_SEAL_OPTIONS.map(seal => {
-                  const isSelected = waxSeal === seal.id;
-                  return (
-                    <button
-                      key={seal.id}
-                      type="button"
-                      onClick={() => {
-                        setWaxSeal(isSelected ? null : seal.id);
-                        setIsDirty(true);
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        padding: '0.45rem 0.6rem',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1.5px solid',
-                        borderColor: isSelected ? 'var(--accent-primary)' : 'var(--border-light)',
-                        backgroundColor: isSelected ? 'var(--accent-tint)' : 'var(--bg-card)',
-                        cursor: 'pointer',
-                        textAlign: 'left'
-                      }}
-                    >
-                      <div
-                        className={`wax-seal wax-seal-${seal.id} wax-seal-sm`}
-                        style={{ width: '24px', height: '24px', flexShrink: 0 }}
-                      >
-                        <IconWaxSeal size={12} />
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {seal.label}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Time Capsule Seal Section */}
-            <div style={{
-              marginBottom: '1.5rem',
-              padding: '1rem 1.25rem',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-light)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '1rem'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  backgroundColor: '#991B1B',
-                  color: '#FEF3C7',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 2px 8px rgba(153, 27, 27, 0.35)',
-                  flexShrink: 0
-                }}>
-                  <IconWaxSeal size={18} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Time Capsule Seal (Optional)
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {sealedUntil
-                      ? `Sealed until ${sealedUntil}. Shows a locked wax seal with countdown timer.`
-                      : 'Lock this memory in a digital time capsule. Unlocks automatically on your chosen date.'}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <input
-                  type="date"
-                  min={getTodayString()}
-                  value={sealedUntil}
-                  onChange={e => { setSealedUntil(e.target.value); setIsDirty(true); }}
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    fontSize: '0.825rem',
-                    borderRadius: 'var(--radius-sm)'
-                  }}
-                />
-                {sealedUntil && (
-                  <button
-                    type="button"
-                    onClick={() => { setSealedUntil(''); setIsDirty(true); }}
-                    className="btn-ghost"
-                    style={{ fontSize: '0.78rem', color: '#B23B3B', padding: '0.25rem 0.5rem' }}
-                  >
-                    Break Seal
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Tags Input */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
-                Tags <span className="text-muted">(Optional — press Enter or comma)</span>
-              </label>
-              <div style={{
+            {/* Compact Media, Dictation & Optional Decorations Strip */}
+            <div
+              className="editor-studio-toolbar"
+              style={{
                 display: 'flex',
                 flexWrap: 'wrap',
                 alignItems: 'center',
                 gap: '0.4rem',
-                padding: '0.4rem 0.6rem',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-                backgroundColor: 'var(--bg-card)'
-              }}>
-                {tags.map(tag => (
-                  <span
-                    key={tag}
-                    className="badge-tag"
-                    style={{ gap: '0.35rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
-                    onClick={() => handleRemoveTag(tag)}
-                    title="Click to remove tag"
-                  >
-                    <span>#{tag}</span>
-                    <IconClose size={12} />
-                  </span>
-                ))}
-                <input
-                  type="text"
-                  placeholder={tags.length === 0 ? "Add tags e.g. travel, family, nature..." : "Add tag..."}
-                  value={tagInput}
-                  onChange={e => setTagInput(e.target.value)}
-                  onKeyDown={handleAddTag}
-                  style={{
-                    border: 'none',
-                    outline: 'none',
-                    padding: '0.2rem 0.4rem',
-                    fontSize: '0.875rem',
-                    flex: 1,
-                    minWidth: '140px'
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Margin Stickers & Keepsake Stamps */}
-            <div style={{
-              marginBottom: '1.25rem',
-              padding: '0.95rem 1.15rem',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-light)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <IconSparkles size={15} />
-                  <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Margin Stickers &amp; Stamps
-                  </span>
-                </div>
-                {stickers.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => { setStickers([]); setIsDirty(true); }}
-                    className="btn-ghost"
-                    style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0.15rem 0.45rem' }}
-                  >
-                    Clear ({stickers.length})
-                  </button>
-                )}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                {STICKERS.map(st => {
-                  const selected = stickers.includes(st.id);
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => {
-                        setStickers(prev =>
-                          prev.includes(st.id)
-                            ? prev.filter(id => id !== st.id)
-                            : [...prev, st.id]
-                        );
-                        setIsDirty(true);
-                      }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.32rem',
-                        padding: '0.3rem 0.62rem',
-                        borderRadius: 'var(--radius-pill)',
-                        border: '1px solid',
-                        borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                        backgroundColor: selected ? 'var(--accent-tint)' : 'var(--bg-card)',
-                        color: selected ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                        fontSize: '0.78rem',
-                        fontWeight: selected ? 600 : 500,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <span>{st.emoji}</span>
-                      <span>{st.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Linked Memories Thread */}
-            {Array.isArray(allEntries) && allEntries.some(e => e.id !== entry?.id) && (
-              <div style={{
-                marginBottom: '1.25rem',
-                padding: '0.95rem 1.15rem',
-                backgroundColor: 'var(--bg-secondary)',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-light)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.55rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <IconLink size={15} />
-                    <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      Linked Memories
-                    </span>
-                  </div>
-                  {linkedEntryIds.length > 0 && (
-                    <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
-                      {linkedEntryIds.length} linked
-                    </span>
-                  )}
-                </div>
-
-                {linkedEntryIds.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.6rem' }}>
-                    {linkedEntryIds.map(lid => {
-                      const target = allEntries.find(e => String(e.id) === String(lid));
-                      if (!target) return null;
-                      return (
-                        <button
-                          key={lid}
-                          type="button"
-                          onClick={() => {
-                            setLinkedEntryIds(prev => prev.filter(id => String(id) !== String(lid)));
-                            setIsDirty(true);
-                          }}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.24rem 0.6rem',
-                            borderRadius: 'var(--radius-pill)',
-                            border: '1px solid var(--accent-primary)',
-                            backgroundColor: 'var(--accent-tint)',
-                            color: 'var(--accent-primary)',
-                            fontSize: '0.76rem',
-                            fontWeight: 600,
-                            cursor: 'pointer'
-                          }}
-                          title="Click to unlink memory"
-                        >
-                          <span>🔗 {target.title || 'Untitled Memory'} ({target.entryDate})</span>
-                          <IconClose size={11} />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <select
-                  value=""
-                  onChange={e => {
-                    const val = e.target.value;
-                    if (!val) return;
-                    const normalized = /^\d+$/.test(val) ? Number(val) : val;
-                    if (!linkedEntryIds.some(id => String(id) === String(val))) {
-                      setLinkedEntryIds(prev => [...prev, normalized]);
-                      setIsDirty(true);
-                    }
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '0.42rem 0.65rem',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-subtle)',
-                    backgroundColor: 'var(--bg-card)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem'
-                  }}
-                >
-                  <option value="">+ Connect a previous memory thread...</option>
-                  {allEntries
-                    .filter(e => e.id !== entry?.id && !linkedEntryIds.some(id => String(id) === String(e.id)))
-                    .slice(0, 40)
-                    .map(e => (
-                      <option key={e.id} value={e.id}>
-                        {e.entryDate} — {e.title || 'Untitled Memory'}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            )}
-
-            {/* Extra-Private Vault Hidden Toggle */}
-            <div style={{
-              marginBottom: '1.5rem',
-              padding: '0.9rem 1.15rem',
-              backgroundColor: isHidden ? 'rgba(139, 92, 246, 0.08)' : 'var(--bg-secondary)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid',
-              borderColor: isHidden ? 'rgba(139, 92, 246, 0.35)' : 'var(--border-light)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '1rem',
-              flexWrap: 'wrap'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <IconLock size={16} />
-                <div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Extra-Private (Hide from Default Timeline)
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    Hidden entries stay encrypted and only appear when revealed under Custom Filters.
-                  </div>
-                </div>
-              </div>
+                marginBottom: '0.9rem',
+                flexShrink: 0
+              }}
+            >
               <button
                 type="button"
-                onClick={() => { setIsHidden(prev => !prev); setIsDirty(true); }}
-                className={isHidden ? 'btn-primary' : 'btn-secondary'}
-                style={{ fontSize: '0.78rem', padding: '0.35rem 0.85rem' }}
+                onClick={() => fileInputRef.current?.click()}
+                className="btn-secondary"
+                style={{ fontSize: '0.78rem', padding: '0.35rem 0.68rem', minHeight: '36px', gap: '0.35rem', flexShrink: 0 }}
               >
-                {isHidden ? 'Hidden Enabled' : 'Standard Visibility'}
+                <IconPhoto size={14} /> Photo
               </button>
+              <button
+                type="button"
+                onClick={() => setIsAudioOpen(true)}
+                className="btn-secondary"
+                style={{ fontSize: '0.78rem', padding: '0.35rem 0.68rem', minHeight: '36px', gap: '0.35rem', flexShrink: 0 }}
+              >
+                <IconMicrophone size={14} /> Voice
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawingMode('sketch')}
+                className="btn-secondary"
+                style={{ fontSize: '0.78rem', padding: '0.35rem 0.68rem', minHeight: '36px', gap: '0.35rem', flexShrink: 0 }}
+              >
+                <IconPencil size={14} /> Sketch
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawingMode('diagram')}
+                className="btn-secondary"
+                style={{ fontSize: '0.78rem', padding: '0.35rem 0.68rem', minHeight: '36px', gap: '0.35rem', flexShrink: 0 }}
+              >
+                <IconDiagram size={14} /> Diagram
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleDictation}
+                className="btn-secondary"
+                style={{
+                  fontSize: '0.78rem',
+                  padding: '0.35rem 0.68rem',
+                  minHeight: '36px',
+                  gap: '0.35rem',
+                  flexShrink: 0,
+                  borderColor: isDictating ? '#DC2626' : undefined,
+                  color: isDictating ? '#DC2626' : undefined
+                }}
+              >
+                <IconMicrophone size={14} /> {isDictating ? 'Listening' : 'Dictate'}
+              </button>
+
+              {/* Consolidated Optional Decorations Trigger */}
+              {(() => {
+                const decorCount = (waxSeal ? 1 : 0) + stickers.length;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setIsDecorationsOpen(true)}
+                    className="btn-secondary"
+                    style={{
+                      fontSize: '0.78rem',
+                      padding: '0.35rem 0.72rem',
+                      minHeight: '36px',
+                      gap: '0.35rem',
+                      flexShrink: 0,
+                      borderColor: decorCount > 0 ? 'var(--accent-primary)' : undefined,
+                      backgroundColor: decorCount > 0 ? 'var(--accent-tint)' : undefined,
+                      color: decorCount > 0 ? 'var(--accent-primary)' : undefined
+                    }}
+                  >
+                    <IconWaxSeal size={14} />
+                    <span>Decorations{decorCount > 0 ? ` (${decorCount})` : ''}</span>
+                  </button>
+                );
+              })()}
             </div>
 
-            {/* Multi-Modal Attached Memories Section */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <label style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  Attached Media ({totalAttachments})
-                  <span style={{ fontWeight: 400, fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
-                    Voice notes, drawings, photos, diagrams
-                  </span>
-                </label>
-              </div>
-
-              {totalAttachments === 0 ? (
+            {/* Collapsible Secondary Memory Details & Entry Privacy */}
+            {(() => {
+              const detailsCount =
+                tags.length +
+                subMoods.length +
+                linkedEntryIds.length +
+                (isHidden ? 1 : 0) +
+                (sealedUntil ? 1 : 0);
+              return (
                 <div style={{
-                  padding: '1.25rem',
-                  border: '1px dashed var(--border-light)',
+                  marginBottom: totalAttachments > 0 ? '1rem' : '1.15rem',
+                  border: '1px solid var(--border-light)',
                   borderRadius: 'var(--radius-md)',
-                  textAlign: 'center',
-                  fontSize: '0.85rem',
-                  color: 'var(--text-muted)',
-                  backgroundColor: 'var(--bg-secondary)'
+                  backgroundColor: 'var(--bg-secondary)',
+                  overflow: 'hidden'
                 }}>
-                  No media attached yet. Use the toolbar above to record voice notes, draw sketches, add mind maps, or attach photos.
+                  <button
+                    type="button"
+                    onClick={() => setShowSecondaryDetails(prev => !prev)}
+                    aria-expanded={showSecondaryDetails}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0.68rem 0.9rem',
+                      minHeight: '44px',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)'
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <IconTag size={14} className="text-muted" />
+                      <span>Tags, Privacy &amp; Details</span>
+                      {detailsCount > 0 && (
+                        <span style={{
+                          fontSize: '0.72rem',
+                          padding: '0.08rem 0.48rem',
+                          borderRadius: 'var(--radius-pill)',
+                          backgroundColor: 'var(--accent-tint)',
+                          color: 'var(--accent-primary)'
+                        }}>
+                          {detailsCount}
+                        </span>
+                      )}
+                    </span>
+                    {showSecondaryDetails ? <IconChevronUp size={15} /> : <IconChevronDown size={15} />}
+                  </button>
+
+                  {showSecondaryDetails && (
+                    <div style={{
+                      padding: '0.85rem 0.95rem',
+                      borderTop: '1px solid var(--border-light)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '1rem',
+                      backgroundColor: 'var(--bg-card)'
+                    }}>
+                      {/* Tags */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          Tags
+                        </label>
+                        <div style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.35rem 0.55rem',
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: 'var(--radius-sm)',
+                          backgroundColor: 'var(--bg-secondary)'
+                        }}>
+                          {tags.map(tag => (
+                            <span
+                              key={tag}
+                              className="badge-tag"
+                              style={{ gap: '0.3rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                              onClick={() => handleRemoveTag(tag)}
+                              title="Remove tag"
+                            >
+                              <span>#{tag}</span>
+                              <IconClose size={11} />
+                            </span>
+                          ))}
+                          <input
+                            type="text"
+                            placeholder={tags.length === 0 ? 'Add tags (press Enter)...' : 'Add tag...'}
+                            value={tagInput}
+                            onChange={e => setTagInput(e.target.value)}
+                            onKeyDown={handleAddTag}
+                            style={{
+                              border: 'none',
+                              outline: 'none',
+                              padding: '0.2rem 0.35rem',
+                              fontSize: '0.84rem',
+                              flex: 1,
+                              minWidth: '130px',
+                              backgroundColor: 'transparent'
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Sub-feelings */}
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                          Sub-feelings
+                        </label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.32rem' }}>
+                          {SUB_FEELING_SUGGESTIONS.map(sf => {
+                            const active = subMoods.includes(sf);
+                            return (
+                              <button
+                                key={sf}
+                                type="button"
+                                onClick={() => {
+                                  setSubMoods(prev => (active ? prev.filter(x => x !== sf) : [...prev, sf]));
+                                  setIsDirty(true);
+                                }}
+                                style={{
+                                  padding: '0.2rem 0.55rem',
+                                  borderRadius: 'var(--radius-pill)',
+                                  border: '1px solid',
+                                  borderColor: active ? 'var(--accent-primary)' : 'var(--border-light)',
+                                  backgroundColor: active ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                                  color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
+                                  fontSize: '0.74rem',
+                                  textTransform: 'capitalize'
+                                }}
+                              >
+                                {sf}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Linked Memories */}
+                      {Array.isArray(allEntries) && allEntries.some(e => e.id !== entry?.id) && (
+                        <div>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                            <IconLink size={13} /> Linked Memories
+                          </label>
+                          {linkedEntryIds.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.45rem' }}>
+                              {linkedEntryIds.map(lid => {
+                                const target = allEntries.find(e => String(e.id) === String(lid));
+                                if (!target) return null;
+                                return (
+                                  <button
+                                    key={lid}
+                                    type="button"
+                                    onClick={() => {
+                                      setLinkedEntryIds(prev => prev.filter(id => String(id) !== String(lid)));
+                                      setIsDirty(true);
+                                    }}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.3rem',
+                                      padding: '0.2rem 0.55rem',
+                                      borderRadius: 'var(--radius-pill)',
+                                      border: '1px solid var(--accent-primary)',
+                                      backgroundColor: 'var(--accent-tint)',
+                                      color: 'var(--accent-primary)',
+                                      fontSize: '0.75rem',
+                                      fontWeight: 500
+                                    }}
+                                  >
+                                    <span>🔗 {target.title || 'Untitled'} ({target.entryDate})</span>
+                                    <IconClose size={11} />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                          <select
+                            value=""
+                            onChange={e => {
+                              const val = e.target.value;
+                              if (!val) return;
+                              const normalized = /^\d+$/.test(val) ? Number(val) : val;
+                              if (!linkedEntryIds.some(id => String(id) === String(val))) {
+                                setLinkedEntryIds(prev => [...prev, normalized]);
+                                setIsDirty(true);
+                              }
+                            }}
+                            style={{
+                              width: '100%',
+                              padding: '0.4rem 0.6rem',
+                              borderRadius: 'var(--radius-sm)',
+                              border: '1px solid var(--border-subtle)',
+                              backgroundColor: 'var(--bg-secondary)',
+                              fontSize: '0.82rem'
+                            }}
+                          >
+                            <option value="">Connect a related memory...</option>
+                            {allEntries
+                              .filter(e => e.id !== entry?.id && !linkedEntryIds.some(id => String(id) === String(e.id)))
+                              .slice(0, 40)
+                              .map(e => (
+                                <option key={e.id} value={e.id}>
+                                  {e.entryDate} — {e.title || 'Untitled Memory'}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {/* Consolidated Entry Privacy: Private Entries & Hide Private Content */}
+                      <div style={{
+                        padding: '0.75rem',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: 'var(--bg-secondary)',
+                        border: '1px solid var(--border-light)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.75rem'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          <IconLock size={14} /> Entry Privacy
+                        </div>
+
+                        {/* Hide Private Content */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                          <div>
+                            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                              Hide from Default Timeline
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                              Keep out of the normal timeline until revealed in Filters or Privacy Settings.
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => { setIsHidden(prev => !prev); setIsDirty(true); }}
+                            className={isHidden ? 'btn-primary' : 'btn-secondary'}
+                            style={{ fontSize: '0.76rem', padding: '0.32rem 0.78rem' }}
+                          >
+                            {isHidden ? 'Hidden' : 'Visible'}
+                          </button>
+                        </div>
+
+                        {/* Lock Private Entry Until Date (Time Capsule) */}
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.75rem',
+                          flexWrap: 'wrap',
+                          paddingTop: '0.65rem',
+                          borderTop: '1px solid var(--border-light)'
+                        }}>
+                          <div>
+                            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                              Lock Memory Until Date
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                              {sealedUntil ? `Locked until ${sealedUntil}` : 'Seal as a private time capsule.'}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <input
+                              type="date"
+                              min={getTodayString()}
+                              value={sealedUntil}
+                              onChange={e => { setSealedUntil(e.target.value); setIsDirty(true); }}
+                              aria-label="Seal until date"
+                              style={{ padding: '0.3rem 0.5rem', fontSize: '0.78rem', borderRadius: 'var(--radius-sm)' }}
+                            />
+                            {sealedUntil && (
+                              <button
+                                type="button"
+                                onClick={() => { setSealedUntil(''); setIsDirty(true); }}
+                                className="btn-ghost"
+                                style={{ fontSize: '0.74rem', color: '#B23B3B', padding: '0.2rem 0.4rem' }}
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              ) : (
+              );
+            })()}
+
+            {/* Attached Media Cards (only displayed when attachments exist) */}
+            {totalAttachments > 0 && (
+              <div style={{ marginBottom: '1.15rem' }}>
+                <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.5rem' }}>
+                  Attached Media ({totalAttachments})
+                </div>
                 <div style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))',
-                  gap: '1rem',
-                  marginTop: '0.5rem'
+                  gap: '1rem'
                 }}>
                   {/* Existing Attachments */}
                   {existingAttachments.map((att, idx) => {
@@ -2499,8 +2423,8 @@ export function EntryEditorModal({
                     );
                   })}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Action Buttons Footer */}
             <div style={{
@@ -2560,6 +2484,189 @@ export function EntryEditorModal({
           )}
         </div>
       </div>
+
+      {/* Optional Consolidated Decorations Sheet (Wax Seals + Margin Stickers & Stamps) */}
+      {isDecorationsOpen && (
+        <div
+          className="modal-overlay bottom-sheet-overlay"
+          onClick={() => setIsDecorationsOpen(false)}
+          style={{ zIndex: 1200 }}
+        >
+          <div
+            className="modal-content bottom-sheet-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Decorations"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '520px',
+              width: '100%',
+              maxHeight: '85dvh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              padding: 0
+            }}
+          >
+            <div className="bottom-sheet-handle" style={{ marginTop: '0.65rem', marginBottom: 0 }} aria-hidden="true" />
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0.85rem 1.15rem',
+              borderBottom: '1px solid var(--border-light)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <IconWaxSeal size={17} style={{ color: 'var(--accent-primary)' }} />
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600 }}>Decorations</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDecorationsOpen(false)}
+                className="btn-ghost"
+                aria-label="Close decorations"
+                style={{ minWidth: '38px', minHeight: '38px', padding: '0.35rem' }}
+              >
+                <IconClose size={18} />
+              </button>
+            </div>
+
+            <div style={{ overflowY: 'auto', padding: '1rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+              {/* Wax Seal Stamps */}
+              <section>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.55rem' }}>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                    Wax Seal Stamp
+                  </span>
+                  {waxSeal && (
+                    <button
+                      type="button"
+                      onClick={() => { setWaxSeal(null); setIsDirty(true); }}
+                      className="btn-ghost"
+                      style={{ fontSize: '0.75rem', padding: '0.15rem 0.45rem' }}
+                    >
+                      Remove Seal
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 145px), 1fr))', gap: '0.45rem' }}>
+                  {WAX_SEAL_OPTIONS.map(seal => {
+                    const isSelected = waxSeal === seal.id;
+                    return (
+                      <button
+                        key={seal.id}
+                        type="button"
+                        onClick={() => { setWaxSeal(isSelected ? null : seal.id); setIsDirty(true); }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          padding: '0.45rem 0.6rem',
+                          minHeight: '42px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1.5px solid',
+                          borderColor: isSelected ? 'var(--accent-primary)' : 'var(--border-light)',
+                          backgroundColor: isSelected ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                          textAlign: 'left',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <div className={`wax-seal wax-seal-${seal.id} wax-seal-sm`} style={{ width: '24px', height: '24px', flexShrink: 0 }}>
+                          <IconWaxSeal size={12} />
+                        </div>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {seal.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Margin Stickers & Keepsake Stamps */}
+              <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.95rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.55rem' }}>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                    Stamps &amp; Margin Stickers
+                  </span>
+                  {stickers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => { setStickers([]); setIsDirty(true); }}
+                      className="btn-ghost"
+                      style={{ fontSize: '0.75rem', padding: '0.15rem 0.45rem' }}
+                    >
+                      Clear ({stickers.length})
+                    </button>
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  {STICKERS.map(st => {
+                    const selected = stickers.includes(st.id);
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setStickers(prev =>
+                            prev.includes(st.id) ? prev.filter(id => id !== st.id) : [...prev, st.id]
+                          );
+                          setIsDirty(true);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.32rem',
+                          padding: '0.34rem 0.68rem',
+                          minHeight: '36px',
+                          borderRadius: 'var(--radius-pill)',
+                          border: '1px solid',
+                          borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                          backgroundColor: selected ? 'var(--accent-tint)' : 'var(--bg-secondary)',
+                          color: selected ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                          fontSize: '0.78rem',
+                          fontWeight: selected ? 600 : 500
+                        }}
+                      >
+                        <span>{st.emoji}</span>
+                        <span>{st.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
+
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: '0.65rem',
+              padding: '0.85rem 1.15rem',
+              paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom, 0px))',
+              borderTop: '1px solid var(--border-light)',
+              backgroundColor: 'var(--bg-card)'
+            }}>
+              <button
+                type="button"
+                onClick={() => { setWaxSeal(null); setStickers([]); setIsDirty(true); }}
+                className="btn-secondary"
+                disabled={!waxSeal && stickers.length === 0}
+                style={{ minHeight: '42px', padding: '0.45rem 0.9rem' }}
+              >
+                Clear All
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsDecorationsOpen(false)}
+                className="btn-primary"
+                style={{ flex: 1, minHeight: '42px', padding: '0.45rem 1.2rem' }}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Voice Recorder Modal */}
       <AudioRecorder

@@ -24,6 +24,7 @@ import {
 export function Header({
   currentView,
   onViewChange,
+  onOpenCalendar,
   onNewEntry,
   onOpenSettings,
   onOpenThemeStudio,
@@ -70,14 +71,17 @@ export function Header({
   };
 
   return (
-    <header style={{
-      borderBottom: '1px solid var(--border-light)',
-      backgroundColor: 'var(--bg-card)',
-      position: 'relative',
-      zIndex: 100,
-      paddingTop: 'env(safe-area-inset-top, 0px)',
-      boxShadow: 'var(--shadow-subtle)'
-    }}>
+    <header
+      className={isAuthed ? 'mobile-tablet-header' : undefined}
+      style={{
+        borderBottom: '1px solid var(--border-light)',
+        backgroundColor: 'var(--bg-card)',
+        position: 'relative',
+        zIndex: 100,
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        boxShadow: 'var(--shadow-subtle)'
+      }}
+    >
       <div className="header-container" style={{
         display: 'flex',
         alignItems: 'center',
@@ -149,9 +153,9 @@ export function Header({
             </button>
             <button
               type="button"
-              onClick={() => onViewChange('calendar')}
-              aria-current={currentView === 'calendar' ? 'page' : undefined}
-              className={`segmented-item ${currentView === 'calendar' ? 'active' : ''}`}
+              onClick={() => (onOpenCalendar ? onOpenCalendar() : onViewChange('calendar'))}
+              className="segmented-item"
+              title="Open calendar"
             >
               <IconCalendar size={13} />
               <span>Calendar</span>
@@ -240,8 +244,8 @@ export function Header({
                   type="button"
                   onClick={onActivatePrivacyCurtain}
                   className="btn-ghost"
-                  title="Privacy Curtain (Cmd/Ctrl+Shift+H)"
-                  aria-label="Privacy Curtain"
+                  title="Privacy Screen Veil (Cmd/Ctrl+Shift+H)"
+                  aria-label="Privacy Screen Veil"
                   style={{
                     padding: '0.5rem',
                     borderRadius: 'var(--radius-sm)'

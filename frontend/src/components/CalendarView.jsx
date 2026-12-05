@@ -1,16 +1,24 @@
 import React, { useState, useMemo } from 'react';
 import { getTodayString, formatEntryDate } from '../utils/date';
-import { IconChevronLeft, IconChevronRight, IconPlus, IconStar } from './Icons';
+import { IconChevronLeft, IconChevronRight, IconPlus, IconStar, IconSearch } from './Icons';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const BUILTIN_MOODS = new Set(['happy', 'calm', 'grateful', 'sad', 'anxious', 'hopeful']);
 
-export function CalendarView({ entries = [], onSelectEntry, onNewEntryForDate }) {
+export function CalendarView({
+  entries = [],
+  initialDate = '',
+  onSelectEntry,
+  onNewEntryForDate,
+  onFilterByDate
+}) {
   const todayStr = getTodayString();
-  const [todayY, todayM] = todayStr.split('-').map(Number);
+  const seedDate = initialDate || todayStr;
+  const [seedY, seedM] = seedDate.split('-').map(Number);
 
-  const [viewYear, setViewYear] = useState(todayY);
-  const [viewMonth, setViewMonth] = useState(todayM - 1); // 0-indexed
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [viewYear, setViewYear] = useState(seedY || Number(todayStr.slice(0, 4)));
+  const [viewMonth, setViewMonth] = useState((seedM ? seedM - 1 : Number(todayStr.slice(5, 7)) - 1));
+  const [selectedDate, setSelectedDate] = useState(seedDate);
 
   // Map YYYY-MM-DD -> entries
   const entriesByDate = useMemo(() => {
@@ -71,6 +79,8 @@ export function CalendarView({ entries = [], onSelectEntry, onNewEntryForDate })
       setViewMonth(m => m + 1);
     }
   };
+
+  const [todayY, todayM] = todayStr.split('-').map(Number);
 
   const goToday = () => {
     setViewYear(todayY);
@@ -201,7 +211,9 @@ export function CalendarView({ entries = [], onSelectEntry, onNewEntryForDate })
                             width: '7px',
                             height: '7px',
                             borderRadius: '50%',
-                            backgroundColor: e.mood ? `var(--mood-${e.mood})` : 'var(--accent-primary)'
+                            backgroundColor: e.mood && BUILTIN_MOODS.has(e.mood)
+                              ? `var(--mood-${e.mood})`
+                              : 'var(--accent-primary)'
                           }}
                         />
                       ))}
@@ -259,16 +271,28 @@ export function CalendarView({ entries = [], onSelectEntry, onNewEntryForDate })
             </span>
           </div>
 
-          {onNewEntryForDate && (
-            <button
-              type="button"
-              onClick={() => onNewEntryForDate(selectedDate)}
-              className="btn-primary"
-              style={{ padding: '0.45rem 0.95rem', fontSize: '0.82rem' }}
-            >
-              <IconPlus size={14} /> Write for {selectedDate}
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            {onFilterByDate && (
+              <button
+                type="button"
+                onClick={() => onFilterByDate(selectedDate)}
+                className="btn-secondary"
+                style={{ padding: '0.42rem 0.8rem', fontSize: '0.8rem', gap: '0.3rem' }}
+              >
+                <IconSearch size={13} /> Filter Day
+              </button>
+            )}
+            {onNewEntryForDate && (
+              <button
+                type="button"
+                onClick={() => onNewEntryForDate(selectedDate)}
+                className="btn-primary"
+                style={{ padding: '0.42rem 0.85rem', fontSize: '0.8rem' }}
+              >
+                <IconPlus size={14} /> Write
+              </button>
+            )}
+          </div>
         </div>
 
         {selectedEntries.length > 0 && (

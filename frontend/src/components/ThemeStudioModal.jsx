@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { THEMES, THEME_CATEGORIES, FONT_FAMILIES, getThemeById } from '../utils/themes';
 import {
@@ -20,7 +20,6 @@ import {
   IconMoon,
   IconCheck,
   IconUpload,
-  IconLink,
   IconWallpaper,
   IconTrash
 } from './Icons';
@@ -79,21 +78,25 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
 
   // Navigation tab in modal: 'gallery' | 'wallpaper' | 'customize'
   const [activeTab, setActiveTab] = useState(initialTab);
+  const wasOpenRef = useRef(false);
 
-  // Sync activeTab when modal opens with a specific initialTab
+  // Sync activeTab & light/dark mode tab only when modal transitions to open
   useEffect(() => {
-    if (isOpen && initialTab) {
-      setActiveTab(initialTab);
+    if (isOpen && !wasOpenRef.current) {
+      if (initialTab) setActiveTab(initialTab);
+      setThemeModeFilter(currentThemeObj?.isDark ? 'dark' : 'light');
+      setSelectedCategory('all');
     }
-  }, [isOpen, initialTab]);
+    wasOpenRef.current = isOpen;
+  }, [isOpen, initialTab, currentThemeObj?.isDark]);
 
   // Filter & search states
+  const [themeModeFilter, setThemeModeFilter] = useState(() => (currentThemeObj?.isDark ? 'dark' : 'light'));
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Wallpaper states
   const [wallpaperCategory, setWallpaperCategory] = useState('all');
-  const [customUrlInput, setCustomUrlInput] = useState('');
   const [wallpaperStatus, setWallpaperStatus] = useState('');
   const [uploadingWallpaper, setUploadingWallpaper] = useState(false);
   const [libraryWallpapers, setLibraryWallpapers] = useState([]);
@@ -115,8 +118,18 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
 
   if (!isOpen) return null;
 
-  // Filter themes
-  const filteredThemes = THEMES.filter(t => {
+  const lightThemeCount = THEMES.filter(t => !t.isDark).length;
+  const darkThemeCount = THEMES.filter(t => t.isDark).length;
+  const modeThemes = THEMES.filter(t => (themeModeFilter === 'dark' ? Boolean(t.isDark) : !t.isDark));
+  const modeCategories = THEME_CATEGORIES
+    .filter(cat => cat.id === 'all' || modeThemes.some(t => t.category === cat.id))
+    .map(cat => ({
+      ...cat,
+      modeCount: cat.id === 'all' ? modeThemes.length : modeThemes.filter(t => t.category === cat.id).length
+    }));
+
+  // Filter themes within selected Light / Dark mode
+  const filteredThemes = modeThemes.filter(t => {
     const matchesCategory = selectedCategory === 'all' || t.category === selectedCategory;
     const query = searchQuery.trim().toLowerCase();
     const matchesQuery = !query ||
@@ -222,32 +235,6 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
       resetWallpaper();
       setWallpaperStatus('Deleted custom wallpaper.');
     }
-  };
-
-  const handleApplyCustomUrl = (e) => {
-    e.preventDefault();
-    const trimmed = customUrlInput.trim();
-    if (!trimmed) {
-      setWallpaperStatus('Please enter an image URL first.');
-      return;
-    }
-    if (!/^https?:\/\/|^data:image\//i.test(trimmed)) {
-      setWallpaperStatus('Please enter a valid http(s):// image URL.');
-      return;
-    }
-    setWallpaperStatus('');
-    setWallpaper({
-      ...wallpaper,
-      type: 'custom',
-      presetId: null,
-      customLibraryId: null,
-      customUrl: trimmed,
-      autoDayNight: false,
-      opacity: wallpaper.type === 'none' ? 80 : wallpaper.opacity,
-      fit: 'cover'
-    });
-    setCustomUrlInput('');
-    setWallpaperStatus('Custom image URL wallpaper applied!');
   };
 
   const isDarkMode = currentThemeObj?.isDark || theme === 'dark-academia' || theme === 'dark';
@@ -369,50 +356,75 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
         {/* Tab 1: Theme Gallery */}
         {activeTab === 'gallery' && (
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            {/* Search and Category Filter Toolbar */}
+            {/* Light / Dark Mode Switcher, Style Dropdown & Search Toolbar */}
             <div style={{
               padding: 'clamp(0.75rem, 2vw, 0.9rem) clamp(1rem, 3vw, 1.75rem)',
               borderBottom: '1px solid var(--border-light)',
               display: 'flex',
               flexWrap: 'wrap',
-              gap: '0.75rem',
+              gap: '0.65rem',
               alignItems: 'center',
               justifyContent: 'space-between',
               backgroundColor: 'var(--bg-card)',
               flexShrink: 0
             }}>
-              {/* Category Pills (Touch scrollable on mobile, wraps cleanly on tablet/desktop) */}
-              <div
-                className="touch-scroll-x theme-category-pills"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  maxWidth: '100%',
-                  paddingBottom: '2px'
-                }}
-              >
-                {THEME_CATEGORIES.map(cat => (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', flex: '1 1 auto' }}>
+                {/* Light vs Dark Section Switcher */}
+                <div className="segmented-control" role="tablist" aria-label="Theme brightness mode" style={{ flexShrink: 0 }}>
                   <button
-                    key={cat.id}
                     type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
-                    style={{
-                      padding: '0.3rem 0.75rem',
-                      fontSize: '0.825rem',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid',
-                      borderColor: selectedCategory === cat.id ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                      backgroundColor: selectedCategory === cat.id ? 'var(--accent-tint)' : 'transparent',
-                      color: selectedCategory === cat.id ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                      fontWeight: selectedCategory === cat.id ? 600 : 400,
-                      cursor: 'pointer',
-                      flexShrink: 0
+                    role="tab"
+                    aria-selected={themeModeFilter === 'light'}
+                    onClick={() => {
+                      setThemeModeFilter('light');
+                      setSelectedCategory('all');
                     }}
+                    className={`segmented-item ${themeModeFilter === 'light' ? 'active' : ''}`}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.36rem 0.78rem', fontSize: '0.84rem' }}
                   >
-                    {cat.label} {cat.id !== 'all' ? `(${cat.count})` : ''}
+                    <IconSun size={14} />
+                    <span>Light ({lightThemeCount})</span>
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={themeModeFilter === 'dark'}
+                    onClick={() => {
+                      setThemeModeFilter('dark');
+                      setSelectedCategory('all');
+                    }}
+                    className={`segmented-item ${themeModeFilter === 'dark' ? 'active' : ''}`}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.36rem 0.78rem', fontSize: '0.84rem' }}
+                  >
+                    <IconMoon size={14} />
+                    <span>Dark ({darkThemeCount})</span>
+                  </button>
+                </div>
+
+                {/* Style Category Dropdown */}
+                <select
+                  aria-label="Filter themes by style"
+                  value={selectedCategory}
+                  onChange={e => setSelectedCategory(e.target.value)}
+                  style={{
+                    padding: '0.42rem 0.75rem',
+                    fontSize: '0.84rem',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border-subtle)',
+                    backgroundColor: 'var(--bg-secondary)',
+                    color: 'var(--text-primary)',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    minWidth: '175px',
+                    maxWidth: '100%'
+                  }}
+                >
+                  {modeCategories.map(cat => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.id === 'all' ? `All Styles (${cat.modeCount})` : `${cat.label} (${cat.modeCount})`}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Search input */}
@@ -422,15 +434,15 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
                 gap: '0.5rem',
                 backgroundColor: 'var(--bg-secondary)',
                 borderRadius: 'var(--radius-md)',
-                padding: '0.35rem 0.75rem',
+                padding: '0.38rem 0.75rem',
                 border: '1px solid var(--border-light)',
-                flex: '1 1 200px',
-                maxWidth: '280px'
+                flex: '1 1 190px',
+                maxWidth: '260px'
               }}>
                 <IconSearch size={15} className="text-muted" />
                 <input
                   type="text"
-                  placeholder="Search 20 themes..."
+                  placeholder={`Search ${themeModeFilter} themes...`}
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   style={{
@@ -993,40 +1005,6 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
                 </div>
               </div>
 
-              {/* Paste Custom Image URL */}
-              <form onSubmit={handleApplyCustomUrl} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  flex: '1 1 240px',
-                  backgroundColor: 'var(--bg-secondary)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '0.32rem 0.7rem',
-                  border: '1px solid var(--border-light)'
-                }}>
-                  <IconLink size={14} className="text-muted" />
-                  <input
-                    type="url"
-                    value={customUrlInput}
-                    onChange={e => setCustomUrlInput(e.target.value)}
-                    placeholder="Or paste an image URL (https://...) as custom wallpaper"
-                    style={{
-                      border: 'none',
-                      outline: 'none',
-                      padding: 0,
-                      fontSize: '0.82rem',
-                      backgroundColor: 'transparent',
-                      width: '100%',
-                      boxShadow: 'none'
-                    }}
-                  />
-                </div>
-                <button type="submit" className="btn-secondary" style={{ padding: '0.38rem 0.85rem', fontSize: '0.8rem' }}>
-                  Apply URL
-                </button>
-              </form>
-
               {(wallpaperStatus || wallpaperStorageError) && (
                 <div style={{
                   fontSize: '0.78rem',
@@ -1482,50 +1460,6 @@ export function ThemeStudioModal({ isOpen, onClose, initialTab = 'gallery' }) {
                       </div>
                       <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
                         Use your active theme&apos;s clean background and mood atmosphere glow.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Custom URL Wallpaper Card (if currently active via URL) */}
-                {wallpaper.type === 'custom' && wallpaper.customUrl && !wallpaper.customLibraryId && (
-                  <div
-                    style={{
-                      border: '2px solid var(--accent-primary)',
-                      borderRadius: 'var(--radius-lg)',
-                      overflow: 'hidden',
-                      backgroundColor: 'var(--bg-card)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      boxShadow: 'var(--shadow-elevated)'
-                    }}
-                  >
-                    <div style={{
-                      height: '132px',
-                      backgroundColor: 'var(--bg-secondary)',
-                      backgroundImage: `url("${wallpaper.customUrl}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                      borderBottom: '1px solid var(--border-light)'
-                    }} />
-                    <div style={{ padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-                          Custom URL Image
-                        </span>
-                        <span style={{
-                          fontSize: '0.7rem',
-                          fontWeight: 600,
-                          backgroundColor: 'var(--accent-primary)',
-                          color: 'var(--accent-text)',
-                          padding: '0.12rem 0.5rem',
-                          borderRadius: '10px'
-                        }}>
-                          Active
-                        </span>
-                      </div>
-                      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.45 }}>
-                        Your linked custom wallpaper. Adjust opacity, blur &amp; framing above.
                       </p>
                     </div>
                   </div>

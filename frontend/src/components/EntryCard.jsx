@@ -31,12 +31,14 @@ const MOOD_EMOJIS = {
   hopeful: '✨'
 };
 
+const BUILTIN_MOODS = new Set(Object.keys(MOOD_EMOJIS));
+
 export function EntryCard({ entry, onSelect, onToggleFavorite }) {
   const { effectiveThemeId, decorationsEnabled } = useTheme();
 
   const isScrapbook = effectiveThemeId === 'scrapbook-memories' && decorationsEnabled;
   const sealed = isEntrySealed(entry);
-  const moodColor = entry.mood ? `var(--mood-${entry.mood})` : 'var(--accent-primary)';
+  const moodColor = entry.mood && BUILTIN_MOODS.has(entry.mood) ? `var(--mood-${entry.mood})` : 'var(--accent-primary)';
   const moodEmoji = entry.mood ? (MOOD_EMOJIS[entry.mood] || '•') : null;
 
   const {
@@ -46,6 +48,7 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
     isHidden,
     cleanContent
   } = parseEntryMetadata(entry);
+  const isEnvelope = Boolean(effectiveWaxSeal || sealed);
   const previewText = markdownToPlainPreview(cleanContent);
 
   return (
@@ -84,13 +87,13 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
         />
       </div>
 
-      {/* Keepsake Notebook Page Card */}
+      {/* Keepsake Notebook Page Card or Vintage Wax-Sealed Envelope */}
       <article
         onClick={() => onSelect(entry)}
-        className="notebook-page"
+        className={`notebook-page${isEnvelope ? ' wax-sealed-envelope' : ''}`}
         style={{
           flex: 1,
-          padding: 'clamp(0.95rem, 2.5vw, 1.35rem)',
+          padding: isEnvelope ? '0 clamp(0.95rem, 2.5vw, 1.35rem) clamp(1rem, 2.5vw, 1.35rem)' : 'clamp(0.95rem, 2.5vw, 1.35rem)',
           cursor: 'pointer',
           display: 'flex',
           flexDirection: 'column',
@@ -108,7 +111,38 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
           e.currentTarget.style.borderColor = 'var(--border-light)';
         }}
       >
-        {isScrapbook && <div className="washi-tape-strip" />}
+        {isScrapbook && !isEnvelope && <div className="washi-tape-strip" />}
+
+        {isEnvelope && (
+          <div className="envelope-flap-wrap" aria-hidden="true">
+            <svg
+              className="envelope-flap-svg"
+              viewBox="0 0 400 54"
+              preserveAspectRatio="none"
+            >
+              <polygon
+                points="0,0 400,0 200,50"
+                fill="rgba(166, 138, 100, 0.14)"
+              />
+              <polyline
+                points="0,0 200,50 400,0"
+                fill="none"
+                stroke="rgba(140, 108, 72, 0.42)"
+                strokeWidth="1.6"
+              />
+            </svg>
+            <div
+              className={
+                effectiveWaxSeal
+                  ? `wax-seal wax-seal-${effectiveWaxSeal} wax-seal-md envelope-flap-seal`
+                  : 'wax-seal wax-seal-md envelope-flap-seal'
+              }
+              title={sealed ? 'Time Capsule Wax Seal' : `Wax Seal (${effectiveWaxSeal})`}
+            >
+              <IconWaxSeal size={20} />
+            </div>
+          </div>
+        )}
 
         {/* Card Body: Left Date Badge + Right Entry Content */}
         <div style={{ display: 'flex', gap: 'clamp(0.75rem, 2vw, 1.15rem)', alignItems: 'flex-start' }}>
@@ -224,7 +258,7 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                {effectiveWaxSeal && (
+                {effectiveWaxSeal && !isEnvelope && (
                   <div
                     className={`wax-seal wax-seal-${effectiveWaxSeal} wax-seal-sm`}
                     title={`Artisanal Wax Seal (${effectiveWaxSeal})`}
@@ -232,6 +266,11 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                   >
                     <IconWaxSeal size={15} />
                   </div>
+                )}
+                {isEnvelope && (
+                  <span className="envelope-postmark">
+                    {sealed ? 'Time Capsule' : 'Sealed Letter'}
+                  </span>
                 )}
                 <button
                   type="button"
@@ -269,21 +308,9 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
               </h3>
             </div>
 
-            {/* Content Preview or Sealed Time Capsule view */}
+            {/* Content Preview or Folded Wax-Sealed Envelope */}
             {sealed ? (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                padding: '0.65rem 0.85rem',
-                margin: '0.5rem 0 0.75rem 0',
-                backgroundColor: 'rgba(220, 38, 38, 0.05)',
-                border: '1px dashed rgba(220, 38, 38, 0.25)',
-                borderRadius: 'var(--radius-sm)'
-              }}>
-                <div className="wax-seal" style={{ width: '38px', height: '38px' }}>
-                  <IconWaxSeal size={18} />
-                </div>
+              <div className="envelope-letter-note" style={{ borderColor: 'rgba(220, 38, 38, 0.3)', backgroundColor: 'rgba(220, 38, 38, 0.05)' }}>
                 <div>
                   <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                     Time Capsule · {formatRelativeCountdown(entry.sealedUntil)}
@@ -292,6 +319,27 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
                     Sealed until {formatEntryDate(entry.sealedUntil)}. Content is kept secret.
                   </div>
                 </div>
+              </div>
+            ) : isEnvelope ? (
+              <div className="envelope-letter-note">
+                <div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-serif)' }}>
+                    Folded in a wax-sealed envelope
+                  </div>
+                  <div style={{ fontSize: '0.77rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                    Tap envelope to open and read this memory
+                  </div>
+                </div>
+                <span style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  color: 'var(--accent-primary)',
+                  padding: '0.22rem 0.6rem',
+                  borderRadius: 'var(--radius-pill)',
+                  backgroundColor: 'var(--accent-tint)'
+                }}>
+                  Open Letter
+                </span>
               </div>
             ) : (
               <p style={{
@@ -310,8 +358,8 @@ export function EntryCard({ entry, onSelect, onToggleFavorite }) {
               </p>
             )}
 
-            {/* Polaroid Photo Thumbnails (if not sealed) */}
-            {!sealed && entry.photos && entry.photos.length > 0 && (
+            {/* Polaroid Photo Thumbnails (only shown on unsealed open cards, tucked inside closed envelopes) */}
+            {!isEnvelope && !sealed && entry.photos && entry.photos.length > 0 && (
               <div style={{
                 display: 'flex',
                 alignItems: 'center',

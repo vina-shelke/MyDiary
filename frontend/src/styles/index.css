@@ -336,6 +336,42 @@ input:focus, textarea:focus, select:focus {
     max-height: 94dvh;
     border-radius: var(--radius-md);
   }
+  .modal-overlay.bottom-sheet-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-content.bottom-sheet-card {
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: 90dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+    padding-bottom: max(1.1rem, env(safe-area-inset-bottom, 0px));
+    animation: sheetUp 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bottom-sheet-handle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--border-subtle);
+    margin: 0 auto 0.85rem;
+  }
+}
+
+.bottom-sheet-handle {
+  display: none;
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Top-anchored modal overlay for stable writing editors and reading documents */
@@ -1048,6 +1084,7 @@ input:focus, textarea:focus, select:focus {
 }
 
 [data-has-wallpaper="true"][data-wallpaper-glass="true"] header,
+[data-has-wallpaper="true"][data-wallpaper-glass="true"] .desktop-sidebar,
 [data-has-wallpaper="true"][data-wallpaper-glass="true"] .filter-bar-card {
   background-color: color-mix(in srgb, var(--bg-card) 84%, transparent) !important;
   backdrop-filter: blur(12px);
@@ -1085,8 +1122,10 @@ input:focus, textarea:focus, select:focus {
 
   /* Hide app chrome, navigation, headers, and buttons */
   header,
+  .desktop-sidebar,
   .no-print,
   .bottom-nav-bar,
+  .mobile-bottom-nav,
   .fab-new-entry,
   .segmented-control,
   button,
@@ -1138,4 +1177,224 @@ input:focus, textarea:focus, select:focus {
     margin: 1.5cm;
     size: auto;
   }
+}
+
+/* ==========================================================================
+   Universal Adaptive App Shell & Desktop Sidebar (>= 1024px)
+   ========================================================================== */
+.app-shell-layout {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.desktop-sidebar {
+  display: none;
+}
+
+.desktop-main-shell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.desktop-status-strip {
+  display: none;
+}
+
+.sidebar-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.56rem 0.78rem;
+  border-radius: var(--radius-md);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.sidebar-nav-item:hover {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.sidebar-nav-item.active {
+  background-color: var(--accent-tint);
+  color: var(--accent-primary);
+  border-color: color-mix(in srgb, var(--accent-primary) 26%, transparent);
+  font-weight: 600;
+}
+
+.sidebar-nav-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.sidebar-count-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-secondary);
+  color: var(--text-muted);
+}
+
+.sidebar-nav-item.active .sidebar-count-pill {
+  background-color: color-mix(in srgb, var(--accent-primary) 16%, transparent);
+  color: var(--accent-primary);
+}
+
+.sidebar-section-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 0 0.75rem;
+  margin: 0.9rem 0 0.35rem;
+}
+
+@media (min-width: 1024px) {
+  .app-shell-layout {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .desktop-sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 256px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    background-color: var(--bg-card);
+    border-right: 1px solid var(--border-light);
+    padding: 1.25rem 0.9rem 1rem;
+    z-index: 95;
+  }
+
+  .mobile-tablet-header {
+    display: none !important;
+  }
+
+  .desktop-status-strip {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding: 0.6rem 1.5rem 0;
+  }
+
+  .timeline-month-header {
+    top: 0;
+  }
+
+  .desktop-main-shell .container {
+    max-width: 960px;
+  }
+}
+
+/* Tablet Adaptive Tuning (641px - 1023px) */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .container {
+    max-width: 780px;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+}
+
+/* ==========================================================================
+   Vintage Folded Wax-Sealed Envelope Card
+   ========================================================================== */
+.wax-sealed-envelope {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255, 250, 238, 0.45), transparent 55%),
+    linear-gradient(165deg, color-mix(in srgb, var(--paper) 94%, #D4A373 6%) 0%, color-mix(in srgb, var(--paper) 88%, #B08968 12%) 100%);
+  border: 1px solid color-mix(in srgb, var(--border-light) 65%, #A68A64 35%);
+  box-shadow:
+    0 8px 24px rgba(58, 40, 22, 0.1),
+    inset 0 0 0 4px color-mix(in srgb, var(--paper) 82%, transparent),
+    inset 0 0 0 5px color-mix(in srgb, #A68A64 24%, transparent);
+}
+
+[data-is-dark="true"] .wax-sealed-envelope {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255, 215, 160, 0.06), transparent 55%),
+    linear-gradient(165deg, color-mix(in srgb, var(--paper) 92%, #3D2B1F 8%) 0%, color-mix(in srgb, var(--paper) 85%, #241914 15%) 100%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 4px color-mix(in srgb, var(--paper) 85%, transparent),
+    inset 0 0 0 5px rgba(212, 163, 115, 0.16);
+}
+
+.envelope-flap-wrap {
+  position: relative;
+  margin: -0.25rem -0.25rem 0.9rem;
+  padding-top: 0.35rem;
+}
+
+.envelope-flap-svg {
+  display: block;
+  width: 100%;
+  height: 54px;
+  pointer-events: none;
+}
+
+.envelope-flap-seal {
+  position: absolute;
+  left: 50%;
+  bottom: -16px;
+  transform: translateX(-50%) rotate(-5deg);
+  z-index: 3;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wax-sealed-envelope:hover .envelope-flap-seal {
+  transform: translateX(-50%) rotate(-1deg) scale(1.07);
+}
+
+.envelope-postmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--radius-pill);
+  border: 1px dashed color-mix(in srgb, var(--accent-primary) 45%, transparent);
+  color: var(--accent-primary);
+  background-color: color-mix(in srgb, var(--accent-primary) 7%, transparent);
+}
+
+.envelope-letter-note {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--bg-primary) 42%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--border-light) 75%, #A68A64 25%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }

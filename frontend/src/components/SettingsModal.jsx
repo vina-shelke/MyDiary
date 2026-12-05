@@ -13,6 +13,7 @@ import {
 } from '../utils/reminders';
 import { exportOrShareFile, isNativeApp } from '../utils/nativeShare';
 import { api } from '../services/api';
+import { PatternLockPad } from './PatternLockPad';
 import {
   IconClose,
   IconDownload,
@@ -35,8 +36,12 @@ export function SettingsModal({
   onOpenThemeStudio,
   onOpenWallpaper,
   onOpenRecoveryKit,
+  onActivatePrivacyCurtain,
   blurOnTabHide = false,
-  onToggleBlurOnTabHide
+  onToggleBlurOnTabHide,
+  hiddenVisibility = 'hide',
+  onChangeHiddenVisibility,
+  onOpenSealedEntries
 }) {
   const { currentUser, deleteAccount } = useAuth();
   const { effectiveWallpaper } = useTheme();
@@ -47,9 +52,13 @@ export function SettingsModal({
     setAutoLockMinutes,
     lockOnBackground,
     setLockOnBackground,
+    lockVault,
     hasPin,
     setupPin,
     removePin,
+    hasPattern,
+    setupPattern,
+    removePattern,
     isBiometricsAvailable,
     hasRegisteredBiometrics,
     hasRegisteredBiometricsAsync,
@@ -64,6 +73,8 @@ export function SettingsModal({
 
   const [pinInput, setPinInput] = useState('');
   const [pinStatusMsg, setPinStatusMsg] = useState('');
+  const [showPatternSetup, setShowPatternSetup] = useState(false);
+  const [patternStatusMsg, setPatternStatusMsg] = useState('');
 
   const [deleteConfirmPassword, setDeleteConfirmPassword] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
@@ -93,6 +104,8 @@ export function SettingsModal({
       }
       setBioStatusMsg('');
       setPinStatusMsg('');
+      setPatternStatusMsg('');
+      setShowPatternSetup(false);
       setPinInput('');
       setPendingRestore(null);
     }
@@ -222,6 +235,29 @@ export function SettingsModal({
       setPinStatusMsg('Quick PIN removed.');
     } catch (err) {
       setPinStatusMsg(err.message || 'Could not remove Quick PIN.');
+    }
+  };
+
+  const handleSavePattern = async (patternSeq, resetPad) => {
+    setPatternStatusMsg('');
+    try {
+      await setupPattern(patternSeq);
+      resetPad?.();
+      setShowPatternSetup(false);
+      setPatternStatusMsg('Pattern lock saved cleanly.');
+    } catch (err) {
+      setPatternStatusMsg(err.message || 'Could not save pattern lock.');
+      resetPad?.();
+    }
+  };
+
+  const handleRemovePattern = async () => {
+    setPatternStatusMsg('');
+    try {
+      await removePattern();
+      setPatternStatusMsg('Pattern lock removed.');
+    } catch (err) {
+      setPatternStatusMsg(err.message || 'Could not remove pattern lock.');
     }
   };
 
@@ -406,255 +442,346 @@ export function SettingsModal({
           )}
         </section>
 
-        {/* Section 2: Biometric Quick-Unlock */}
+        {/* Section 2: Unified Privacy & Security */}
         <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem', marginBottom: '2rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-            <div>
-              <h4 style={{ fontSize: '1.15rem', marginBottom: '0.35rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <IconFingerprint size={18} /> Biometric Quick-Unlock
-              </h4>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, maxWidth: '380px', lineHeight: 1.5 }}>
-                {bioSupported
-                  ? (isNativeApp()
-                      ? 'Seal your vault key inside hardware-backed Android Keystore and unlock with your fingerprint or face.'
-                      : 'Unlock your encrypted journal instantly with Touch ID, Face ID, or Windows Hello on this device.')
-                  : 'Biometric authentication is not enrolled or unavailable on this device.'}
-              </p>
-            </div>
-            {bioSupported && (
-              <button
-                type="button"
-                onClick={handleToggleBiometrics}
-                className={bioActive ? 'btn-ghost' : 'btn-primary'}
-                style={{
-                  fontSize: '0.85rem',
-                  padding: '0.5rem 1rem',
-                  borderRadius: 'var(--radius-sm)',
-                  border: bioActive ? '1px solid var(--border-light)' : 'none'
-                }}
-              >
-                {bioActive ? 'Disable Biometrics' : 'Enable Biometric Unlock'}
-              </button>
-            )}
-          </div>
-          {bioStatusMsg && (
-            <p style={{
-              marginTop: '0.75rem',
-              fontSize: '0.825rem',
-              color: bioStatusMsg.includes('notice') ? '#B23B3B' : 'var(--accent-primary)',
-              fontWeight: 500
-            }}>
-              {bioStatusMsg}
-            </p>
-          )}
-        </section>
-
-        {/* Section 2b: Vault Security, Quick PIN, Auto-Lock & Privacy Curtain */}
-        <section style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1.5rem', marginBottom: '2rem' }}>
-          <h4 style={{ fontSize: '1.15rem', marginBottom: '0.4rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <IconShield size={18} /> Vault Security &amp; Privacy Curtain
+          <h4 style={{ fontSize: '1.15rem', marginBottom: '0.35rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <IconShield size={18} /> Privacy &amp; Security
           </h4>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: '1.5' }}>
-            Configure Quick PIN unlock, automatic vault locking, privacy curtain, and your Zero-Knowledge recovery backup.
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: '1rem', lineHeight: 1.5 }}>
+            Manage app unlock methods, locked entries, and timeline visibility in one place.
           </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {/* Quick PIN setup */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            {/* 1. App Lock */}
             <div style={{
-              padding: '0.85rem 1rem',
+              padding: '0.95rem 1rem',
               borderRadius: 'var(--radius-md)',
               backgroundColor: 'var(--bg-secondary)',
-              border: '1px solid var(--border-light)'
+              border: '1px solid var(--border-light)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.85rem'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Quick Unlock PIN {hasPin ? '· Active' : '· Not Set'}
+                  <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <IconLock size={15} /> App Lock
                   </div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    4–8 digit PIN wrapped with PBKDF2-HMAC-SHA256 (600,000 rounds).
+                    Protect the application · {isUnlocked ? 'Vault unlocked' : 'Vault locked'}
                   </div>
                 </div>
-                {hasPin && (
-                  <button type="button" onClick={handleRemovePin} className="btn-ghost" style={{ fontSize: '0.78rem', color: '#B23B3B' }}>
-                    Remove PIN
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  {isUnlocked && lockVault && (
+                    <button
+                      type="button"
+                      onClick={() => { lockVault(); onClose(); }}
+                      className="btn-secondary"
+                      style={{ fontSize: '0.76rem', padding: '0.3rem 0.7rem' }}
+                    >
+                      Lock Now
+                    </button>
+                  )}
+                  {onActivatePrivacyCurtain && (
+                    <button
+                      type="button"
+                      onClick={() => { onClose(); onActivatePrivacyCurtain(); }}
+                      className="btn-ghost"
+                      style={{ fontSize: '0.76rem', padding: '0.3rem 0.65rem', gap: '0.3rem' }}
+                    >
+                      <IconEyeOff size={13} /> Screen Veil
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* PIN Setup */}
+              <div style={{ paddingTop: '0.7rem', borderTop: '1px solid var(--border-light)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    PIN Lock {hasPin ? '· Active' : '· Not Set'}
+                  </span>
+                  {hasPin && (
+                    <button type="button" onClick={handleRemovePin} className="btn-ghost" style={{ fontSize: '0.76rem', color: '#B23B3B' }}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <form onSubmit={handleSavePin} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={8}
+                    value={pinInput}
+                    onChange={e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    placeholder={hasPin ? 'New 4–8 digit PIN' : 'Set 4–8 digit PIN'}
+                    disabled={!isUnlocked}
+                    style={{ flex: 1, minWidth: '140px', padding: '0.4rem 0.7rem', fontSize: '0.84rem' }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!isUnlocked || pinInput.length < 4}
+                    className="btn-secondary"
+                    style={{ fontSize: '0.8rem', padding: '0.4rem 0.85rem' }}
+                  >
+                    {hasPin ? 'Update PIN' : 'Set PIN'}
                   </button>
+                </form>
+                {pinStatusMsg && (
+                  <p style={{ margin: '0.4rem 0 0', fontSize: '0.76rem', color: 'var(--accent-primary)', fontWeight: 500 }}>
+                    {pinStatusMsg}
+                  </p>
                 )}
               </div>
-              <form onSubmit={handleSavePin} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={8}
-                  value={pinInput}
-                  onChange={e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  placeholder={hasPin ? 'New 4–8 digit PIN' : 'Set 4–8 digit PIN'}
-                  disabled={!isUnlocked}
-                  style={{ flex: 1, minWidth: '140px', padding: '0.4rem 0.7rem', fontSize: '0.84rem' }}
-                />
-                <button
-                  type="submit"
-                  disabled={!isUnlocked || pinInput.length < 4}
-                  className="btn-secondary"
-                  style={{ fontSize: '0.8rem', padding: '0.4rem 0.85rem' }}
-                >
-                  {hasPin ? 'Update PIN' : 'Set PIN'}
-                </button>
-              </form>
-              {pinStatusMsg && (
-                <p style={{ margin: '0.45rem 0 0', fontSize: '0.78rem', color: 'var(--accent-primary)', fontWeight: 500 }}>
-                  {pinStatusMsg}
-                </p>
+
+              {/* Pattern Lock Setup */}
+              <div style={{ paddingTop: '0.7rem', borderTop: '1px solid var(--border-light)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Pattern Lock {hasPattern ? '· Active' : '· Not Set'}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                      3×3 Android unlock pattern protected with PBKDF2-HMAC-SHA256.
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    {hasPattern && (
+                      <button type="button" onClick={handleRemovePattern} className="btn-ghost" style={{ fontSize: '0.76rem', color: '#B23B3B' }}>
+                        Remove
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!isUnlocked}
+                      onClick={() => setShowPatternSetup(prev => !prev)}
+                      className="btn-secondary"
+                      style={{ fontSize: '0.78rem', padding: '0.34rem 0.78rem' }}
+                    >
+                      {showPatternSetup ? 'Cancel' : (hasPattern ? 'Change Pattern' : 'Set Pattern')}
+                    </button>
+                  </div>
+                </div>
+                {showPatternSetup && isUnlocked && (
+                  <div style={{ marginTop: '0.75rem' }}>
+                    <PatternLockPad
+                      onComplete={handleSavePattern}
+                      helperText="Draw a pattern connecting at least 4 dots"
+                    />
+                  </div>
+                )}
+                {patternStatusMsg && (
+                  <p style={{ margin: '0.4rem 0 0', fontSize: '0.76rem', color: 'var(--accent-primary)', fontWeight: 500 }}>
+                    {patternStatusMsg}
+                  </p>
+                )}
+              </div>
+
+              {/* Biometric Unlock */}
+              <div style={{ paddingTop: '0.7rem', borderTop: '1px solid var(--border-light)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <IconFingerprint size={16} />
+                    <div>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        Biometric Unlock
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        {bioSupported
+                          ? (isNativeApp() ? 'Unlock with Android Fingerprint / Biometrics.' : 'Unlock with device biometrics.')
+                          : 'Unavailable on this browser/device.'}
+                      </div>
+                    </div>
+                  </div>
+                  {bioSupported && (
+                    <button
+                      type="button"
+                      onClick={handleToggleBiometrics}
+                      className={bioActive ? 'btn-ghost' : 'btn-secondary'}
+                      style={{ fontSize: '0.78rem', padding: '0.34rem 0.78rem' }}
+                    >
+                      {bioActive ? 'Disable' : 'Enable'}
+                    </button>
+                  )}
+                </div>
+                {bioStatusMsg && (
+                  <p style={{
+                    margin: '0.4rem 0 0',
+                    fontSize: '0.76rem',
+                    color: bioStatusMsg.includes('notice') ? '#B23B3B' : 'var(--accent-primary)',
+                    fontWeight: 500
+                  }}>
+                    {bioStatusMsg}
+                  </p>
+                )}
+              </div>
+
+              {/* Auto-lock & Background Lock */}
+              <div style={{
+                paddingTop: '0.7rem',
+                borderTop: '1px solid var(--border-light)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.65rem'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <IconClock size={15} />
+                    <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Auto-Lock Timeout
+                    </span>
+                  </div>
+                  <select
+                    value={String(autoLockMinutes ?? 15)}
+                    onChange={e => setAutoLockMinutes && setAutoLockMinutes(Number(e.target.value))}
+                    style={{
+                      padding: '0.32rem 0.6rem',
+                      fontSize: '0.8rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-card)',
+                      color: 'var(--text-primary)'
+                    }}
+                  >
+                    <option value="0">Never</option>
+                    <option value="1">1 minute</option>
+                    <option value="5">5 minutes</option>
+                    <option value="15">15 minutes</option>
+                    <option value="30">30 minutes</option>
+                    <option value="60">60 minutes</option>
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    Lock Vault on App Switch
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLockOnBackground(!lockOnBackground)}
+                    className={lockOnBackground ? 'btn-primary' : 'btn-secondary'}
+                    style={{ fontSize: '0.76rem', padding: '0.3rem 0.75rem' }}
+                  >
+                    {lockOnBackground ? 'Enabled' : 'Disabled'}
+                  </button>
+                </div>
+
+                {onToggleBlurOnTabHide && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                      Blur Screen on Tab Hide
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onToggleBlurOnTabHide}
+                      className={blurOnTabHide ? 'btn-primary' : 'btn-secondary'}
+                      style={{ fontSize: '0.76rem', padding: '0.3rem 0.75rem' }}
+                    >
+                      {blurOnTabHide ? 'Enabled' : 'Disabled'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Password & Recovery Kit */}
+              {onOpenRecoveryKit && (
+                <div style={{
+                  paddingTop: '0.7rem',
+                  borderTop: '1px solid var(--border-light)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <IconKey size={15} />
+                    <div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        Recovery Key ({vaultMetadata?.kdfIterations || 600000} rounds AES-GCM)
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { onClose(); onOpenRecoveryKit(); }}
+                    className="btn-secondary"
+                    style={{ fontSize: '0.78rem', padding: '0.34rem 0.78rem' }}
+                  >
+                    Recovery Kit
+                  </button>
+                </div>
               )}
             </div>
 
-            {/* Auto-lock selector */}
+            {/* 2. Private Entries (Lock individual memories) */}
             <div style={{
+              padding: '0.95rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-light)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '0.75rem',
-              flexWrap: 'wrap',
-              padding: '0.85rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--bg-secondary)',
-              border: '1px solid var(--border-light)'
+              flexWrap: 'wrap'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                <IconClock size={16} />
-                <div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Inactivity Auto-Lock Timeout
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    Automatically lock your encryption key after idle minutes.
-                  </div>
+              <div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Private Entries
+                </div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', maxWidth: '330px', lineHeight: 1.4 }}>
+                  Lock individual memories until a chosen unlock date inside any entry&rsquo;s <strong>Entry Privacy</strong> section.
                 </div>
               </div>
-              <select
-                value={String(autoLockMinutes ?? 15)}
-                onChange={e => setAutoLockMinutes && setAutoLockMinutes(Number(e.target.value))}
-                style={{
-                  padding: '0.38rem 0.65rem',
-                  fontSize: '0.825rem',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-subtle)',
-                  backgroundColor: 'var(--bg-card)',
-                  color: 'var(--text-primary)'
-                }}
-              >
-                <option value="0">Never (Manual Lock)</option>
-                <option value="1">1 minute</option>
-                <option value="5">5 minutes</option>
-                <option value="15">15 minutes</option>
-                <option value="30">30 minutes</option>
-                <option value="60">60 minutes</option>
-              </select>
-            </div>
-
-            {/* Lock on app background */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              flexWrap: 'wrap',
-              padding: '0.85rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--bg-secondary)',
-              border: '1px solid var(--border-light)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                <IconLock size={16} />
-                <div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Lock Vault on App Switch
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    Require PIN, biometrics, or passphrase when returning from background.
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLockOnBackground(!lockOnBackground)}
-                className={lockOnBackground ? 'btn-primary' : 'btn-secondary'}
-                style={{ fontSize: '0.8rem', padding: '0.35rem 0.8rem' }}
-              >
-                {lockOnBackground ? 'Enabled' : 'Disabled'}
-              </button>
-            </div>
-
-            {/* Auto-blur on tab switch */}
-            {onToggleBlurOnTabHide && (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-                padding: '0.85rem 1rem',
-                borderRadius: 'var(--radius-md)',
-                backgroundColor: 'var(--bg-secondary)',
-                border: '1px solid var(--border-light)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                  <IconEyeOff size={16} />
-                  <div>
-                    <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                      Auto Privacy Curtain on Tab Hide
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                      Cover screen when switching tabs/apps. Shortcut: <code>Cmd/Ctrl+Shift+H</code>
-                    </div>
-                  </div>
-                </div>
+              {onOpenSealedEntries && (
                 <button
                   type="button"
-                  onClick={onToggleBlurOnTabHide}
-                  className={blurOnTabHide ? 'btn-primary' : 'btn-secondary'}
-                  style={{ fontSize: '0.8rem', padding: '0.35rem 0.8rem' }}
-                >
-                  {blurOnTabHide ? 'Enabled' : 'Disabled'}
-                </button>
-              </div>
-            )}
-
-            {/* Vault Cipher Info & Recovery Kit */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              flexWrap: 'wrap',
-              padding: '0.85rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              backgroundColor: 'var(--bg-secondary)',
-              border: '1px solid var(--border-light)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                <IconKey size={16} />
-                <div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Zero-Knowledge Vault &amp; Recovery Kit
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    AES-256-GCM · PBKDF2-SHA256 ({vaultMetadata?.kdfIterations || 600000} rounds) · {isUnlocked ? 'Unlocked' : 'Locked'}
-                  </div>
-                </div>
-              </div>
-              {onOpenRecoveryKit && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenRecoveryKit();
-                  }}
+                  onClick={() => { onOpenSealedEntries(); onClose(); }}
                   className="btn-secondary"
-                  style={{ fontSize: '0.8rem', padding: '0.38rem 0.85rem', gap: '0.35rem' }}
+                  style={{ fontSize: '0.78rem', padding: '0.35rem 0.8rem' }}
                 >
-                  <IconLock size={14} /> Open Recovery Kit
+                  View Locked
                 </button>
+              )}
+            </div>
+
+            {/* 3. Hide Private Content (Keep selected memories out of normal timeline) */}
+            <div style={{
+              padding: '0.95rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border-light)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.55rem'
+            }}>
+              <div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Hide Private Content
+                </div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                  Keep selected memories out of the normal timeline. Reveal or review them anytime below.
+                </div>
+              </div>
+              {onChangeHiddenVisibility && (
+                <div className="segmented-control" style={{ width: '100%' }}>
+                  {[
+                    { id: 'hide', label: 'Hide Private' },
+                    { id: 'include', label: 'Include All' },
+                    { id: 'only', label: 'Private Only' }
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onChangeHiddenVisibility(opt.id)}
+                      className={`segmented-item ${hiddenVisibility === opt.id ? 'active' : ''}`}
+                      style={{ flex: 1, justifyContent: 'center', fontSize: '0.78rem' }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           </div>
